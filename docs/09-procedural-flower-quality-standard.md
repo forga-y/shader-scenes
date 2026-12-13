@@ -417,7 +417,27 @@
 
 本轮已修复（不再列为不足）：叶片裂片过尖、花瓣近景塑料感、侧逆光机位并非逆光、
 竖屏花冠偏小、俯视机位花蕊过曝、背景纯黑缺乏氛围、叶片/茎绿色与冷夜背景冲突、
-水珠不显眼、环境声未针对冷夜情绪调音。
+水珠不显眼、水珠呈白色药片、环境声未针对冷夜情绪调音、首页封面用矢量重绘导致
+与实时渲染质感脱节。
+
+### 水珠为什么会变成白色药片（三次踩坑的结论）
+
+水珠的问题不是"不够亮"，而是**亮得没有结构**。排查顺序与结论：
+
+1. `envMapIntensity 2.2` + `clearcoat 1.0` → 边缘一圈白环，读成肥皂泡。降到 0.32。
+2. 环境反射压下去之后仍然是白色药片：`RoomEnvironment` 是一间明亮摄影棚，
+   水珠半球都在反射它。但夜景里的水珠应当反射夜色。
+3. 用纯红基色做对照实验（`color: '#ff0000'`）→ 水珠整颗变红。
+   这证明白色来自**基色反照率**，既不来自折射，也不来自环境反射。
+
+真实水珠的光学结构是「**暗珠体 + 亮边缘 + 一枚锐利高光**」：珠体因为全内反射
+把背后的暗色吞进去，只有掠射角（菲涅尔）才反光。因此在片元阶段按视角压暗
+`diffuseColor`——正对相机压到 0.08，掠射边缘保留 1.0——亮度全部交给
+specular / clearcoat 的高光与边缘。实现见
+`src/subjects/flora/shared/dewMaterial.ts`（`botanical-dew-fresnel-v1`）。
+
+**可迁移的规则：任何"玻璃/水/晶体"类小物件，都不应该靠反照率取亮，
+而应该靠菲涅尔边缘 + 一点镜面高光取亮。**
 
 仍然存在的问题：
 
@@ -433,6 +453,8 @@
 ## 本轮新增关联文档
 
 - [`docs/10-atmosphere-design-for-peony-glow.md`](10-atmosphere-design-for-peony-glow.md) — `peony-glow` 氛围设计目标、参考图拆解、参数变更总表与验收标准。
+- [`docs/11-subject-effect-scene-architecture.md`](11-subject-effect-scene-architecture.md) — 物体 / 效果 / 场景三维度架构与迁移清单。
+- [`docs/12-cover-art-pipeline.md`](12-cover-art-pipeline.md) — 封面必须取自真实渲染帧，以及逐场景取帧配方与现状审计。
 
 ## 最终原则
 
@@ -448,4 +470,6 @@
 - [`docs/07-peony-plant-realism.md`](07-peony-plant-realism.md)
 - [`docs/08-ambient-audio.md`](08-ambient-audio.md)
 - [`docs/10-atmosphere-design-for-peony-glow.md`](10-atmosphere-design-for-peony-glow.md)
+- [`docs/11-subject-effect-scene-architecture.md`](11-subject-effect-scene-architecture.md)
+- [`docs/12-cover-art-pipeline.md`](12-cover-art-pipeline.md)
 - [`skills/threejs-procedural-art/SKILL.md`](../skills/threejs-procedural-art/SKILL.md)

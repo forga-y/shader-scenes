@@ -67,8 +67,10 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     categoryLabel: '程序化植物学',
     year: '2026',
     techStack: ['Three.js', 'GLSL onBeforeCompile', 'InstancedMesh', 'UnrealBloom'],
-    coverImage: '/assets/images/effect_peony_glow.svg',
-    coverCaption: '50 片程序化花瓣 · 完整牡丹植株',
+    // 封面取自该场景真实渲染帧（1440×1080，4:3 与画廊卡一致），
+    // 不再使用矢量重绘——矢量无法承载丝绒花瓣、曲面水珠与泛光的真实质感。
+    coverImage: '/assets/images/effect_peony_glow_cover.jpg',
+    coverCaption: '50 片程序化花瓣 · 曲面锚定折射露珠',
     description:
       '基于黄金角叶序构建 5 层 50 片非对称丝绸花瓣，并补齐主茎、可见叶柄、五出复叶、侧生花苞与顶生花冠的完整植株结构。结合 GLSL 微晶丝绒闪烁、极光光浪脉络、曲面锚定折射露珠、共享风场与叶片弹簧阻尼，辅以 HDR 半浮点 UnrealBloom 泛光管线。',
     highlights: [
