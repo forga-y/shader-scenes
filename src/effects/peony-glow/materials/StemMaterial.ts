@@ -36,8 +36,10 @@ export function createStemBendMaterial(
     uStemBaseY: { value: baseY },
     uStemHeight: { value: Math.max(0.001, topY - baseY) },
     uStemVisibleBottomY: { value: visibleBottomY },
-    uStemLowColor: { value: new THREE.Color('#173b25') },
-    uStemHighColor: { value: new THREE.Color('#3d2b2f') },
+    // 冷夜色：茎下段由青绿压成暗青，上段的花青素泛色向紫蓝偏移，
+    // 与背景蓝紫光池同源，避免绿色茎在冷调画面里“跳出来”。
+    uStemLowColor: { value: new THREE.Color('#12322a') },
+    uStemHighColor: { value: new THREE.Color('#38273c') },
   };
 
   const shared = {
@@ -45,7 +47,7 @@ export function createStemBendMaterial(
     roughness: isSoftwareGl ? 0.62 : 0.52,
     metalness: 0.01,
     sheen: 0.2,
-    sheenColor: new THREE.Color('#3f7a53'),
+    sheenColor: new THREE.Color('#2f6a5c'),
     clearcoat: 0.16,
     clearcoatRoughness: 0.4,
     envMapIntensity: 0.3,
@@ -54,7 +56,7 @@ export function createStemBendMaterial(
   // 叶柄 / 叶轴 / 花托：取茎的中段色
   const plainMaterial = new THREE.MeshPhysicalMaterial({
     ...shared,
-    color: new THREE.Color('#234a30'),
+    color: new THREE.Color('#1c4235'),
   });
 
   const material = new THREE.MeshPhysicalMaterial({ ...shared });
@@ -103,7 +105,7 @@ export function createStemBendMaterial(
     );
   };
 
-  material.customProgramCacheKey = () => 'botanical-stem-bend-v3';
+  material.customProgramCacheKey = () => 'botanical-stem-bend-v4';
 
   return {
     material,

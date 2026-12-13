@@ -59,34 +59,37 @@ export function buildPeonyAssembly(
     createStem: (geometry) => createStemBendMaterial(isSoftwareGl, geometry),
     createSepal: () =>
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#1f442d'),
-        roughness: 0.56,
+        // 萼片在冷夜中几乎不应被察觉，压暗并向蓝绿偏移。
+        color: new THREE.Color('#132f28'),
+        roughness: 0.62,
         metalness: 0.01,
-        sheen: 0.3,
-        sheenColor: new THREE.Color('#6f8f63'),
-        clearcoat: 0.14,
-        clearcoatRoughness: 0.48,
-        envMapIntensity: 0.3,
+        sheen: 0.22,
+        sheenColor: new THREE.Color('#3f7068'),
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.55,
+        envMapIntensity: 0.18,
         side: THREE.DoubleSide,
         shadowSide: THREE.DoubleSide,
       }),
     createBud: () =>
       new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color('#4f6b42'),
-        roughness: 0.5,
+        // 苞片同理，青绿被夜色压成灰蓝绿，只在逆光边缘露一点冷色。
+        color: new THREE.Color('#2a3d30'),
+        roughness: 0.58,
         metalness: 0.01,
-        sheen: 0.22,
-        sheenColor: new THREE.Color('#b06a78'),
-        clearcoat: 0.16,
-        clearcoatRoughness: 0.42,
-        envMapIntensity: 0.26,
+        sheen: 0.18,
+        sheenColor: new THREE.Color('#4f7068'),
+        clearcoat: 0.1,
+        clearcoatRoughness: 0.5,
+        envMapIntensity: 0.2,
       }),
     createReproductive: () => createReproductiveMaterials(),
   };
 
-  const coreLight = new THREE.PointLight(initialPalette.coreLightColor, 0.6, 3.2, 2.0);
-  // 抬高到心皮上方：贴着心皮放会把花心烧成一团白
-  coreLight.position.set(0, 0.72, 0);
+  // 花心暖光强度压低：参考图中花心是柔和的暖核，不是灯泡。
+  // 继续抬高到心皮上方足够远，让光在花瓣内壁柔和散射。
+  const coreLight = new THREE.PointLight(initialPalette.coreLightColor, 0.18, 3.6, 2.0);
+  coreLight.position.set(0, 0.9, 0);
 
   const assembly = buildFlower({
     morphology: PEONY_MORPHOLOGY,

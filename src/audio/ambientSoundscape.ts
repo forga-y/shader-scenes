@@ -8,6 +8,12 @@ export interface AmbientProfile {
   windHz: number;
   windLevel: number;
   chimeNotes: number[];
+  /** 钟声间隔区间（毫秒）。留空用默认 7000–15000。 */
+  chimeDelay?: [number, number];
+  /** 单次钟声峰值增益。留空用默认 0.035。 */
+  chimeLevel?: number;
+  /** 钟声衰减时长（秒）。留空用默认 4.4。 */
+  chimeDecay?: number;
 }
 
 const CATEGORY_PROFILES: Record<EffectCategory, AmbientProfile> = {
@@ -61,13 +67,23 @@ const SITE_PROFILE: AmbientProfile = {
 
 const EFFECT_PROFILE_OVERRIDES: Record<string, Partial<AmbientProfile>> = {
   'peony-glow': {
-    root: 110,
-    fifth: 164.81,
-    octave: 220,
-    filterHz: 760,
-    windHz: 420,
-    windLevel: 0.018,
-    chimeNotes: [440, 523.25, 659.25, 783.99],
+    // 冷夜独花：以 D 小调空五度为底（D2/A2/D3），刻意不放入三音，
+    // 避免出现明确的“大/小调情绪”，留下悬而未决的漂浮感。
+    root: 73.42,
+    fifth: 110,
+    octave: 146.83,
+    // 低通压到 520Hz，高频几乎全被吃掉，声音退到画面后景。
+    filterHz: 520,
+    windHz: 300,
+    // 风噪降到 0.009：夜里的空气是几乎静止的，只有极轻的气流。
+    windLevel: 0.009,
+    // 钟声取 A 小调五声（A C E G），去掉明亮的大三度，
+    // 频率整体下移一个八度，听感更像远处水珠落地而非风铃。
+    chimeNotes: [220, 261.63, 329.63, 392],
+    // 间隔拉长到 11–23 秒：稀疏到“几乎以为是错觉”，正是氛围的关键。
+    chimeDelay: [11000, 23000],
+    chimeLevel: 0.022,
+    chimeDecay: 6.2,
   },
   'silk-wave': {
     root: 146.83,
@@ -426,7 +442,8 @@ export class AmbientSoundscape {
   private scheduleChime(): void {
     this.clearChime();
     if (!this.enabled || !this.context) return;
-    const delay = 7000 + Math.random() * 8000;
+    const [minDelay, maxDelay] = this.profile.chimeDelay ?? [7000, 15000];
+    const delay = minDelay + Math.random() * Math.max(0, maxDelay - minDelay);
     this.chimeTimer = window.setTimeout(() => {
       this.playChime();
       this.scheduleChime();
@@ -444,17 +461,20 @@ export class AmbientSoundscape {
     oscillator.type = 'sine';
     oscillator.frequency.value = frequency;
 
+    const peak = this.profile.chimeLevel ?? 0.035;
+    const decay = this.profile.chimeDecay ?? 4.4;
+
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.035, now + 0.035);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+    gain.gain.exponentialRampToValueAtTime(peak, now + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
 
     oscillator.connect(gain);
     gain.connect(this.master);
     if (this.convolver) gain.connect(this.convolver);
 
     oscillator.start(now);
-    oscillator.stop(now + 4.5);
+    oscillator.stop(now + decay + 0.1);
     oscillator.onended = () => {
       oscillator.disconnect();
       gain.disconnect();

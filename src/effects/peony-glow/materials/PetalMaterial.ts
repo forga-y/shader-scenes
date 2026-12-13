@@ -58,14 +58,14 @@ export function createPetalMaterial(
   const uniforms: PetalUniforms = {
     uTime: { value: 0 },
     uSwaySpeed: { value: 0.85 },
-    uGlowIntensity: { value: 0.72 },
+    uGlowIntensity: { value: 0.82 },
     uSurgeWave: { value: 0 },
     uLayerRatio: { value: ctx.layerRatio },
     uBaseColor: { value: new THREE.Color('#24030e') },
     uMidColor: { value: new THREE.Color('#881337') },
     uTipColor: { value: new THREE.Color('#f43f7d') },
     uGlowColor: { value: new THREE.Color('#fb7185') },
-    uCoreColor: { value: new THREE.Color('#ff9d2e') },
+    uCoreColor: { value: new THREE.Color('#ff9d6e') },
     uHeartPos: { value: new THREE.Vector3(0, 0.42, 0) },
     uThicknessMap: { value: textures.thicknessMap },
     uKeyLightDir: { value: lights.keyDirection },
@@ -180,9 +180,9 @@ export function createPetalMaterial(
 
       // 花瓣基部深埋在其他花瓣之下，接收不到环境光。
       // 遮蔽强度随轮层变化：内轮几乎完全被包住，外轮基部仍然受光。
-      // 过渡区拉长到花瓣下部 62%，碗状花冠的“深”才立得住。
-      float baseShade = mix(0.16, 0.42, uLayerRatio);
-      float cavityOcclusion = mix(baseShade, 1.0, smoothstep(0.0, 0.62, v));
+      // 参考图的暗部仍有微弱环境反光，因此最低遮蔽值适度提高，避免死黑。
+      float baseShade = mix(0.24, 0.46, uLayerRatio);
+      float cavityOcclusion = mix(baseShade, 1.0, smoothstep(0.0, 0.58, v));
       diffuseColor.rgb *= petalAlbedo * cavityOcclusion;
       `,
     );

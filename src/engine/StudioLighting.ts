@@ -82,6 +82,22 @@ const MOOD_PRESETS: Record<LightingMood, MoodPalette> = {
     underColor: 0x1e293b,
     underIntensity: 0.2,
   },
+  /**
+   * 丝绒暗夜：为暗调暖色花卉（牡丹/玫瑰）设计。
+   * 主光强度压低，让花瓣中段保留细节；轮廓光与底光使用暖色，
+   * 让暗面从背景中分离出来，避免“贴黑纸”的廉价感。
+   */
+  'velvet-nocturnal': {
+    sky: 0x7a8fc4,
+    ground: 0x15070f,
+    hemiIntensity: 0.28,
+    keyColor: 0xfff4eb,
+    keyIntensity: 1.45,
+    rimColor: 0x9db4ff,
+    rimIntensity: 1.55,
+    underColor: 0xff9d6e,
+    underIntensity: 0.28,
+  },
 };
 
 /**

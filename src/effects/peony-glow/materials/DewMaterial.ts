@@ -13,18 +13,22 @@ export function createDewMaterial(isSoftwareGl: boolean): THREE.MeshPhysicalMate
   return new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#ffffff'),
     metalness: 0.0,
-    roughness: 0.02,
+    roughness: 0.012,
     ior: 1.333,
-    transmission: isSoftwareGl ? 0.0 : 0.98,
+    transmission: isSoftwareGl ? 0.0 : 0.96,
     transparent: isSoftwareGl,
     opacity: isSoftwareGl ? 0.5 : 1.0,
     thickness: 0.12,
     attenuationColor: new THREE.Color('#fff1f5'),
     attenuationDistance: 2.8,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 0.9,
-    specularIntensity: 0.85,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 1.2,
+    // 在暗夜背景下，水珠必须靠锐利高光和菲涅尔边缘才能被读到。
+    // 极微弱的冷色自发光模拟月光/主光在菲涅尔边缘的凝聚，强度很低不会变成灯泡。
+    emissive: new THREE.Color('#e8f0ff'),
+    emissiveIntensity: isSoftwareGl ? 0.0 : 0.08,
+    specularIntensity: 1.45,
     specularColor: new THREE.Color('#ffffff'),
   });
 }

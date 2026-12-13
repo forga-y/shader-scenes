@@ -106,7 +106,8 @@ export type LightingMood =
   | 'studio-warm'
   | 'nocturnal-cool'
   | 'neutral-gallery'
-  | 'abyssal-minimal';
+  | 'abyssal-minimal'
+  | 'velvet-nocturnal';
 
 /** 引擎注入给单个效果模块的隔离上下文，封装场景、相机、无障碍降噪与显存托管能力 */
 export interface EffectContext {

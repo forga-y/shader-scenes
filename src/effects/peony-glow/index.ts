@@ -61,6 +61,9 @@ export class PeonyGlowEffect implements EffectModule {
       ? 1
       : context.renderer.capabilities.getMaxAnisotropy();
 
+    // 丝绒暗夜布光：低主光 + 暖轮廓/底光，让暗调牡丹的暗面从背景中分离
+    context.setLightingMood('velvet-nocturnal');
+
     const peonyAssembly = buildPeonyAssembly(
       this.activePalette,
       this.config.bloomOpenness,
@@ -88,65 +91,72 @@ export class PeonyGlowEffect implements EffectModule {
 
     // 景深虚化尘埃：焦内是细小微粒，焦外是柔和大圆斑。
     // 全部清晰的小光点读起来像噪点；有虚有实才读成“镜头前有灰尘在光里飘”。
+    // 数量与光圈适度提高，让空气里“有东西”但又不抢主体。
     this.dust = createBokehDust({
-      count: 320,
-      radius: [0.5, 5.6],
-      height: [-2.6, 3.6],
-      focus: 4.7,
-      aperture: 1.7,
-      baseSize: 6.5,
+      count: 520,
+      radius: [0.5, 6.2],
+      height: [-2.8, 3.8],
+      focus: 4.9,
+      aperture: 2.6,
+      baseSize: 5.5,
       color: this.activePalette.particleColor,
       coolColor: '#8fb6ff',
-      intensity: 0.9,
+      intensity: 1.35,
     });
     context.scene.add(this.dust.points);
     context.disposables.trackObject(this.dust.points);
 
     // 摄影棚背景：光池 + 墙面/地面渐变 + 主光在空气中的斜向光晕。
     // 纯黑背景会让花瓣轮廓与背景糊在一起，主体没有“被光托住”的感觉。
+    // 冷蓝紫光池与暖色花瓣形成强烈冷暖分离，是暗夜花卉氛围的关键。
     this.backdrop = createStudioBackdrop({
-      innerColor: '#4a1630',
-      outerColor: '#05040a',
-      topColor: '#120c1c',
-      floorColor: '#030206',
-      intensity: 0.42,
-      radius: 0.7,
-      keyWash: 0.34,
-      dither: 0.014,
+      innerColor: '#4a5a8a',
+      outerColor: '#040208',
+      topColor: '#1a1430',
+      floorColor: '#020206',
+      intensity: 1.65,
+      radius: 0.72,
+      keyWash: 0.78,
+      dither: 0.02,
     });
     context.scene.add(this.backdrop);
     context.disposables.trackObject(this.backdrop);
 
     // 前景光幕：画在主体之前的“空气里的光”。
     // 只照亮物体不照亮空气，物体就像贴在黑底上的贴纸。
+    // 冷调空气光，与暖色花瓣形成冷暖分离。
     this.veil = createLightVeil({
-      color: '#c46a8e',
-      intensity: 0.055,
-      cone: 1.0,
-      hazeBand: 0.42,
+      color: '#9db4ff',
+      intensity: 0.072,
+      cone: 1.15,
+      hazeBand: 0.5,
       hazeHeight: -0.42,
     });
     context.scene.add(this.veil);
     context.disposables.trackObject(this.veil);
 
-    // 校准牡丹专属高阈值 HDR 泛光，确保仅花蕊、水珠高光与薄缘透光触发光晕
+    // 校准牡丹专属高阈值 HDR 泛光：降低阈值让薄缘透光与水珠高光柔和晕开，
+    // 同时控制强度，避免画面整体发灰。
+    // Bloom 阈值降到 0.72 后微距花蕊仍然过曝，抬回 0.78：
+    // 只让真正的高亮薄缘与水珠高光触发柔和光晕。
     context.setBloom({
       enabled: true,
       strength: this.config.bloomStrength,
-      radius: 0.4,
-      threshold: 0.9,
+      radius: 0.52,
+      threshold: 0.78,
     });
-    context.setExposure(0.88);
-    context.setFog('#040308', 0.028);
-    // 暗调古典：暗部偏冷、亮部偏暖，保留胶片灰与颗粒
+    // 提高曝光让花瓣中段细节显现，配合 ACES 不会过曝死白
+    context.setExposure(1.02);
+    context.setFog('#05030a', 0.026);
+    // 暗调古典：暗部偏冷蓝紫、亮部偏暖，抬黑保留胶片灰，颗粒与暗角收拢视线
     context.setGrade({
-      vignette: 0.3,
-      grain: 0.03,
-      contrast: 0.2,
-      lift: 0.04,
-      saturation: 1.05,
-      shadowTint: '#6b79ad',
-      highlightTint: '#fff0d8',
+      vignette: 0.38,
+      grain: 0.05,
+      contrast: 0.24,
+      lift: 0.09,
+      saturation: 1.02,
+      shadowTint: '#5a6aa0',
+      highlightTint: '#ffe9c8',
     });
     this.lastEffectiveOpenness = -1;
   }

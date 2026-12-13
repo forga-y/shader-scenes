@@ -410,13 +410,14 @@
 | 空间层次 | 是否有前后遮挡？ | 阴影贴图 + 空腔遮蔽；AO/接触阴影可加强 |
 | 构图 | 是否有明确视觉重点？ | 花冠近景 + 植株全景 + 竖屏自适应 + 茎出画 |
 | 色彩 | 是否有统一色彩语言？ | 四套主色 + 茎的青绿→紫红渐变 + 环境声 profile |
-| 氛围 | 是否能表达情绪？ | 暗夜博物馆 + 露水/花粉/环境声 |
-| 艺术完成度 | 是否像完整数字作品？ | 已脱离“参数都对但没作品感”，仍在向“自然主义 + 暗调古典”收敛 |
+| 氛围 | 是否能表达情绪？ | 暗夜博物馆 + 露水/花粉/环境声；冷暖分离与背景光池已落地 |
+| 艺术完成度 | 是否像完整数字作品？ | 已向“自然主义 + 暗调古典”显著收敛，详见 `docs/10-atmosphere-design-for-peony-glow.md` |
 
 ## 已知不足（诚实记录）
 
 本轮已修复（不再列为不足）：叶片裂片过尖、花瓣近景塑料感、侧逆光机位并非逆光、
-竖屏花冠偏小、俯视机位花蕊过曝。
+竖屏花冠偏小、俯视机位花蕊过曝、背景纯黑缺乏氛围、叶片/茎绿色与冷夜背景冲突、
+水珠不显眼、环境声未针对冷夜情绪调音。
 
 仍然存在的问题：
 
@@ -428,6 +429,10 @@
 - 侧逆光机位看到的是主光暗面 + 轮廓光边缘，属于“侧逆光”而非纯剪影；
   共享三点布光固定，无法让两盏灯同时落到主体背后。
 - 植株全景里茎与叶柄仍偏细直，缺少牡丹特有的粗壮茎与叶柄基部膨大。
+
+## 本轮新增关联文档
+
+- [`docs/10-atmosphere-design-for-peony-glow.md`](10-atmosphere-design-for-peony-glow.md) — `peony-glow` 氛围设计目标、参考图拆解、参数变更总表与验收标准。
 
 ## 最终原则
 
@@ -442,4 +447,5 @@
 - [`docs/02-peony-glow-implementation.md`](02-peony-glow-implementation.md)
 - [`docs/07-peony-plant-realism.md`](07-peony-plant-realism.md)
 - [`docs/08-ambient-audio.md`](08-ambient-audio.md)
+- [`docs/10-atmosphere-design-for-peony-glow.md`](10-atmosphere-design-for-peony-glow.md)
 - [`skills/threejs-procedural-art/SKILL.md`](../skills/threejs-procedural-art/SKILL.md)

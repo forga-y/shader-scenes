@@ -13,18 +13,18 @@ import type {
  */
 export function createReproductiveMaterials(): ReproductiveMaterials {
   const filament = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f7d98b'),
-    emissive: new THREE.Color('#b45309'),
-    emissiveIntensity: 0.18,
-    roughness: 0.5,
+    color: new THREE.Color('#b89a5a'),
+    emissive: new THREE.Color('#8c4a06'),
+    emissiveIntensity: 0.12,
+    roughness: 0.54,
     metalness: 0.02,
   });
 
   const anther = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f0cc74'),
-    emissive: new THREE.Color('#ffaa2b'),
-    emissiveIntensity: 0.34,
-    roughness: 0.34,
+    color: new THREE.Color('#8a6028'),
+    emissive: new THREE.Color('#7a3e00'),
+    emissiveIntensity: 0.07,
+    roughness: 0.48,
     metalness: 0.04,
   });
 
@@ -38,10 +38,10 @@ export function createReproductiveMaterials(): ReproductiveMaterials {
   });
 
   const pollen = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f3d483'),
-    emissive: new THREE.Color('#fbbf24'),
-    emissiveIntensity: 0.36,
-    roughness: 0.5,
+    color: new THREE.Color('#d4b36a'),
+    emissive: new THREE.Color('#d49e2e'),
+    emissiveIntensity: 0.22,
+    roughness: 0.52,
     metalness: 0.04,
   });
 

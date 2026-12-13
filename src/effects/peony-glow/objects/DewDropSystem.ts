@@ -41,22 +41,26 @@ export function createDewDropSystem(
   isSoftwareGl: boolean,
 ): DewDropSystem {
   const rng = createSeededRandom(88421);
-  const dewGeo = new THREE.SphereGeometry(0.024, 18, 14);
+  // 水珠尺寸放大：暗夜花卉中露珠是明确的“星光高光点”，过小会淹没在贴图里
+  const dewGeo = new THREE.SphereGeometry(0.034, 18, 14);
   const dewMat = createDewMaterial(isSoftwareGl);
 
   const dewPetals = petalRecords.filter((p) => p.hasDew);
   const anchors: DewAnchor[] = [];
 
   for (const petal of dewPetals) {
-    const dropsOnPetal = rng() > 0.35 ? 3 : 2;
+    // 提高水珠密度：外层舒展花瓣多布一些主露珠，内层少许细密微珠
+    const dropsOnPetal = petal.layerRatio > 0.55 ? (rng() > 0.22 ? 5 : 4) : (rng() > 0.35 ? 3 : 2);
     for (let d = 0; d < dropsOnPetal; d++) {
       // 约 20% 较大主露珠 + 80% 细密晨雾微珠：大小层次比数量更重要
       const isHeroDrop = rng() > 0.8;
       anchors.push({
         petal,
-        u: randRange(rng, -0.62, 0.62),
-        v: randRange(rng, 0.5, 0.88),
-        scale: isHeroDrop ? randRange(rng, 1.05, 1.38) : randRange(rng, 0.42, 0.82),
+        // 让水珠更多分布在受光面（u 朝一个方向）和瓣缘（v 较高），
+        // 这样主光源下会形成连续闪烁的高光点。
+        u: randRange(rng, -0.7, 0.55),
+        v: randRange(rng, 0.55, 0.94),
+        scale: isHeroDrop ? randRange(rng, 1.25, 1.85) : randRange(rng, 0.72, 1.35),
         sideSign: rng() > 0.32 ? -1 : 1,
       });
     }
@@ -78,9 +82,9 @@ export function createDewDropSystem(
 
       evaluatePetalSurface(anchor.u, anchor.v, anchor.petal.profile, _localPos, _localNorm);
 
-      // 半月形液滴张力贴合：沿法向嵌入表面约 40%，从任何角度都牢牢附着
+      // 半月形液滴张力贴合：沿法向嵌入表面约 35%，较大水珠更突出以捕捉高光
       _localNorm.multiplyScalar(anchor.sideSign);
-      _localPos.addScaledVector(_localNorm, 0.009 * anchor.scale);
+      _localPos.addScaledVector(_localNorm, 0.012 * anchor.scale);
 
       // 仅组合 pivot 与 mesh 的局部矩阵，避免双重变换悬空
       anchor.petal.pivot.updateMatrix();
