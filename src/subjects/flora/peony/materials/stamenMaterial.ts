@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type {
   FlowerColorSet,
   ReproductiveMaterials,
-} from '../../../sources/procedural/botanical';
+} from '../../../../sources/procedural/botanical';
 
 /**
  * 生殖结构材质：心皮、花丝、花药、花粉。

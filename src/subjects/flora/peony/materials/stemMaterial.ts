@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { StemBendHandle, StemGeometryInfo } from '../../../sources/procedural/botanical';
+import type { StemBendHandle, StemGeometryInfo } from '../../../../sources/procedural/botanical';
 
 export interface StemBendUniforms {
   uStemBendX: { value: number };

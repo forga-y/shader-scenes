@@ -56,6 +56,14 @@
 
 ## 四、本轮参数变更总表
 
+> **路径变更说明（2026-12-13 后续重构）**：下表记录的是当时调整参数的位置。
+> 这些文件后来已迁入物体库，对应关系为：
+> `PeonyBuilder.ts → subjects/flora/peony/index.ts`、
+> `DewDropSystem.ts → subjects/flora/shared/petalDew.ts`、
+> `materials/*.ts → subjects/flora/peony/materials/*.ts`。
+> 详见 [`docs/11-subject-library-architecture.md`](11-subject-library-architecture.md)。
+> 参数值本身未变。
+
 ### 4.1 灯光与后处理
 
 | 文件 | 参数 | 旧值 | 新值 | 原因 |

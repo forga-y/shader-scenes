@@ -30,10 +30,10 @@ PeonyPlant
 
 实现位置：
 
-- `objects/PeonyMorphology.ts`：花瓣轮、叶节点、叶柄、侧生花苞、花冠/全株取景（纯数据）；
+- `subjects/flora/peony/morphology.ts`：花瓣轮、叶节点、叶柄、侧生花苞、花冠/全株取景（纯数据）；
 - `src/sources/procedural/botanical/buildFlower.ts`：通用装配器——主茎、叶柄、五出复叶、侧生花苞、花萼与叶片弹簧；
-- `objects/PeonyBuilder.ts`：只负责把牡丹的材质套件接到通用装配器上；
-- `materials/LeafMaterial.ts`：主脉/侧脉法线、叶绿素色差与叶材质。
+- `subjects/flora/peony/index.ts`：`createPeonySubject()` 只负责把牡丹的材质套件接到通用装配器上；
+- `subjects/flora/peony/materials/leafMaterial.ts`：主脉/侧脉法线、叶绿素色差与叶材质。
 
 ## 3. 构图与取景
 

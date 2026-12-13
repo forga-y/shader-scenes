@@ -4,7 +4,7 @@ import {
   evaluatePetalSurface,
   type PetalInstanceRecord,
 } from '../../../sources/procedural/botanical';
-import { createDewMaterial } from '../materials/DewMaterial';
+import { createDewMaterial } from './dewMaterial';
 
 interface DewAnchor {
   petal: PetalInstanceRecord;
@@ -14,9 +14,30 @@ interface DewAnchor {
   sideSign: number;
 }
 
-export interface DewDropSystem {
+export interface PetalDewOptions {
+  /** 承载露珠的花瓣记录；只有 `hasDew` 为真的花瓣才会被采样 */
+  petalRecords: PetalInstanceRecord[];
+  isSoftwareGl: boolean;
+  /** 单颗水珠的基础半径（世界单位） */
+  radius?: number;
+  /** 每片花瓣的水珠数量区间，按内外层区分 */
+  dropsPerPetal?: { outer: [number, number]; inner: [number, number] };
+  /** 采样区间：u 决定周向偏向（受光面），v 决定纵向位置（瓣缘） */
+  anchorU?: [number, number];
+  anchorV?: [number, number];
+  /** 主露珠 / 细密微珠的尺寸区间 */
+  heroScale?: [number, number];
+  microScale?: [number, number];
+  /** 主露珠占比（0–1） */
+  heroRatio?: number;
+  seed?: number;
+}
+
+export interface PetalDewSystem {
   mesh: THREE.InstancedMesh;
+  /** 按密度（0–1）显隐水珠；密度变化后必须重算实例矩阵 */
   syncToPetals: (density: number) => void;
+  dispose: () => void;
 }
 
 const _localPos = new THREE.Vector3();
@@ -31,43 +52,62 @@ const _petalToRoot = new THREE.Matrix4();
 const _normalMat = new THREE.Matrix3();
 
 /**
- * 实例化露珠系统。
+ * 花瓣露珠系统（物种无关）。
  *
- * 使用局部层级矩阵（pivot.matrix × mesh.matrix）把每颗水珠严格锚定在花瓣根节点局部坐标中，
- * 避免读取含 root 旋转偏移的 matrixWorld 而导致“水珠悬空漂移”。
+ * 任何声明了 `hasDew` 的花瓣轮都可以挂载本系统：
+ * 通过 `evaluatePetalSurface` 解析求值花瓣曲面上的位置与法向，
+ * 用**局部层级矩阵**（pivot.matrix × mesh.matrix）把水珠钉在花瓣上，
+ * 因此花瓣开合、风摆、整体缩放时水珠会自动跟随，不会悬空漂移。
+ *
+ * 参数化只影响“怎么分布”，不影响“怎么贴合”——
+ * 后者完全由花瓣记录本身决定，所以换一种花不需要改这里。
  */
-export function createDewDropSystem(
-  petalRecords: PetalInstanceRecord[],
-  isSoftwareGl: boolean,
-): DewDropSystem {
-  const rng = createSeededRandom(88421);
-  // 水珠尺寸放大：暗夜花卉中露珠是明确的“星光高光点”，过小会淹没在贴图里
-  const dewGeo = new THREE.SphereGeometry(0.034, 18, 14);
+export function createPetalDewSystem(options: PetalDewOptions): PetalDewSystem {
+  const {
+    petalRecords,
+    isSoftwareGl,
+    radius = 0.034,
+    dropsPerPetal = { outer: [4, 5], inner: [2, 3] },
+    anchorU = [-0.7, 0.55],
+    anchorV = [0.55, 0.94],
+    heroScale = [1.25, 1.85],
+    microScale = [0.72, 1.35],
+    heroRatio = 0.2,
+    seed = 88421,
+  } = options;
+
+  const rng = createSeededRandom(seed);
+  // 水珠尺寸是明确的“星光高光点”，过小会淹没在贴图里
+  const dewGeo = new THREE.SphereGeometry(radius, 18, 14);
   const dewMat = createDewMaterial(isSoftwareGl);
 
   const dewPetals = petalRecords.filter((p) => p.hasDew);
   const anchors: DewAnchor[] = [];
 
   for (const petal of dewPetals) {
-    // 提高水珠密度：外层舒展花瓣多布一些主露珠，内层少许细密微珠
-    const dropsOnPetal = petal.layerRatio > 0.55 ? (rng() > 0.22 ? 5 : 4) : (rng() > 0.35 ? 3 : 2);
+    const [minDrops, maxDrops] =
+      petal.layerRatio > 0.55 ? dropsPerPetal.outer : dropsPerPetal.inner;
+    // 区间内均匀取整：不要用 round，会在两端产生偏差
+    const dropsOnPetal = Math.floor(randRange(rng, minDrops, maxDrops + 1));
     for (let d = 0; d < dropsOnPetal; d++) {
-      // 约 20% 较大主露珠 + 80% 细密晨雾微珠：大小层次比数量更重要
-      const isHeroDrop = rng() > 0.8;
+      // 少量较大主露珠 + 大量细密微珠：大小层次比数量更重要
+      const isHeroDrop = rng() < heroRatio;
       anchors.push({
         petal,
         // 让水珠更多分布在受光面（u 朝一个方向）和瓣缘（v 较高），
         // 这样主光源下会形成连续闪烁的高光点。
-        u: randRange(rng, -0.7, 0.55),
-        v: randRange(rng, 0.55, 0.94),
-        scale: isHeroDrop ? randRange(rng, 1.25, 1.85) : randRange(rng, 0.72, 1.35),
+        u: randRange(rng, anchorU[0], anchorU[1]),
+        v: randRange(rng, anchorV[0], anchorV[1]),
+        scale: isHeroDrop
+          ? randRange(rng, heroScale[0], heroScale[1])
+          : randRange(rng, microScale[0], microScale[1]),
         sideSign: rng() > 0.32 ? -1 : 1,
       });
     }
   }
 
   const mesh = new THREE.InstancedMesh(dewGeo, dewMat, anchors.length);
-  mesh.name = 'DewDropSystem';
+  mesh.name = 'PetalDewSystem';
   mesh.frustumCulled = false;
 
   const syncToPetals = (density: number) => {
@@ -106,5 +146,12 @@ export function createDewDropSystem(
     mesh.computeBoundingSphere();
   };
 
-  return { mesh, syncToPetals };
+  return {
+    mesh,
+    syncToPetals,
+    dispose: () => {
+      dewGeo.dispose();
+      dewMat.dispose();
+    },
+  };
 }

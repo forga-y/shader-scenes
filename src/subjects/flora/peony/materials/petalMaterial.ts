@@ -4,15 +4,9 @@ import type {
   FlowerFrameState,
   PetalInstanceContext,
   PetalMaterialHandle,
-} from '../../../sources/procedural/botanical';
-import type { BotanicalPetalTextures } from './PetalTextureGenerator';
-
-export interface PetalLightRig {
-  keyDirection: THREE.Vector3;
-  rimDirection: THREE.Vector3;
-  keyColor: THREE.Color;
-  rimColor: THREE.Color;
-}
+} from '../../../../sources/procedural/botanical';
+import type { FlowerLightRig } from '../../shared/lightRig';
+import type { BotanicalPetalTextures } from './petalTextures';
 
 interface PetalUniforms {
   uTime: { value: number };
@@ -53,7 +47,7 @@ interface PetalUniforms {
 export function createPetalMaterial(
   ctx: PetalInstanceContext,
   textures: BotanicalPetalTextures,
-  lights: PetalLightRig,
+  lights: FlowerLightRig,
 ): PetalMaterialHandle {
   const uniforms: PetalUniforms = {
     uTime: { value: 0 },

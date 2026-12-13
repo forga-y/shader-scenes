@@ -1,21 +1,44 @@
 import * as THREE from 'three';
 import { createSeededRandom, randRange } from '../../../utils/random';
 
-export interface PollenParticleSystem {
+export interface PollenMotesOptions {
+  count?: number;
+  color?: string;
+  /** 光点分布的径向区间 */
+  radius?: [number, number];
+  /** 光点分布的高度区间 */
+  height?: [number, number];
+  /** 轨道角速度系数：位移基于整数周期角，保证时间轴首尾无缝衔接 */
+  seed?: number;
+}
+
+export interface PollenMotes {
   points: THREE.Points;
   setColor: (hex: string) => void;
   update: (elapsed: number, glowIntensity: number, duration?: number) => void;
+  dispose: () => void;
 }
 
 /**
- * 牡丹四周循环螺旋上升的黄金散景孢子与微晶光点系统：
- * 顶点位移基于周期正弦/余弦角（12s 周期整数倍）计算，保证时间轴首尾无缝衔接无跳变。
+ * 花粉 / 浮尘光点系统（物种无关）。
+ *
+ * 花心四周缓慢螺旋上升的散景孢子与微晶光点：
+ * 顶点位移基于周期正弦/余弦角（`duration` 的整数倍）计算，
+ * 因此时间轴循环或拖拽 seek 时首尾无缝衔接，不会出现跳变。
+ *
+ * 与 `rendering/particles/createBokehDust` 的分工：
+ * 那个是**镜头景深**里的尘埃（全场景、按 CoC 虚化）；
+ * 这个是**主体附近**的花粉（跟着花心走、参与主体构图）。
  */
-export function createPollenParticleSystem(
-  count = 220,
-  initialColor = '#fda4af',
-): PollenParticleSystem {
-  const rng = createSeededRandom(99173);
+export function createPollenMotes(options: PollenMotesOptions = {}): PollenMotes {
+  const {
+    count = 220,
+    color: initialColor = '#fda4af',
+    radius: radiusRange = [0.75, 4.6],
+    height: heightRange = [-1.5, 3.2],
+    seed = 99173,
+  } = options;
+  const rng = createSeededRandom(seed);
   const geometry = new THREE.BufferGeometry();
 
   const positions = new Float32Array(count * 3);
@@ -24,10 +47,10 @@ export function createPollenParticleSystem(
   const radii = new Float32Array(count);
 
   for (let i = 0; i < count; i++) {
-    const radius = randRange(rng, 0.75, 4.6);
+    const radius = randRange(rng, radiusRange[0], radiusRange[1]);
     const angle = randRange(rng, 0, Math.PI * 2);
     positions[i * 3] = Math.cos(angle) * radius;
-    positions[i * 3 + 1] = randRange(rng, -1.5, 3.2);
+    positions[i * 3 + 1] = randRange(rng, heightRange[0], heightRange[1]);
     positions[i * 3 + 2] = Math.sin(angle) * radius;
     radii[i] = radius;
     scales[i] = randRange(rng, 0.45, 2.0);
@@ -101,7 +124,7 @@ export function createPollenParticleSystem(
   });
 
   const points = new THREE.Points(geometry, material);
-  points.name = 'PollenParticleSystem';
+  points.name = 'PollenMotes';
   points.frustumCulled = false;
 
   return {
@@ -112,6 +135,10 @@ export function createPollenParticleSystem(
     update: (elapsed: number, glowIntensity: number, duration = 12) => {
       material.uniforms.uCycle.value = (elapsed / duration) * Math.PI * 2;
       material.uniforms.uIntensity.value = Math.max(0.35, glowIntensity);
+    },
+    dispose: () => {
+      geometry.dispose();
+      material.dispose();
     },
   };
 }

@@ -4,15 +4,24 @@
 
 ---
 
-## 1. 标准五步接入流程
+## 1. 标准六步接入流程
 
-### Step 1：创建效果目录
-在 `src/effects/` 下新建效果子目录（例如 `src/effects/sakura-rain/`），建议按职责拆分：
-- `config.ts`：定义默认参数、交互滑块 Schema（`EffectParamSchema[]`）、配色方案及相机预设视角。
-- `geometry/` / `materials/` / `objects/`：按需拆分几何构建、着色器材质与场景对象组装。
-- `index.ts`：导出实现 `EffectModule` 接口的主类及工厂函数。
+### Step 1：先想清楚“物体”还是“效果”
 
-### Step 2：实现 `EffectModule` 生命周期契约（支持异步采样）
+**判据：描述“东西长什么样”的进 `src/subjects/`；描述“这一刻怎么被看见”的进 `src/effects/`。**
+详见 [`docs/11-subject-library-architecture.md`](11-subject-library-architecture.md)。
+
+- 如果这次要用的东西已经存在（牡丹、露珠、花粉…），直接 `import` 物体库，**不要复制几何代码**。
+- 如果是一个新物种，在 `src/subjects/flora/<species>/` 建目录：
+  `index.ts`（`create<Species>Subject`）、`morphology.ts`（纯数据）、`palette.ts`、`materials/`。
+- 效果目录本身**不应该出现 `objects/` 或 `materials/`** —— 出现就说明有东西该下沉。
+
+### Step 2：创建效果目录
+在 `src/effects/` 下新建效果子目录（例如 `src/effects/sakura-rain/`），只放编排相关代码：
+- `config.ts`：默认参数、滑块 Schema（`EffectParamSchema[]`）、配色方案（可 `extends` 物体配色）、相机预设。
+- `index.ts`：导出实现 `EffectModule` 接口的主类及工厂函数，负责组装物体 + 布光 + 后处理 + 时间轴。
+
+### Step 3：实现 `EffectModule` 生命周期契约（支持异步采样）
 ```ts
 import type { EffectContext, EffectModule, EffectParamValue } from '../../types/effect';
 
@@ -67,7 +76,7 @@ export class CustomEffect implements EffectModule {
 }
 ```
 
-### Step 3：声明主体取景（推荐）
+### Step 4：声明主体取景（推荐）
 如果作品的构图需要随画布比例自适应，实现可选的 `getSubjectFrame()`，只声明主体范围，不要在 resize 回调里缩放物体：
 
 ```ts
@@ -83,13 +92,13 @@ public getSubjectFrame() {
 
 相机预设可标记 `framing: 'contain'`（完整容纳主体）或 `'none'`（保留微距/局部裁切）。共享 `CameraController` 会按画布宽高比重新计算距离；用户手动拖拽或缩放后不会被强制夺取镜头。
 
-### Step 4：注册到通用入口
+### Step 5：注册到通用入口
 打开 `src/registry/effectsRegistry.ts`，在 `EFFECTS_REGISTRY` 数组中追加一条配置：
 - 提供 `id`、`title`、`category`（如 `'botanical' | 'particles' | 'shader' | 'optics'`）、`coverImage`、`palettes`、`params`、`defaultCameraPresetId`。
 - 通过动态 `load: () => import('../effects/your-effect').then(m => m.createYourEffect())` 实现代码按需分包加载。
 - 在文件顶部 `import { EFFECT_DETAILS } from './effectDetails';`，并挂载 `detail: EFFECT_DETAILS['your-effect']`，把理解层内容接入详情页。
 
-### Step 5：补齐详情与生成提示词
+### Step 6：补齐详情与生成提示词
 在 `src/registry/effectDetails.ts` 新增与作品 id 同名的条目，至少回答“为什么这样创作”和“如何让生成流程复现它”：
 
 ```ts

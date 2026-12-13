@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { createSeededRandom, randRange } from '../../../utils/random';
+import { createSeededRandom, randRange } from '../../../../utils/random';
 import {
   canvasToTexture,
   createHeightField,
   createTextureDisposer,
   heightFieldToDetailCanvas,
   heightFieldToNormalCanvas,
-} from '../../../sources/procedural/botanical';
+} from '../../../../sources/procedural/botanical';
 
 export interface BotanicalPetalTextures {
   /** 维管纹理与细胞级肌理增益图（SRGBColorSpace） */

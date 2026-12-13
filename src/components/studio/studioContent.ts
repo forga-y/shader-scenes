@@ -55,7 +55,7 @@ export const ARCHITECTURE_AUDIT_ITEMS = [
     detail:
       '当扩展到图像点云雕刻、能量光束、多品种脉络花瓣与星尘背景时，若把公共算法散落在各自 effects/ 目录中会导致代码膨胀。',
     solution:
-      '引入 src/sources/（图像采样器、共享花瓣/瓶身几何）与 src/rendering/（玻璃材质、GLSL 软核粒子云、星场、光束）双层公共原语库，并设立 src/experiments/ 作为可随时弃置的灰度沙盒。',
+      '分三层下沉：src/sources/（几何构造源）、src/rendering/（渲染原语）与 src/subjects/（物体库：牡丹、露珠、花粉…）。效果目录只保留编排，物体不反向依赖效果，任何场景都能直接复用同一朵花。',
   },
   {
     index: '04',
@@ -114,6 +114,10 @@ export const PROJECT_TREE = `luminaria-studio/
     │   ├── PostProcessingPipeline.ts  # HalfFloat EffectComposer + UnrealBloom
     │   ├── DisposableRegistry.ts      # GPU 资源回收 + LIFO defer() 清理栈
     │   └── detectSoftwareGl.ts        # 软件光栅探测与 fenceSync 帧率平滑
+    ├── subjects/                      # 物体库：场景里“看得见的东西”（与效果无关，可任意复用）
+    │   └── flora/
+    │       ├── shared/                # 跨物种部件：灯向契约、水珠材质、花瓣露珠、花粉光点
+    │       └── peony/                 # 牡丹：morphology / palette / materials / createPeonySubject
     ├── sources/                       # 跨效果复用数据、模型与几何构造源
     │   ├── image/sampleImageToPoints.ts
     │   ├── models/loadNormalizedGltf.ts
@@ -139,5 +143,5 @@ export const PROJECT_TREE = `luminaria-studio/
     ├── hooks/useEffectHost.ts         # EngineHost 生命周期与加载状态封装
     ├── audio/                         # 程序化环境声：音垫、风噪、钟声与卷积混响
     ├── experiments/                   # 独立原型沙盒（不耦合生产注册表）
-    ├── effects/                       # 每个效果一个即插即用独立模块
+    ├── effects/                       # 每个效果一个即插即用模块（只做编排：时间轴/参数/相机/布光/后处理）
     └── utils/                         # 数学、确定性 PRNG、提示词格式化与 ZIP 打包器`;

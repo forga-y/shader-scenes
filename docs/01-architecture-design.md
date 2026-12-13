@@ -55,6 +55,10 @@ src/
 │   ├── PostProcessingPipeline.ts   # HalfFloat EffectComposer + UnrealBloomPass + OutputPass
 │   ├── DisposableRegistry.ts       # GPU 资源追踪 + LIFO 栈式 defer() 通用清理器
 │   └── detectSoftwareGl.ts         # 软件光栅探测（SwiftShader/llvmpipe）与 fenceSync 节流
+├── subjects/                       # 物体库：场景里“看得见的东西”（形态 + 材质身份 + 创建入口）
+│   └── flora/
+│       ├── shared/                 # 跨物种部件：灯向契约、水珠材质、花瓣露珠、花粉光点
+│       └── peony/                  # 牡丹：morphology / palette / materials / createPeonySubject
 ├── sources/                        # 跨效果可复用数据、模型与几何构造源
 │   ├── image/sampleImageToPoints.ts
 │   ├── models/loadNormalizedGltf.ts
@@ -68,6 +72,7 @@ src/
 │   └── beams/createBeam.ts
 ├── experiments/                    # 独立原型实验沙盒（不耦合生产注册表，可随时淘汰）
 ├── effects/                        # 独立可插拔效果插件目录（当前含 10 个场景）
+│   │                               # 只做编排：时间轴 / 参数 / 相机 / 布光 / 后处理 / 构图
 │   ├── peony-glow/                 # 01 微光牡丹与晨露
 │   ├── silk-wave/                  # 02 虹彩流体绸带
 │   ├── crystal-lotus/              # 03 琉璃光核莲华
@@ -161,14 +166,16 @@ interface EffectModule {
 
 ### 6.2 牡丹形态定义
 
-`src/effects/peony-glow/objects/PeonyMorphology.ts` 把五层花瓣轮、花蕊数量、叶节点、叶柄、侧生花苞、开合延迟与双层取景范围抽离为纯数据；形态的**解释**全部在跨效果共享的 `src/sources/procedural/botanical/buildFlower.ts` 里：
+牡丹是一个**物体**，住在 `src/subjects/flora/peony/`，不在效果目录里。
+`morphology.ts` 把五层花瓣轮、花蕊数量、叶节点、叶柄、侧生花苞、开合延迟与双层取景范围抽离为纯数据；
+形态的**解释**全部在跨效果共享的 `src/sources/procedural/botanical/buildFlower.ts` 里：
 
-- `buildFlower` 读取 `FlowerMorphology`，`PeonyBuilder` 只负责把牡丹的材质套件（`FlowerMaterialKit`）接上去，不在装配循环中写死层数、叶节点与花瓣尺寸；
+- `buildFlower` 读取 `FlowerMorphology`，`createPeonySubject` 只负责把牡丹的材质套件（`FlowerMaterialKit`）接上去，不在装配循环中写死层数、叶节点与花瓣尺寸；
 - 新增一种花（玫瑰、莲、梅、山茶）只需要再写一份 `FlowerMorphology` + 一套材质套件，不应该再复制一份 Builder；
 - 叶片与花瓣的曲面由物种无关的参数模型生成（`petalProfile.ts` / `leafProfile.ts`），不再使用 `'peony' | 'lotus'` 枚举分支；
 - 每层花瓣拥有 `openDelay`，`setOpenness(value, stagger)` 按外轮先行、内轮跟随的方式错峰开合；
 - 叶片通过可见叶柄连接主茎，侧生花苞通过短花梗连接叶腋；叶序锚定在 `stem.foliageSpan` 声明的可见高度区间，茎向画外延长不会带动叶片；
-- `materials/LeafMaterial.ts` 程序化生成主脉/侧脉法线与叶绿素色差，花瓣与叶片共用 `heightFieldTextures.ts` 的高度场管线；
+- `materials/leafMaterial.ts` 程序化生成主脉/侧脉法线与叶绿素色差，花瓣与叶片共用 `heightFieldTextures.ts` 的高度场管线；
 - 茎叶共享低频风场，叶片和叶柄以弹簧/阻尼层级产生滞后与轻微扭转；
 - `setScale()` 只做根节点缩放，几何、材质与露珠系统不重建；
 - `getSubjectFrame()` 返回花冠近景边界，`plant` 预设通过 `CameraPreset.subjectFrame` 使用全株边界，竖屏时仍能完整取景。

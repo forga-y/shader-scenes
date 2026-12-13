@@ -1,23 +1,17 @@
 import * as THREE from 'three';
-import { createSeededRandom, randRange } from '../../../utils/random';
+import { createSeededRandom, randRange } from '../../../../utils/random';
 import {
   canvasToTexture,
   createHeightField,
   createTextureDisposer,
   heightFieldToNormalCanvas,
-} from '../../../sources/procedural/botanical';
+} from '../../../../sources/procedural/botanical';
+import type { FlowerLightRig } from '../../shared/lightRig';
 
 export interface PeonyLeafTextures {
   colorMap: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
   dispose: () => void;
-}
-
-export interface LeafLightRig {
-  keyDirection: THREE.Vector3;
-  rimDirection: THREE.Vector3;
-  keyColor: THREE.Color;
-  rimColor: THREE.Color;
 }
 
 /**
@@ -194,7 +188,7 @@ export function createPeonyLeafTextures(maxAnisotropy = 4): PeonyLeafTextures {
  */
 export function createPeonyLeafMaterial(
   textures: PeonyLeafTextures,
-  lights: LeafLightRig,
+  lights: FlowerLightRig,
   isSoftwareGl: boolean,
 ): THREE.MeshPhysicalMaterial {
   const uniforms = {

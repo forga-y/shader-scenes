@@ -11,15 +11,15 @@ import { easeInOutCubic, easeOutCubic, lerp, phaseBell } from '../../utils/math'
 import { createStudioBackdrop } from '../../rendering/backdrop/createStudioBackdrop';
 import { createLightVeil } from '../../rendering/atmosphere/createLightVeil';
 import { createBokehDust, type BokehDustSystem } from '../../rendering/particles/createBokehDust';
+import { createPeonySubject, PEONY_MORPHOLOGY, type PeonySubject } from '../../subjects/flora/peony';
+import { createPetalDewSystem, type PetalDewSystem } from '../../subjects/flora/shared';
 import {
   DEFAULT_PEONY_CONFIG,
   PEONY_CAMERA_PRESETS,
   PEONY_PALETTES,
+  type PeonyPaletteSpec,
   type PeonyRuntimeConfig,
 } from './config';
-import { buildPeonyAssembly, type PeonyAssembly } from './objects/PeonyBuilder';
-import { PEONY_MORPHOLOGY } from './objects/PeonyMorphology';
-import { createDewDropSystem, type DewDropSystem } from './objects/DewDropSystem';
 
 const PEONY_TIMELINE_SPEC: EffectTimelineSpec = {
   duration: 12,
@@ -34,18 +34,28 @@ const PEONY_TIMELINE_SPEC: EffectTimelineSpec = {
 const _keyView = new THREE.Vector3();
 
 /**
- * 微光牡丹效果主模块：
- * 实现统一 EffectModule 生命周期契约与 12 秒四幕时间轴编排，
- * 支持花瓣含苞→盛开→极光流脉的进度拖拽与无缝循环。
+ * 微光牡丹效果。
+ *
+ * **本文件只做编排，不构造任何几何。**
+ *
+ * 场景里的“东西”全部来自物体库：
+ * - 牡丹 → `subjects/flora/peony`（形态 + 材质身份）
+ * - 花瓣露珠 → `subjects/flora/shared`（物种无关的植物部件）
+ *
+ * 本文件负责的是“这一刻怎么被看见”：
+ * 四幕时间轴、参数滑杆、镜头预设、布光情绪、背景光池、空气光、景深尘埃、后处理调色。
+ *
+ * 想换一朵别的花？只替换 `createPeonySubject` 这一行，
+ * 时间轴、参数、布光与后处理可以原样复用。
  */
 export class PeonyGlowEffect implements EffectModule {
   public readonly id = 'peony-glow';
 
   private context: EffectContext | null = null;
   private config: PeonyRuntimeConfig = { ...DEFAULT_PEONY_CONFIG };
-  private activePalette = PEONY_PALETTES[0];
-  private peony: PeonyAssembly | null = null;
-  private dewSystem: DewDropSystem | null = null;
+  private activePalette: PeonyPaletteSpec = PEONY_PALETTES[0];
+  private peony: PeonySubject | null = null;
+  private dewSystem: PetalDewSystem | null = null;
   private dust: BokehDustSystem | null = null;
   private backdrop: THREE.Mesh | null = null;
   private veil: THREE.Mesh | null = null;
@@ -64,34 +74,38 @@ export class PeonyGlowEffect implements EffectModule {
     // 丝绒暗夜布光：低主光 + 暖轮廓/底光，让暗调牡丹的暗面从背景中分离
     context.setLightingMood('velvet-nocturnal');
 
-    const peonyAssembly = buildPeonyAssembly(
-      this.activePalette,
-      this.config.bloomOpenness,
-      context.isSoftwareGl,
+    // ---- 物体：牡丹 ----
+    const peony = createPeonySubject({
+      palette: this.activePalette,
+      openness: this.config.bloomOpenness,
+      scale: this.config.flowerScale,
+      isSoftwareGl: context.isSoftwareGl,
       maxAnisotropy,
-      context.lighting,
-    );
-    this.peony = peonyAssembly;
-    context.scene.add(peonyAssembly.root);
-    context.disposables.trackObject(peonyAssembly.root);
-    context.disposables.defer(() => peonyAssembly.textures.dispose());
-    context.disposables.defer(() => peonyAssembly.leafTextures.dispose());
+      lighting: context.lighting,
+    });
+    this.peony = peony;
+    context.scene.add(peony.root);
+    context.disposables.trackObject(peony.root);
+    context.disposables.defer(() => peony.dispose());
 
-    // 由形态定义驱动的整体尺度与分层开合，保持与注册表默认参数一致
-    peonyAssembly.setScale(this.config.flowerScale);
-    peonyAssembly.setOpenness(this.config.bloomOpenness, this.config.layerStagger);
+    // 由形态定义驱动的分层开合，保持与注册表默认参数一致
+    peony.setOpenness(this.config.bloomOpenness, this.config.layerStagger);
 
-    // 将水珠系统挂载到花头节点下，使用局部矩阵同步贴合，随花头惯性一起运动
-    this.dewSystem = createDewDropSystem(this.peony.petalRecords, context.isSoftwareGl);
-    this.peony.headGroup.add(this.dewSystem.mesh);
+    // ---- 物体：花瓣露珠 ----
+    // 挂到花头节点下，用局部矩阵贴合，随花头惯性一起运动
+    this.dewSystem = createPetalDewSystem({
+      petalRecords: peony.petalRecords,
+      isSoftwareGl: context.isSoftwareGl,
+    });
+    peony.headGroup.add(this.dewSystem.mesh);
     context.disposables.trackObject(this.dewSystem.mesh);
     this.dewSystem.syncToPetals(this.config.dewDensity);
 
     this.keyDirection.copy(context.lighting.keyDirection);
 
-    // 景深虚化尘埃：焦内是细小微粒，焦外是柔和大圆斑。
+    // ---- 氛围：景深虚化尘埃 ----
+    // 焦内是细小微粒，焦外是柔和大圆斑。
     // 全部清晰的小光点读起来像噪点；有虚有实才读成“镜头前有灰尘在光里飘”。
-    // 数量与光圈适度提高，让空气里“有东西”但又不抢主体。
     this.dust = createBokehDust({
       count: 520,
       radius: [0.5, 6.2],
@@ -106,7 +120,7 @@ export class PeonyGlowEffect implements EffectModule {
     context.scene.add(this.dust.points);
     context.disposables.trackObject(this.dust.points);
 
-    // 摄影棚背景：光池 + 墙面/地面渐变 + 主光在空气中的斜向光晕。
+    // ---- 氛围：摄影棚背景 ----
     // 纯黑背景会让花瓣轮廓与背景糊在一起，主体没有“被光托住”的感觉。
     // 冷蓝紫光池与暖色花瓣形成强烈冷暖分离，是暗夜花卉氛围的关键。
     this.backdrop = createStudioBackdrop({
@@ -122,7 +136,7 @@ export class PeonyGlowEffect implements EffectModule {
     context.scene.add(this.backdrop);
     context.disposables.trackObject(this.backdrop);
 
-    // 前景光幕：画在主体之前的“空气里的光”。
+    // ---- 氛围：前景光幕 ----
     // 只照亮物体不照亮空气，物体就像贴在黑底上的贴纸。
     // 冷调空气光，与暖色花瓣形成冷暖分离。
     this.veil = createLightVeil({
@@ -135,20 +149,17 @@ export class PeonyGlowEffect implements EffectModule {
     context.scene.add(this.veil);
     context.disposables.trackObject(this.veil);
 
-    // 校准牡丹专属高阈值 HDR 泛光：降低阈值让薄缘透光与水珠高光柔和晕开，
-    // 同时控制强度，避免画面整体发灰。
-    // Bloom 阈值降到 0.72 后微距花蕊仍然过曝，抬回 0.78：
-    // 只让真正的高亮薄缘与水珠高光触发柔和光晕。
+    // ---- 后处理：高阈值 HDR 泛光 + 暗调古典调色 ----
+    // 阈值 0.78：只让真正的高亮薄缘与水珠高光触发柔和光晕，
+    // 再低会让微距花蕊重新过曝。
     context.setBloom({
       enabled: true,
       strength: this.config.bloomStrength,
       radius: 0.52,
       threshold: 0.78,
     });
-    // 提高曝光让花瓣中段细节显现，配合 ACES 不会过曝死白
     context.setExposure(1.02);
     context.setFog('#05030a', 0.026);
-    // 暗调古典：暗部偏冷蓝紫、亮部偏暖，抬黑保留胶片灰，颗粒与暗角收拢视线
     context.setGrade({
       vignette: 0.38,
       grain: 0.05,
@@ -169,11 +180,11 @@ export class PeonyGlowEffect implements EffectModule {
     const scale = this.config.flowerScale;
     const frame = PEONY_MORPHOLOGY.bloomFrame;
     const scaleFrame = (f: typeof frame) => ({
-      target: [
-        f.target[0] * scale,
-        f.target[1] * scale,
-        f.target[2] * scale,
-      ] as [number, number, number],
+      target: [f.target[0] * scale, f.target[1] * scale, f.target[2] * scale] as [
+        number,
+        number,
+        number,
+      ],
       halfWidth: f.halfWidth * scale,
       halfHeight: f.halfHeight * scale,
       padding: f.padding,
@@ -311,6 +322,7 @@ export class PeonyGlowEffect implements EffectModule {
       if (this.backdrop) this.context.scene.remove(this.backdrop);
       if (this.veil) this.context.scene.remove(this.veil);
     }
+    this.dewSystem?.dispose();
     this.peony = null;
     this.dewSystem = null;
     this.dust = null;

@@ -1,17 +1,20 @@
 import type { CameraPreset, EffectPalette, EffectParamSchema } from '../../types/effect';
-import { PEONY_MORPHOLOGY, PEONY_OPENNESS_MAX } from './objects/PeonyMorphology';
+import {
+  PEONY_MORPHOLOGY,
+  PEONY_OPENNESS_MAX,
+  type PeonyPalette,
+} from '../../subjects/flora/peony';
 
-export interface PeonyPaletteSpec {
-  id: string;
-  name: string;
+/**
+ * 效果层的配色条目 = 物体配色 + 展示信息。
+ *
+ * `PeonyPalette` 由物体库定义（六个色素槽位 + id/name），
+ * 这里只追加页面需要的色卡与粒子颜色。
+ * 依赖方向永远是 effects → subjects，物体不知道色卡的存在。
+ */
+export interface PeonyPaletteSpec extends PeonyPalette {
   swatch: string;
   secondarySwatch: string;
-  baseColor: string;
-  midColor: string;
-  tipColor: string;
-  glowColor: string;
-  coreLightColor: string;
-  stamenColor: string;
   particleColor: string;
 }
 
@@ -21,12 +24,12 @@ export const PEONY_PALETTES: PeonyPaletteSpec[] = [
     name: '绯红夜牡丹',
     swatch: '#e11d48',
     secondarySwatch: '#fb7185',
-    baseColor: '#1c0309',
-    midColor: '#6e0e2a',
-    tipColor: '#de2f62',
-    glowColor: '#fb7185',
-    coreLightColor: '#ff9d2e',
-    stamenColor: '#ffc845',
+    base: '#1c0309',
+    mid: '#6e0e2a',
+    tip: '#de2f62',
+    glow: '#fb7185',
+    core: '#ff9d2e',
+    stamen: '#ffc845',
     particleColor: '#fda4af',
   },
   {
@@ -34,12 +37,12 @@ export const PEONY_PALETTES: PeonyPaletteSpec[] = [
     name: '月光粉霜',
     swatch: '#ec4899',
     secondarySwatch: '#f9a8d4',
-    baseColor: '#2c0719',
-    midColor: '#96205a',
-    tipColor: '#f070b0',
-    glowColor: '#f9a8d4',
-    coreLightColor: '#ffc857',
-    stamenColor: '#fde047',
+    base: '#2c0719',
+    mid: '#96205a',
+    tip: '#f070b0',
+    glow: '#f9a8d4',
+    core: '#ffc857',
+    stamen: '#fde047',
     particleColor: '#fbcfe8',
   },
   {
@@ -47,12 +50,12 @@ export const PEONY_PALETTES: PeonyPaletteSpec[] = [
     name: '幻夜紫罗兰',
     swatch: '#9333ea',
     secondarySwatch: '#c084fc',
-    baseColor: '#150530',
-    midColor: '#4d1688',
-    tipColor: '#a85ef0',
-    glowColor: '#c084fc',
-    coreLightColor: '#8fa4ff',
-    stamenColor: '#f0abfc',
+    base: '#150530',
+    mid: '#4d1688',
+    tip: '#a85ef0',
+    glow: '#c084fc',
+    core: '#8fa4ff',
+    stamen: '#f0abfc',
     particleColor: '#d8b4fe',
   },
   {
@@ -60,12 +63,12 @@ export const PEONY_PALETTES: PeonyPaletteSpec[] = [
     name: '金辉晨露',
     swatch: '#d97706',
     secondarySwatch: '#fbbf24',
-    baseColor: '#331006',
-    midColor: '#8c2d0e',
-    tipColor: '#f09a1c',
-    glowColor: '#fbbf24',
-    coreLightColor: '#fde68a',
-    stamenColor: '#fef08a',
+    base: '#331006',
+    mid: '#8c2d0e',
+    tip: '#f09a1c',
+    glow: '#fbbf24',
+    core: '#fde68a',
+    stamen: '#fef08a',
     particleColor: '#fcd34d',
   },
 ];
