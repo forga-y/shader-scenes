@@ -1,7 +1,7 @@
-import { EFFECTS_REGISTRY } from '../registry/effectsRegistry';
+import { SCENES_REGISTRY } from '../registry/scenesRegistry';
 import { routeHref } from '../routing';
 import { SiteHeader } from './SiteHeader';
-import { EffectGallery } from './home/EffectGallery';
+import { SceneGallery } from './home/SceneGallery';
 import { HomeHero } from './home/HomeHero';
 
 interface HomePortalProps {
@@ -17,8 +17,8 @@ const FEATURED_EFFECT_ID = 'peony-glow';
  */
 export function HomePortal({ onDownloadZip, isExporting }: HomePortalProps) {
   const featured =
-    EFFECTS_REGISTRY.find((item) => item.id === FEATURED_EFFECT_ID) ?? EFFECTS_REGISTRY[0];
-  const categoryCount = new Set(EFFECTS_REGISTRY.map((item) => item.category)).size;
+    SCENES_REGISTRY.find((item) => item.id === FEATURED_EFFECT_ID) ?? SCENES_REGISTRY[0];
+  const categoryCount = new Set(SCENES_REGISTRY.map((item) => item.category)).size;
 
   return (
     <div id="top" className="min-h-screen bg-[#050408] text-zinc-100">
@@ -27,10 +27,10 @@ export function HomePortal({ onDownloadZip, isExporting }: HomePortalProps) {
       <main className="mx-auto max-w-[1280px] px-5 sm:px-6">
         <HomeHero
           featured={featured}
-          effectCount={EFFECTS_REGISTRY.length}
+          effectCount={SCENES_REGISTRY.length}
           categoryCount={categoryCount}
         />
-        <EffectGallery effects={EFFECTS_REGISTRY} />
+        <SceneGallery effects={SCENES_REGISTRY} />
       </main>
 
       <footer className="mt-20 border-t border-white/8">

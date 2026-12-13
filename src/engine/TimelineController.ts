@@ -1,4 +1,4 @@
-import type { EffectTimelineSpec, TimelinePhase, TimelineSnapshot } from '../types/effect';
+import type { SceneTimelineSpec, TimelinePhase, TimelineSnapshot } from '../types/scene';
 import { clamp } from '../utils/math';
 
 export const DEFAULT_TIMELINE_PHASES: TimelinePhase[] = [
@@ -8,7 +8,7 @@ export const DEFAULT_TIMELINE_PHASES: TimelinePhase[] = [
   { id: 'settle', label: '余韵回环', start: 0.88, end: 1.0 },
 ];
 
-export const DEFAULT_TIMELINE_SPEC: EffectTimelineSpec = {
+export const DEFAULT_TIMELINE_SPEC: SceneTimelineSpec = {
   duration: 12,
   phases: DEFAULT_TIMELINE_PHASES,
 };
@@ -27,7 +27,7 @@ export class TimelineController {
   private phases: TimelinePhase[];
   private listeners = new Set<(snapshot: TimelineSnapshot) => void>();
 
-  constructor(spec: EffectTimelineSpec = DEFAULT_TIMELINE_SPEC, reducedMotion = false) {
+  constructor(spec: SceneTimelineSpec = DEFAULT_TIMELINE_SPEC, reducedMotion = false) {
     this.duration = Math.max(2, spec.duration);
     this.phases = spec.phases.length > 0 ? spec.phases : DEFAULT_TIMELINE_PHASES;
     if (reducedMotion) {
@@ -37,7 +37,7 @@ export class TimelineController {
     }
   }
 
-  public configure(spec: EffectTimelineSpec): void {
+  public configure(spec: SceneTimelineSpec): void {
     this.duration = Math.max(2, spec.duration);
     this.phases = spec.phases.length > 0 ? spec.phases : DEFAULT_TIMELINE_PHASES;
     this.currentTime = clamp(this.currentTime, 0, this.duration);

@@ -2,22 +2,22 @@ import { Compass, RotateCcw, X } from 'lucide-react';
 import { useAmbientAudio } from '../audio/AmbientAudioProvider';
 import type {
   CameraPreset,
-  EffectPalette,
-  EffectParamSchema,
-  EffectParamValue,
-} from '../types/effect';
+  ScenePalette,
+  SceneParamSchema,
+  SceneParamValue,
+} from '../types/scene';
 
 interface SettingsDrawerProps {
   open: boolean;
   onClose: () => void;
-  params: EffectParamSchema[];
-  values: Record<string, EffectParamValue>;
-  palettes: EffectPalette[];
+  params: SceneParamSchema[];
+  values: Record<string, SceneParamValue>;
+  palettes: ScenePalette[];
   activePaletteId: string;
   cameraPresets: CameraPreset[];
   activePresetId: string;
   autoDrift: boolean;
-  onParamChange: (key: string, value: EffectParamValue) => void;
+  onParamChange: (key: string, value: SceneParamValue) => void;
   onPaletteChange: (paletteId: string) => void;
   onPresetSelect: (preset: CameraPreset) => void;
   onToggleAutoDrift: () => void;

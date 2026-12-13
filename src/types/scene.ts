@@ -1,0 +1,211 @@
+import type * as THREE from 'three';
+import type { GradeConfig } from '../rendering/post/createGradePass';
+
+export type SceneCategory = 'botanical' | 'shader' | 'optics' | 'particles';
+
+export interface CameraPreset {
+  id: string;
+  label: string;
+  position: [number, number, number];
+  target: [number, number, number];
+  /**
+   * 画布比例变化时的取景策略：
+   * contain = 至少完整容纳主体（会拉远相机，不缩放物体）；
+   * none = 保持预设机位，适合刻意的微距或局部裁切。
+   */
+  framing?: 'contain' | 'none';
+  /** 可选的主体取景覆盖；用于同一作品的全株视图或局部视图 */
+  subjectFrame?: SubjectFrame;
+}
+
+/**
+ * 效果主体取景框：由效果声明“观众应该看到什么”，
+ * 相机据此按画布宽高比自适应距离，而不是缩放在世界中的物体。
+ */
+export interface SubjectFrame {
+  target: [number, number, number];
+  /** 主体横向半宽（世界单位） */
+  halfWidth: number;
+  /** 主体纵向半高；省略时使用 halfWidth */
+  halfHeight?: number;
+  /** 取景留白系数，1 为紧贴边界，建议 1.03–1.15 */
+  padding?: number;
+  /**
+   * 竖屏（宽高比 < 1）专用取景；省略时与横屏共用同一框。
+   *
+   * 横屏受纵向限制、竖屏受横向限制，同一个框在两种比例下会得到完全不同的构图。
+   * 竖屏往往值得把主体上移、让茎叶进入画面，而不是把主体缩在正中。
+   */
+  portrait?: Omit<SubjectFrame, 'portrait'>;
+}
+
+export interface ScenePalette {
+  id: string;
+  name: string;
+  swatch: string;
+  secondarySwatch?: string;
+}
+
+export type SceneParamValue = number | string | boolean;
+
+export interface SceneSliderParam {
+  type: 'range';
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  unit?: string;
+}
+
+export interface SceneToggleParam {
+  type: 'toggle';
+  key: string;
+  label: string;
+  defaultValue: boolean;
+}
+
+export type SceneParamSchema = SceneSliderParam | SceneToggleParam;
+
+export interface BloomConfig {
+  enabled: boolean;
+  strength: number;
+  radius: number;
+  threshold: number;
+}
+
+/** 时间轴分段幕次定义（区间使用 0..1 归一化进度） */
+export interface TimelinePhase {
+  id: string;
+  label: string;
+  start: number;
+  end: number;
+}
+
+/** 单个效果声明的时间轴总时长与阶段划分 */
+export interface SceneTimelineSpec {
+  duration: number;
+  phases: TimelinePhase[];
+}
+
+/** 每帧传递给效果模块及 UI 订阅器的只读时间轴快照 */
+export interface TimelineSnapshot {
+  isPlaying: boolean;
+  currentTime: number;
+  duration: number;
+  progress: number;
+  loop: boolean;
+  playbackRate: number;
+  activePhaseId: string;
+  activePhaseLabel: string;
+  phases: TimelinePhase[];
+}
+
+export type LightingMood =
+  | 'studio-warm'
+  | 'nocturnal-cool'
+  | 'neutral-gallery'
+  | 'abyssal-minimal'
+  | 'velvet-nocturnal';
+
+/** 引擎注入给单个效果模块的隔离上下文，封装场景、相机、无障碍降噪与显存托管能力 */
+export interface SceneContext {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
+  /** 是否处于无硬件加速的软件光栅环境（如 SwiftShader），用于决定是否关闭多通道开销 */
+  isSoftwareGl: boolean;
+  /** 系统是否开启减弱动态效果偏好，效果模块应据此收束呼吸/旋转幅度 */
+  reducedMotion: boolean;
+  /** 显存与通用资源托管器：支持自动追踪 Object3D 与任意自定义 defer 清理栈 */
+  disposables: {
+    track<T extends { dispose: () => void }>(resource: T): T;
+    trackObject(root: THREE.Object3D): void;
+    defer(cleanup: () => void): void;
+  };
+  setBloom(config: Partial<BloomConfig>): void;
+  setExposure(exposure: number): void;
+  /** 调整最终调色（暗角 / 分离色调 / 抬黑 / 颗粒）；在显示空间执行 */
+  setGrade(config: GradeConfig): void;
+  /** 动态调整当前场景背景色（默认同步雾效基色） */
+  setBackground(color: number | string): void;
+  /** 动态调整或关闭当前场景指数雾效 */
+  setFog(color: number | string | null, density?: number): void;
+  /** 切换共享三点布光情绪基调，避免暖粉补光染色冷色调粒子特效 */
+  setLightingMood(mood: LightingMood): void;
+  /**
+   * 共享三点布光的只读快照。
+   * 次表面散射、透光与边缘光需要真实的光向与光色；写死方向会在相机转动时失效。
+   */
+  lighting: {
+    /** 表面 → 主光方向（世界空间，已归一化） */
+    keyDirection: THREE.Vector3;
+    /** 表面 → 轮廓光方向 */
+    rimDirection: THREE.Vector3;
+    keyColor: THREE.Color;
+    rimColor: THREE.Color;
+  };
+}
+
+/** 所有可插拔 3D / Shader 效果必须实现的标准生命周期接口（支持异步资源采样与时间轴编排） */
+export interface SceneModule {
+  readonly id: string;
+  /** 初始化场景对象、异步采样点云、灯光增量与默认后处理参数 */
+  init(context: SceneContext): Promise<void> | void;
+  /** 声明该效果的时间轴时长与分镜阶段（可选，未声明时使用引擎默认 12s 周期） */
+  getTimelineSpec?(): SceneTimelineSpec;
+  /** 声明主体取景框（可选）；返回后由共享相机按画布比例自动取景 */
+  getSubjectFrame?(): SubjectFrame;
+  /** 每帧渲染回调（elapsed 为时间轴当前秒数，delta 为步进间隔，timeline 提供阶段与归一化进度） */
+  update(elapsed: number, delta: number, timeline?: TimelineSnapshot): void;
+  /** 响应底部控制栏的实时参数变更 */
+  setParam(key: string, value: SceneParamValue): void;
+  /** 响应光影配色方案切换（可选） */
+  applyPalette?(paletteId: string): void;
+  getCameraPresets(): CameraPreset[];
+  /** 从场景移除根节点并置空引用 */
+  dispose(): void;
+}
+
+export interface ScenePromptSection {
+  label: string;
+  content: string;
+}
+
+/** 可复制的专业生成提示词：供后续 Skill / 生成式流程保持视觉与工程约束一致 */
+export interface ScenePromptSpec {
+  version: string;
+  summary: string;
+  sections: ScenePromptSection[];
+  constraints: string[];
+}
+
+/** 作品详情页的深度内容：创作陈述与生成提示词由注册表统一托管 */
+export interface SceneDetail {
+  statement: string[];
+  prompt: ScenePromptSpec;
+}
+
+/** 通用入口注册条目：驱动画廊、详情页、控制栏生成与动态分包加载 */
+export interface SceneRegistryEntry {
+  id: string;
+  indexLabel: string;
+  title: string;
+  subtitle: string;
+  category: SceneCategory;
+  categoryLabel: string;
+  year: string;
+  techStack: string[];
+  coverImage: string;
+  /** 首页精选大图上的效果规格短句（可选，仅用于门户展示） */
+  coverCaption?: string;
+  description: string;
+  highlights: string[];
+  detail: SceneDetail;
+  palettes: ScenePalette[];
+  defaultPaletteId: string;
+  params: SceneParamSchema[];
+  defaultCameraPresetId: string;
+  load: () => Promise<SceneModule>;
+}

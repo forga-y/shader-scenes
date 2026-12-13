@@ -8,12 +8,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { EffectRegistryEntry } from '../../types/effect';
+import type { SceneRegistryEntry } from '../../types/scene';
 import { useAmbientAudio } from '../../audio/AmbientAudioProvider';
 import { ScenePicker } from './ScenePicker';
 
 interface ViewportTopBarProps {
-  entry: EffectRegistryEntry;
+  entry: SceneRegistryEntry;
   hudHidden: boolean;
   settingsOpen: boolean;
   isExporting: boolean;

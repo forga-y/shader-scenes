@@ -27,7 +27,7 @@
 | `src/sources/procedural/botanical/heightFieldTextures.ts` | 高度场 → Sobel 法线 / 明细 / 厚度的共享贴图管线 |
 | `src/sources/procedural/createPetalGeometry.ts` | 旧 API 兼容门面（`crystal-lotus` 等仍在用），已标记 `@deprecated` |
 | `src/rendering/backdrop/createStudioBackdrop.ts` | 共享的全屏径向渐变背景 |
-| `SubjectFrame.portrait`（`src/types/effect.ts`） | 竖屏专用取景框；横屏受纵向限制、竖屏受横向限制，同一个框会得到完全不同的构图 |
+| `SubjectFrame.portrait`（`src/types/scene.ts`） | 竖屏专用取景框；横屏受纵向限制、竖屏受横向限制，同一个框会得到完全不同的构图 |
 
 框架的三条硬约束：
 

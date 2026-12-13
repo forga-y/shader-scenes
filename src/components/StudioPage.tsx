@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
-import { EFFECTS_REGISTRY } from '../registry/effectsRegistry';
+import { SCENES_REGISTRY } from '../registry/scenesRegistry';
 import { routeHref } from '../routing';
 import { SiteHeader } from './SiteHeader';
 import { ArchitectureAudit } from './studio/ArchitectureAudit';
@@ -57,7 +57,7 @@ export function StudioPage({ onDownloadZip, isExporting }: StudioPageProps) {
             <div key={metric.id}>
               <dt className="text-[11px] text-zinc-500">{metric.label}</dt>
               <dd className="mt-1 font-mono text-base font-medium text-zinc-100">
-                {metric.id === 'effects' ? `${EFFECTS_REGISTRY.length} 件` : metric.value}
+                {metric.id === 'effects' ? `${SCENES_REGISTRY.length} 件` : metric.value}
               </dd>
             </div>
           ))}

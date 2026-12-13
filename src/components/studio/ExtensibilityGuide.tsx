@@ -3,7 +3,7 @@ const EXTENSION_STEPS = [
     step: 'Step 1',
     title: '创建效果目录',
     detail:
-      '在 src/effects/<id>/ 下编写 config.ts 与专属几何 / 着色器，导出实现 EffectModule 的主类与工厂函数。',
+      '在 src/effects/<id>/ 下编写 config.ts 与专属几何 / 着色器，导出实现 SceneModule 的主类与工厂函数。',
   },
   {
     step: 'Step 2',

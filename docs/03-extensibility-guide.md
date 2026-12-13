@@ -1,35 +1,42 @@
-# 新增效果扩展开发指南
+# 新增作品（场景）扩展开发指南
 
-本工程采用**共享渲染内核 + 插件式效果注册**架构，新增任意 3D 或 GLSL 视觉实验无需改动 `src/engine/` 或控制栏 UI 代码。
+本工程采用**共享渲染内核 + 插件式场景注册**架构，新增任意 3D 或 GLSL 视觉作品无需改动 `src/engine/` 或控制栏 UI 代码。
+
+三个维度：**物体 `subjects/`（是什么）→ 效果 `effects/`（怎么被看见）→ 场景 `scenes/`（这一件作品）**。
 
 ---
 
 ## 1. 标准六步接入流程
 
-### Step 1：先想清楚“物体”还是“效果”
+### Step 1：先判断这是“物体”“效果”还是“场景”
 
-**判据：描述“东西长什么样”的进 `src/subjects/`；描述“这一刻怎么被看见”的进 `src/effects/`。**
-详见 [`docs/11-subject-library-architecture.md`](11-subject-library-architecture.md)。
+| 判据 | 放哪 |
+| :--- | :--- |
+| 描述**东西长什么样** | `src/subjects/` |
+| 描述**怎么被看见**，且能被别的场景复用 | `src/effects/` |
+| 描述**这一件作品**（摆什么、镜头、时间轴） | `src/scenes/` |
 
-- 如果这次要用的东西已经存在（牡丹、露珠、花粉…），直接 `import` 物体库，**不要复制几何代码**。
-- 如果是一个新物种，在 `src/subjects/flora/<species>/` 建目录：
-  `index.ts`（`create<Species>Subject`）、`morphology.ts`（纯数据）、`palette.ts`、`materials/`。
-- 效果目录本身**不应该出现 `objects/` 或 `materials/`** —— 出现就说明有东西该下沉。
+详见 [`docs/11-subject-effect-scene-architecture.md`](11-subject-effect-scene-architecture.md)。
 
-### Step 2：创建效果目录
-在 `src/effects/` 下新建效果子目录（例如 `src/effects/sakura-rain/`），只放编排相关代码：
-- `config.ts`：默认参数、滑块 Schema（`EffectParamSchema[]`）、配色方案（可 `extends` 物体配色）、相机预设。
-- `index.ts`：导出实现 `EffectModule` 接口的主类及工厂函数，负责组装物体 + 布光 + 后处理 + 时间轴。
+- 要用的东西已存在（牡丹、露珠、花粉、夜景舞台、花期开合…）→ 直接 `import`，**不要复制代码**。
+- 新物种 → `src/subjects/flora/<species>/`：`index.ts`（`create<Species>Subject`）、`morphology.ts`（纯数据）、`palette.ts`、`materials/`。
+- 新的可复用视觉处理 → `src/effects/<category>/`，实现 `Effect` 契约。
+- 场景目录**不应该出现 `objects/` 或 `materials/`** —— 出现就说明有东西该下沉。
 
-### Step 3：实现 `EffectModule` 生命周期契约（支持异步采样）
+### Step 2：创建场景目录
+在 `src/scenes/` 下新建场景子目录（例如 `src/scenes/sakura-rain/`），只放编排相关代码：
+- `config.ts`：默认参数、滑块 Schema（`SceneParamSchema[]`）、配色方案（可 `extends` 物体配色）、相机预设。
+- `index.ts`：导出实现 `SceneModule` 接口的主类及工厂函数，负责组合物体 + 效果 + 布光 + 时间轴。
+
+### Step 3：实现 `SceneModule` 生命周期契约（支持异步采样）
 ```ts
-import type { EffectContext, EffectModule, EffectParamValue } from '../../types/effect';
+import type { SceneContext, SceneModule, SceneParamValue } from '../../types/scene';
 
-export class CustomEffect implements EffectModule {
-  public readonly id = 'custom-effect';
-  private context: EffectContext | null = null;
+export class CustomScene implements SceneModule {
+  public readonly id = 'custom-scene';
+  private context: SceneContext | null = null;
 
-  public async init(context: EffectContext): Promise<void> {
+  public async init(context: SceneContext): Promise<void> {
     this.context = context;
     const motionFactor = context.reducedMotion ? 0.25 : 1.0;
 
@@ -52,12 +59,12 @@ export class CustomEffect implements EffectModule {
     };
   }
 
-  public update(elapsed: number, _delta: number, timeline?: import('../../types/effect').TimelineSnapshot): void {
+  public update(elapsed: number, _delta: number, timeline?: import('../../types/scene').TimelineSnapshot): void {
     // 优先使用 timeline.progress (0..1) 编写缓动与阶段包络，保证进度条拖拽与循环首尾衔接顺滑
     // 请勿在此处 new Vector3/Matrix4，避免 GC 抖动
   }
 
-  public setParam(key: string, value: EffectParamValue): void {
+  public setParam(key: string, value: SceneParamValue): void {
     // 响应底部控制坞滑块变更
   }
 
@@ -93,13 +100,13 @@ public getSubjectFrame() {
 相机预设可标记 `framing: 'contain'`（完整容纳主体）或 `'none'`（保留微距/局部裁切）。共享 `CameraController` 会按画布宽高比重新计算距离；用户手动拖拽或缩放后不会被强制夺取镜头。
 
 ### Step 5：注册到通用入口
-打开 `src/registry/effectsRegistry.ts`，在 `EFFECTS_REGISTRY` 数组中追加一条配置：
+打开 `src/registry/scenesRegistry.ts`，在 `SCENES_REGISTRY` 数组中追加一条配置：
 - 提供 `id`、`title`、`category`（如 `'botanical' | 'particles' | 'shader' | 'optics'`）、`coverImage`、`palettes`、`params`、`defaultCameraPresetId`。
 - 通过动态 `load: () => import('../effects/your-effect').then(m => m.createYourEffect())` 实现代码按需分包加载。
-- 在文件顶部 `import { EFFECT_DETAILS } from './effectDetails';`，并挂载 `detail: EFFECT_DETAILS['your-effect']`，把理解层内容接入详情页。
+- 在文件顶部 `import { SCENE_DETAILS } from './sceneDetails';`，并挂载 `detail: SCENE_DETAILS['your-effect']`，把理解层内容接入详情页。
 
 ### Step 6：补齐详情与生成提示词
-在 `src/registry/effectDetails.ts` 新增与作品 id 同名的条目，至少回答“为什么这样创作”和“如何让生成流程复现它”：
+在 `src/registry/sceneDetails.ts` 新增与作品 id 同名的条目，至少回答“为什么这样创作”和“如何让生成流程复现它”：
 
 ```ts
 'your-effect': {
@@ -125,7 +132,7 @@ public getSubjectFrame() {
 }
 ```
 
-`EFFECT_DETAILS` 整体由 `satisfies Record<string, EffectDetail>` 约束，新增条目会立即接受类型检查。
+`SCENE_DETAILS` 整体由 `satisfies Record<string, EffectDetail>` 约束，新增条目会立即接受类型检查。
 
 完成后，**首页网格 / 列表、分类筛选器、作品详情、顶部序号切换器及底部控制栏滑块**将全部自动生效。首页卡片只显示发现所需信息；创作陈述与提示词只在详情页呈现，避免信息层级倒置。
 
@@ -149,7 +156,7 @@ public getSubjectFrame() {
    - `particles/createStarField.ts`：背景景深星辰粒子场。
    - `trails/createParticleRibbonTrails.ts`：单 DrawCall 相机面向体积丝带拖尾原语（支持时间轴双向回溯）。
    - `beams/createBeam.ts`：基于 `CatmullRomCurve3` 的叠加光束与光丝生成器。
-3. **`src/experiments/` 原型沙盒**：探索性的原型脚本放在此目录，**不准直接接入生产注册表**，验证成熟后再按 `EffectModule` 契约迁入 `src/effects/`。
+3. **`src/experiments/` 原型沙盒**：探索性的原型脚本放在此目录，**不准直接接入生产注册表**，验证成熟后再按 `SceneModule` 契约迁入 `src/scenes/`。
 
 ---
 

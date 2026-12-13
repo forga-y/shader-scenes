@@ -23,7 +23,7 @@
 
 ---
 
-## 2. 08 号示例：`src/effects/particle-fountain/`
+## 2. 08 号示例：`src/scenes/particle-fountain/`
 
 - **琉璃瓶体**：以 `createGlassVesselMaterial(..., 'crystal-glass')` 构造 `IOR 1.48` 折射透明瓶体（软件光栅下自动回退轻量半透明边界）。
 - **多层粒子协同**：

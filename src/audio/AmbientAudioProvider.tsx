@@ -18,7 +18,7 @@ import {
   storeAudioEnabled,
   storeAudioVolume,
 } from './ambientSoundscape';
-import type { EffectRegistryEntry } from '../types/effect';
+import type { SceneRegistryEntry } from '../types/scene';
 
 interface AmbientAudioValue {
   enabled: boolean;
@@ -31,7 +31,7 @@ interface AmbientAudioValue {
 const AmbientAudioContext = createContext<AmbientAudioValue | null>(null);
 
 interface AmbientAudioProviderProps {
-  entry?: EffectRegistryEntry;
+  entry?: SceneRegistryEntry;
   children: ReactNode;
 }
 

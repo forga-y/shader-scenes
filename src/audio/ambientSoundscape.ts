@@ -1,4 +1,4 @@
-import type { EffectCategory } from '../types/effect';
+import type { SceneCategory } from '../types/scene';
 
 export interface AmbientProfile {
   root: number;
@@ -16,7 +16,7 @@ export interface AmbientProfile {
   chimeDecay?: number;
 }
 
-const CATEGORY_PROFILES: Record<EffectCategory, AmbientProfile> = {
+const CATEGORY_PROFILES: Record<SceneCategory, AmbientProfile> = {
   botanical: {
     root: 110,
     fifth: 164.81,
@@ -169,7 +169,7 @@ const EFFECT_PROFILE_OVERRIDES: Record<string, Partial<AmbientProfile>> = {
 };
 
 export function getAmbientProfile(
-  category: EffectCategory,
+  category: SceneCategory,
   effectId?: string,
 ): AmbientProfile {
   const base = CATEGORY_PROFILES[category];

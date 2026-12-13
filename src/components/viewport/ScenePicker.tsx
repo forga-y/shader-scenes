@@ -1,14 +1,14 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { EFFECTS_REGISTRY } from '../../registry/effectsRegistry';
-import type { EffectRegistryEntry } from '../../types/effect';
+import { SCENES_REGISTRY } from '../../registry/scenesRegistry';
+import type { SceneRegistryEntry } from '../../types/scene';
 import { SelectMenu, type SelectMenuOption } from '../ui/SelectMenu';
 
 interface ScenePickerProps {
-  entry: EffectRegistryEntry;
+  entry: SceneRegistryEntry;
   onSelectEffect: (effectId: string) => void;
 }
 
-const SCENE_OPTIONS: SelectMenuOption[] = EFFECTS_REGISTRY.map((item) => ({
+const SCENE_OPTIONS: SelectMenuOption[] = SCENES_REGISTRY.map((item) => ({
   id: item.id,
   label: item.title,
   description: item.categoryLabel,
@@ -21,13 +21,13 @@ const SCENE_OPTIONS: SelectMenuOption[] = EFFECTS_REGISTRY.map((item) => ({
  * 开关、关闭与焦点逻辑由 SelectMenu 统一托管，场景数量增长时布局保持稳定。
  */
 export function ScenePicker({ entry, onSelectEffect }: ScenePickerProps) {
-  const currentIndex = EFFECTS_REGISTRY.findIndex((item) => item.id === entry.id);
+  const currentIndex = SCENES_REGISTRY.findIndex((item) => item.id === entry.id);
 
   const stepScene = (delta: number) => {
-    if (EFFECTS_REGISTRY.length === 0) return;
+    if (SCENES_REGISTRY.length === 0) return;
     const nextIndex =
-      (currentIndex + delta + EFFECTS_REGISTRY.length) % EFFECTS_REGISTRY.length;
-    onSelectEffect(EFFECTS_REGISTRY[nextIndex].id);
+      (currentIndex + delta + SCENES_REGISTRY.length) % SCENES_REGISTRY.length;
+    onSelectEffect(SCENES_REGISTRY[nextIndex].id);
   };
 
   return (
@@ -48,7 +48,7 @@ export function ScenePicker({ entry, onSelectEffect }: ScenePickerProps) {
           options={SCENE_OPTIONS}
           onChange={onSelectEffect}
           ariaLabel="切换实时三维场景"
-          panelTitle={`切换实时三维场景 (${EFFECTS_REGISTRY.length})`}
+          panelTitle={`切换实时三维场景 (${SCENES_REGISTRY.length})`}
           className="h-full min-w-0 flex-1 sm:flex-none"
           triggerClassName="flex h-full w-full min-w-0 items-center gap-2 px-3 text-left transition-colors hover:bg-white/5 sm:w-auto lg:border-x lg:border-white/8"
           panelClassName="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-[calc(100vw-2rem)] sm:w-[22rem]"

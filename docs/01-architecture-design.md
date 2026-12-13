@@ -18,7 +18,7 @@
 | 路由 | 页面组件 | 职责 |
 | :--- | :--- | :--- |
 | `#/` | `HomePortal` | 品牌主张、精选入口、网格 / 列表作品索引；视图偏好写入 `localStorage`。 |
-| `#/effects/<id>` | `EffectDetailPage` | 创作陈述、实现要点、技术栈、配色、生成提示词复制、相邻与相关作品。 |
+| `#/effects/<id>` | `SceneDetailPage` | 创作陈述、实现要点、技术栈、配色、生成提示词复制、相邻与相关作品。 |
 | `#/effect/<id>` | `EffectViewport` | 全屏实时场景；按需加载 Three.js 与对应效果分包。 |
 | `#/studio` | `StudioPage` | 三层信息架构、架构评审、微光牡丹案例与扩展指南。 |
 
@@ -31,9 +31,9 @@
 | 原参考目录问题 | 潜在工程风险 | 本项目重构方案 |
 | :--- | :--- | :--- |
 | `RendererManager`、`CameraController`、`BloomEffect` 耦合在 `peony-glow/` 内 | 后续每新增一个效果都要复制大量样板代码，无法在首页路由间平滑切换 | 下沉至共享内核 **`src/engine/`**，统一 DPR≤1.65 限幅与 `reducedMotion` 无障碍保护 |
-| 入口 `main.js` 直接运行死循环，无统一异步生命周期接口 | 切换效果时旧场景显存与非 Three.js 资源无法彻底释放，易泄露内存 | 定义异步 **`EffectModule`** 契约，配套 **`DisposableRegistry`**（含 LIFO `defer()` 清理栈） |
+| 入口 `main.js` 直接运行死循环，无统一异步生命周期接口 | 切换效果时旧场景显存与非 Three.js 资源无法彻底释放，易泄露内存 | 定义异步 **`SceneModule`** 契约，配套 **`DisposableRegistry`**（含 LIFO `defer()` 清理栈） |
 | 跨场景重复编写点云采样、光束与脉络几何逻辑 | 随着效果从单株花朵拓展到图像雕刻与粒子森林，业务层出现大量重复代码 | 抽离 **`src/sources/`**（构造源）与 **`src/rendering/`**（粒子/光束原语），并隔离 **`src/experiments/`** 沙盒 |
-| 全局可变 `config.js` 混杂常量与状态；游离 JS 缺乏类型校验 | Shader Uniform 类型错配与多效果配置污染不易在编译期暴露 | 全面采用 **TypeScript** 严格约束，拆分强类型 **`config.ts`**，由 **`effectsRegistry.ts`** 驱动 10 大场景 |
+| 全局可变 `config.js` 混杂常量与状态；游离 JS 缺乏类型校验 | Shader Uniform 类型错配与多效果配置污染不易在编译期暴露 | 全面采用 **TypeScript** 严格约束，拆分强类型 **`config.ts`**，由 **`scenesRegistry.ts`** 驱动 10 大场景 |
 
 ---
 
@@ -42,10 +42,10 @@
 ```text
 src/
 ├── routing.ts                      # 哈希路由解析与页面地址生成
-├── types/effect.ts                 # 异步 EffectModule 契约、详情与提示词类型
+├── types/scene.ts                 # 异步 SceneModule 契约、详情与提示词类型
 ├── registry/
-│   ├── effectsRegistry.ts          # 唯一效果注册中心（首页 / 详情 / 视口数据源）
-│   └── effectDetails.ts            # 创作陈述与结构化生成提示词
+│   ├── scenesRegistry.ts          # 唯一效果注册中心（首页 / 详情 / 视口数据源）
+│   └── sceneDetails.ts            # 创作陈述与结构化生成提示词
 ├── engine/                         # 共享 3D 渲染内核（所有效果通用）
 │   ├── EngineHost.ts               # 引擎总控：异步 init 引导、delta<=0.05 钳制、ResizeObserver
 │   ├── TimelineController.ts       # 统一时间轴控制器：播放/暂停、重播、倍速、进度拖拽与多幕分镜
@@ -55,10 +55,14 @@ src/
 │   ├── PostProcessingPipeline.ts   # HalfFloat EffectComposer + UnrealBloomPass + OutputPass
 │   ├── DisposableRegistry.ts       # GPU 资源追踪 + LIFO 栈式 defer() 通用清理器
 │   └── detectSoftwareGl.ts         # 软件光栅探测（SwiftShader/llvmpipe）与 fenceSync 节流
-├── subjects/                       # 物体库：场景里“看得见的东西”（形态 + 材质身份 + 创建入口）
+├── subjects/                       # 物体库：东西“是什么”（形态 + 材质身份 + 创建入口）
 │   └── flora/
 │       ├── shared/                 # 跨物种部件：灯向契约、水珠材质、花瓣露珠、花粉光点
 │       └── peony/                  # 牡丹：morphology / palette / materials / createPeonySubject
+├── effects/                        # 效果库：东西“怎么被看见”（可被任意场景复用的视觉处理）
+│   ├── types.ts                    # Effect / SceneContext / EffectFrameState 契约
+│   ├── atmosphere/nocturnalStage.ts # 夜景舞台：光池 + 空气光 + 景深尘埃 + 暗调调色
+│   └── motion/bloomCycle.ts        # 花期开合：绽放包络 + 光浪扫掠
 ├── sources/                        # 跨效果可复用数据、模型与几何构造源
 │   ├── image/sampleImageToPoints.ts
 │   ├── models/loadNormalizedGltf.ts
@@ -71,8 +75,8 @@ src/
 │   ├── trails/createParticleRibbonTrails.ts
 │   └── beams/createBeam.ts
 ├── experiments/                    # 独立原型实验沙盒（不耦合生产注册表，可随时淘汰）
-├── effects/                        # 独立可插拔效果插件目录（当前含 10 个场景）
-│   │                               # 只做编排：时间轴 / 参数 / 相机 / 布光 / 后处理 / 构图
+├── scenes/                         # 场景（作品）：物体 + 效果 + 时间轴 + 相机 + 布光 + 调色
+│   │                               # 当前含 10 件作品，只做编排，不构造几何
 │   ├── peony-glow/                 # 01 微光牡丹与晨露
 │   ├── silk-wave/                  # 02 虹彩流体绸带
 │   ├── crystal-lotus/              # 03 琉璃光核莲华
@@ -86,7 +90,7 @@ src/
 ├── components/                     # 页面层与可折叠控制坞
 │   ├── SiteHeader.tsx              # 全站路由导航与源码导出
 │   ├── HomePortal.tsx              # 首页：作品发现
-│   ├── EffectDetailPage.tsx        # 详情：创作设定与提示词
+│   ├── SceneDetailPage.tsx        # 详情：创作设定与提示词
 │   ├── StudioPage.tsx              # 工程说明
 │   ├── home/                       # Hero、网格 / 列表画廊
 │   ├── studio/                     # 信息架构、案例、架构评审与扩展指南
@@ -126,7 +130,7 @@ interface EffectDetail {
   };
 }
 
-interface EffectRegistryEntry {
+interface SceneRegistryEntry {
   // ...作品元数据、配色、参数与动态加载器
   detail: EffectDetail;
 }
@@ -138,7 +142,7 @@ interface EffectRegistryEntry {
 2. `prompt.sections` 固定覆盖创作意图、视觉构图、材质与光照、动态与交互四类信息。
 3. `constraints` 只写硬性约束，包括程序化生成边界、性能预算、降级路径与资源释放要求。
 4. 详情页将提示词序列化为 Markdown 后复制，后续 Skill / 生成式流程必须以此为准，避免视觉与工程约束脱节。
-5. `effectsRegistry.ts` 仍是页面数据的唯一入口；`effectDetails.ts` 只提供按 id 索引的详情内容模块。
+5. `scenesRegistry.ts` 仍是页面数据的唯一入口；`sceneDetails.ts` 只提供按 id 索引的详情内容模块。
 
 ---
 
@@ -154,7 +158,7 @@ interface SubjectFrame {
   padding?: number;
 }
 
-interface EffectModule {
+interface SceneModule {
   getSubjectFrame?(): SubjectFrame;
 }
 ```
@@ -166,7 +170,8 @@ interface EffectModule {
 
 ### 6.2 牡丹形态定义
 
-牡丹是一个**物体**，住在 `src/subjects/flora/peony/`，不在效果目录里。
+牡丹是一个**物体**，住在 `src/subjects/flora/peony/`，不在场景目录里。
+场景 `src/scenes/peony-glow/` 只负责把它与“夜景舞台”“花期开合”两个效果组合起来。
 `morphology.ts` 把五层花瓣轮、花蕊数量、叶节点、叶柄、侧生花苞、开合延迟与双层取景范围抽离为纯数据；
 形态的**解释**全部在跨效果共享的 `src/sources/procedural/botanical/buildFlower.ts` 里：
 

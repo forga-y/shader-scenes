@@ -11,7 +11,7 @@ same object that the code actually builds.
 
 ## What this skill is for
 
-- Building or extending a Three.js effect under `src/effects/<id>/`.
+- Building or extending a Three.js effect under `src/scenes/<id>/`.
 - Making a procedural subject feel anatomically or structurally complete.
 - Improving material, lighting and motion realism without adding external assets.
 - Adding subject-aware responsive framing.
@@ -145,7 +145,7 @@ Templates:
 - Registry: `src/registry/effectsRegistry.ts`
 - Detail and prompt data: `src/registry/effectDetails.ts`
 - Camera framing: `src/engine/CameraController.ts`
-- Peony case study: `src/effects/peony-glow/`
+- Peony case study: `src/scenes/peony-glow/`
 - Prompt formatter: `src/utils/effectPrompt.ts`
 
 Read `references/luminaria-integration.md` before changing a registered effect.

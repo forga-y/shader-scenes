@@ -1,8 +1,8 @@
-import type { EffectRegistryEntry } from '../../types/effect';
-import { EffectCover } from '../common/EffectCover';
+import type { SceneRegistryEntry } from '../../types/scene';
+import { SceneCover } from '../common/SceneCover';
 
 interface ViewportStatusOverlayProps {
-  entry: EffectRegistryEntry;
+  entry: SceneRegistryEntry;
   loading: boolean;
   contextLost: boolean;
   errorMessage: string | null;
@@ -20,7 +20,7 @@ export function ViewportStatusOverlay({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#050308]/85 px-6 text-center">
-      <EffectCover
+      <SceneCover
         src={entry.coverImage}
         alt={entry.title}
         className="mb-5 h-44 w-60 rounded-xl border border-white/10 object-cover opacity-80"

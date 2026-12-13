@@ -61,7 +61,7 @@
 > `PeonyBuilder.ts → subjects/flora/peony/index.ts`、
 > `DewDropSystem.ts → subjects/flora/shared/petalDew.ts`、
 > `materials/*.ts → subjects/flora/peony/materials/*.ts`。
-> 详见 [`docs/11-subject-library-architecture.md`](11-subject-library-architecture.md)。
+> 详见 [`docs/11-subject-effect-scene-architecture.md`](11-subject-effect-scene-architecture.md)。
 > 参数值本身未变。
 
 ### 4.1 灯光与后处理
@@ -95,7 +95,7 @@
 | 文件 | mood | 关键色 | 作用 |
 | :--- | :--- | :--- | :--- |
 | `src/engine/StudioLighting.ts` | `velvet-nocturnal` | key `#fff4eb` / rim `#9db4ff` / under `#ff9d6e` | 低主光 + 冷轮廓 + 暖底光，暗调暖花专用 |
-| `src/types/effect.ts` | `LightingMood` union | 新增 `'velvet-nocturnal'` | 类型支持 |
+| `src/types/scene.ts` | `LightingMood` union | 新增 `'velvet-nocturnal'` | 类型支持 |
 
 ### 4.3 花瓣与花蕊
 

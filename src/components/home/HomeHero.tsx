@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
-import type { EffectRegistryEntry } from '../../types/effect';
+import type { SceneRegistryEntry } from '../../types/scene';
 import { routeHref } from '../../routing';
-import { EffectCover } from '../common/EffectCover';
+import { SceneCover } from '../common/SceneCover';
 
 interface HomeHeroProps {
-  featured: EffectRegistryEntry;
+  featured: SceneRegistryEntry;
   effectCount: number;
   categoryCount: number;
 }
@@ -80,7 +80,7 @@ export function HomeHero({ featured, effectCount, categoryCount }: HomeHeroProps
           href={routeHref.detail(featured.id)}
           className="group relative block h-full min-h-[340px] overflow-hidden rounded-2xl border border-white/10 bg-[#0d0a14]"
         >
-          <EffectCover
+          <SceneCover
             src={featured.coverImage}
             alt={featured.title}
             loading="eager"

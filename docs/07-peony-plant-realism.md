@@ -62,7 +62,7 @@ PeonyPlant
 
 ## 6. 提示词
 
-`effectDetails['peony-glow']` 升级为 `v2.0`，section 调整为：
+`sceneDetails['peony-glow']` 升级为 `v2.0`，section 调整为：
 
 1. 创作意图
 2. 视觉构图

@@ -52,7 +52,7 @@ export interface PeonySubjectOptions {
   scale?: number;
   isSoftwareGl: boolean;
   maxAnisotropy: number;
-  /** 世界空间灯向快照，来自 EffectContext.lighting */
+  /** 世界空间灯向快照，来自 SceneContext.lighting */
   lighting: FlowerLightRig;
   /** 花心暖光强度，默认 0.18（花心是柔和暖核，不是灯泡） */
   coreLightIntensity?: number;

@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { applyGradeConfig, createGradePass, type GradeConfig } from '../rendering/post/createGradePass';
-import type { BloomConfig } from '../types/effect';
+import type { BloomConfig } from '../types/scene';
 
 /**
  * 封装 EffectComposer + UnrealBloomPass + OutputPass + GradePass 后处理管线。

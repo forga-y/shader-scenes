@@ -1,6 +1,6 @@
 # 「微光牡丹与晨露（Peony Glow）」技术实现文档
 
-本文档详细记录核心作品：物体层 `src/subjects/flora/peony/` 与编排层 `src/effects/peony-glow/` 的数学建模、GLSL 着色器注入、实例化水珠锚定及后处理参数标定。
+本文档详细记录核心作品：物体层 `src/subjects/flora/peony/` 与编排层 `src/scenes/peony-glow/` 的数学建模、GLSL 着色器注入、实例化水珠锚定及后处理参数标定。
 
 ---
 

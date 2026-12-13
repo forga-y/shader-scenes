@@ -22,7 +22,7 @@ adapter rather than a universal contract.
 1. Read the existing effect folder, its `config.ts`, and its registry entry.
 2. Fill in `templates/effect-brief.md`; include anatomy, materials, motion,
    framing and prompt notes.
-3. Implement or refactor under `src/effects/<id>/`.
+3. Implement or refactor under `src/scenes/<id>/`.
 4. Add `getSubjectFrame()` if the composition needs responsive framing.
 5. Add camera presets with explicit `framing: 'contain' | 'none'`.
 6. Register metadata, palettes, params and `load()` in
@@ -68,18 +68,18 @@ preset; do not shrink the bloom frame until the flower is unusable.
 
 The peony effect is the reference for the current pilot:
 
-- `src/effects/peony-glow/objects/PeonyMorphology.ts` — flower and plant morphology
+- `src/subjects/flora/peony/morphology.ts` — flower and plant morphology
   (whorls, stamen counts, leaf nodes, side bud, bloom and plant frames); pure data;
 - `src/sources/procedural/botanical/` — the shared botanical framework
   (`petalProfile`, `leafProfile`, `flowerSpec`, `buildFlower`,
   `heightFieldTextures`). Assembly, petioles, compound leaves, side bud and the
   leaf spring rig live here, not in a species-specific builder;
-- `src/effects/peony-glow/objects/PeonyBuilder.ts` — material-kit wiring only;
-- `src/effects/peony-glow/materials/LeafMaterial.ts` — procedural leaf veins,
+- `src/subjects/flora/peony/index.ts` — material-kit wiring only;
+- `src/subjects/flora/peony/materials/leafMaterial.ts` — procedural leaf veins,
   normal map and leaf material;
-- `src/effects/peony-glow/index.ts` — runtime, params, reduced-motion factor and
+- `src/scenes/peony-glow/index.ts` — runtime, params, reduced-motion factor and
   subject frame;
-- `src/effects/peony-glow/config.ts` — palettes, params, camera presets,
+- `src/scenes/peony-glow/config.ts` — palettes, params, camera presets,
   including the full-plant preset;
 - `src/registry/effectDetails.ts` — peony statement and v2 prompt;
 - `docs/09-procedural-flower-quality-standard.md` — full visual quality checklist

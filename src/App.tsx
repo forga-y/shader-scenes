@@ -1,15 +1,15 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { AmbientAudioProvider } from './audio/AmbientAudioProvider';
-import { EffectDetailPage } from './components/EffectDetailPage';
+import { SceneDetailPage } from './components/SceneDetailPage';
 import { HomePortal } from './components/HomePortal';
 import { NotFoundPage } from './components/NotFoundPage';
 import { StudioPage } from './components/StudioPage';
-import { EFFECTS_REGISTRY, getEffectById } from './registry/effectsRegistry';
+import { SCENES_REGISTRY, getSceneById } from './registry/scenesRegistry';
 import { parseRoute, routeHref, type AppRoute } from './routing';
 
 // 3D 视口及其 Three.js 依赖按需加载，避免首页与详情页首屏下载整个渲染内核
-const EffectViewport = lazy(() =>
-  import('./components/EffectViewport').then((mod) => ({ default: mod.EffectViewport })),
+const SceneViewport = lazy(() =>
+  import('./components/SceneViewport').then((mod) => ({ default: mod.SceneViewport })),
 );
 
 function ViewportLoadingFallback() {
@@ -35,7 +35,7 @@ export default function App() {
 
   const routeEffect =
     route.view === 'detail' || route.view === 'viewport'
-      ? getEffectById(route.effectId)
+      ? getSceneById(route.effectId)
       : undefined;
 
   useEffect(() => {
@@ -64,7 +64,7 @@ export default function App() {
       const { downloadProjectSourceZip } = await import('./utils/zipExporter');
       await downloadProjectSourceZip([
         '/favicon.svg',
-        ...EFFECTS_REGISTRY.map((entry) => entry.coverImage),
+        ...SCENES_REGISTRY.map((entry) => entry.coverImage),
       ]);
     } catch (error) {
       console.error('导出源码 ZIP 失败：', error);
@@ -78,7 +78,7 @@ export default function App() {
   if (route.view === 'viewport' && routeEffect) {
     content = (
       <Suspense fallback={<ViewportLoadingFallback />}>
-        <EffectViewport
+        <SceneViewport
           entry={routeEffect}
           onBackToDetail={() => {
             window.location.hash = routeHref.detail(routeEffect.id);
@@ -93,7 +93,7 @@ export default function App() {
     );
   } else if (route.view === 'detail' && routeEffect) {
     content = (
-      <EffectDetailPage
+      <SceneDetailPage
         entry={routeEffect}
         onDownloadZip={handleDownloadZip}
         isExporting={isExporting}

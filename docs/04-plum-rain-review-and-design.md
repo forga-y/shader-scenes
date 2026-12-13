@@ -1,6 +1,6 @@
 # 「夜梅微雨 · 落花星雨（Plum Rain）」评审吸收与三维重构文档
 
-本文档记录对两份 2D Canvas 参考实现（`gemini_0971cff2.html`《夜梅微雨 - 动态艺术效果》与 `qwen_849057df.html`《东方静谧 - 落花星雨》）的技术审查结论，以及如何在 `src/effects/plum-rain/` 中沉淀为可扩展的 Three.js / GLSL 三维场景。
+本文档记录对两份 2D Canvas 参考实现（`gemini_0971cff2.html`《夜梅微雨 - 动态艺术效果》与 `qwen_849057df.html`《东方静谧 - 落花星雨》）的技术审查结论，以及如何在 `src/scenes/plum-rain/` 中沉淀为可扩展的 Three.js / GLSL 三维场景。
 
 ---
 
@@ -19,7 +19,7 @@
 
 ---
 
-## 2. 三维模块化架构（`src/effects/plum-rain/`）
+## 2. 三维模块化架构（`src/scenes/plum-rain/`）
 
 | 模块文件 | 核心职责 |
 | :--- | :--- |

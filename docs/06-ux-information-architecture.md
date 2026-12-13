@@ -133,7 +133,7 @@
 
 ## 8. 维护约定
 
-1. 新增作品必须同时补全注册表元数据与 `effectDetails.ts` 详情。
+1. 新增作品必须同时补全注册表元数据与 `sceneDetails.ts` 详情。
 2. 首页卡片不得加入 `description`、`highlights` 或提示词正文。
 3. 详情页 section 顺序与提示词 section 名称保持稳定，便于 Skill 解析。
 4. 新增页面必须登记到 `routing.ts`、`SiteHeader` 与本文档的路由表。

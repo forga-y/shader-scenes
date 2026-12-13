@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import type {
   BloomConfig,
   CameraPreset,
-  EffectModule,
-  EffectParamValue,
+  SceneModule,
+  SceneParamValue,
   TimelineSnapshot,
-} from '../types/effect';
+} from '../types/scene';
 import type { GradeConfig } from '../rendering/post/createGradePass';
 import { CameraController } from './CameraController';
 import { detectSoftwareGl, scheduleAfterDraw } from './detectSoftwareGl';
@@ -17,10 +17,10 @@ import { DEFAULT_TIMELINE_SPEC, TimelineController } from './TimelineController'
 
 export interface EngineHostOptions {
   container: HTMLElement;
-  effect: EffectModule;
+  effect: SceneModule;
   initialPresetId?: string;
   /** 注册表声明的默认参数，在 effect.init 完成后统一应用，确保 UI 与运行时一致 */
-  initialParams?: Record<string, EffectParamValue>;
+  initialParams?: Record<string, SceneParamValue>;
   /** 注册表声明的默认配色，在 effect.init 完成后统一应用 */
   initialPaletteId?: string;
   onReady?: () => void;
@@ -30,13 +30,13 @@ export interface EngineHostOptions {
 }
 
 /**
- * 共享渲染引擎宿主：负责托管任意遵循 EffectModule 契约的 3D 效果。
+ * 共享渲染引擎宿主：负责托管任意遵循 SceneModule 契约的 3D 效果。
  * 统一调度 WebGLRenderer 生命周期、时间轴控制器、异步效果初始化、ResizeObserver、
  * 相机预设过渡、UnrealBloom 后处理管线以及场景切换时的 GPU 显存完整回收。
  */
 export class EngineHost {
   private readonly container: HTMLElement;
-  private readonly effect: EffectModule;
+  private readonly effect: SceneModule;
   private readonly isSoftwareGl: boolean;
   private readonly reducedMotion: boolean;
   private readonly scene: THREE.Scene;
@@ -187,7 +187,7 @@ export class EngineHost {
     }
   }
 
-  public setParam(key: string, value: EffectParamValue): void {
+  public setParam(key: string, value: SceneParamValue): void {
     if (this.disposed || !this.initialized) return;
     this.effect.setParam(key, value);
     // 暂停状态下拖动滑块也立即刷新当前时间点画面

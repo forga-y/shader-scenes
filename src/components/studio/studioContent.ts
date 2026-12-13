@@ -47,7 +47,7 @@ export const ARCHITECTURE_AUDIT_ITEMS = [
     detail:
       '原入口 main.js 直接启动死循环，没有标准化的异步 init / update / dispose 契约；跨场景还可能出现非 Three.js 资源（事件监听、离屏画布等）无法统一释放的问题。',
     solution:
-      '升级 EffectModule 为支持 Promise<void> 的异步契约，并在 DisposableRegistry 新增 LIFO 栈式 defer() 清理器，切换场景时确定性释放所有 GPU 与宿主资源。',
+      '升级 SceneModule 为支持 Promise<void> 的异步契约，并在 DisposableRegistry 新增 LIFO 栈式 defer() 清理器，切换场景时确定性释放所有 GPU 与宿主资源。',
   },
   {
     index: '03',
@@ -55,7 +55,7 @@ export const ARCHITECTURE_AUDIT_ITEMS = [
     detail:
       '当扩展到图像点云雕刻、能量光束、多品种脉络花瓣与星尘背景时，若把公共算法散落在各自 effects/ 目录中会导致代码膨胀。',
     solution:
-      '分三层下沉：src/sources/（几何构造源）、src/rendering/（渲染原语）与 src/subjects/（物体库：牡丹、露珠、花粉…）。效果目录只保留编排，物体不反向依赖效果，任何场景都能直接复用同一朵花。',
+      '按三个维度分层：src/subjects/（物体：牡丹、露珠、花粉）、src/effects/（可复用视觉处理：夜景舞台、花期开合）、src/scenes/（作品：只做编排）。依赖单向向下，任何场景都能直接复用同一朵花与同一套氛围。',
   },
   {
     index: '04',
@@ -63,7 +63,7 @@ export const ARCHITECTURE_AUDIT_ITEMS = [
     detail:
       '单一 config.js 既混杂静态常量又作为运行时可变状态，纯 JS 亦缺乏 Shader Uniform 校验，后期维护多个效果极易失控。',
     solution:
-      '拆分为强类型 config.ts（默认值 + 配色预设 + 参数 Schema），由控制坞自动渲染，并通过 effectsRegistry.ts 作为唯一入口驱动全站实时场景。',
+      '拆分为强类型 config.ts（默认值 + 配色预设 + 参数 Schema），由控制坞自动渲染，并通过 scenesRegistry.ts 作为唯一入口驱动全站实时场景。',
   },
 ];
 
@@ -101,10 +101,10 @@ export const PROJECT_TREE = `luminaria-studio/
 └── src/
     ├── main.tsx & App.tsx             # 哈希路由：首页 / 详情 / 视口 / 工程说明
     ├── routing.ts                     # 路由解析与页面地址生成
-    ├── types/effect.ts                # EffectModule / 参数 Schema / 详情与提示词契约
+    ├── types/scene.ts                 # SceneModule / 参数 Schema / 详情与提示词契约
     ├── registry/
-    │   ├── effectsRegistry.ts         # 唯一效果注册中心（作品、详情与按需加载）
-    │   └── effectDetails.ts           # 创作陈述与结构化生成提示词
+    │   ├── scenesRegistry.ts          # 唯一场景注册中心（作品、详情与按需加载）
+    │   └── sceneDetails.ts            # 创作陈述与结构化生成提示词
     ├── engine/                        # 共享 3D 渲染内核
     │   ├── EngineHost.ts              # 异步引导、背景/雾效隔离、ResizeObserver
     │   ├── TimelineController.ts      # 播放/暂停、倍速、Seek 与多幕编排
@@ -114,10 +114,14 @@ export const PROJECT_TREE = `luminaria-studio/
     │   ├── PostProcessingPipeline.ts  # HalfFloat EffectComposer + UnrealBloom
     │   ├── DisposableRegistry.ts      # GPU 资源回收 + LIFO defer() 清理栈
     │   └── detectSoftwareGl.ts        # 软件光栅探测与 fenceSync 帧率平滑
-    ├── subjects/                      # 物体库：场景里“看得见的东西”（与效果无关，可任意复用）
+    ├── subjects/                      # 物体库：东西“是什么”（与效果/场景无关，可任意复用）
     │   └── flora/
     │       ├── shared/                # 跨物种部件：灯向契约、水珠材质、花瓣露珠、花粉光点
     │       └── peony/                 # 牡丹：morphology / palette / materials / createPeonySubject
+    ├── effects/                       # 效果库：东西“怎么被看见”（可被任意场景复用的视觉处理）
+    │   ├── types.ts                   # Effect / EffectContext / EffectFrameState 契约
+    │   ├── atmosphere/nocturnalStage.ts # 夜景舞台：光池 + 空气光 + 景深尘埃 + 暗调调色
+    │   └── motion/bloomCycle.ts       # 花期开合：绽放包络 + 光浪扫掠
     ├── sources/                       # 跨效果复用数据、模型与几何构造源
     │   ├── image/sampleImageToPoints.ts
     │   ├── models/loadNormalizedGltf.ts
@@ -132,7 +136,7 @@ export const PROJECT_TREE = `luminaria-studio/
     ├── components/
     │   ├── SiteHeader.tsx             # 全站路由导航与源码导出
     │   ├── HomePortal.tsx             # 首页：作品发现
-    │   ├── EffectDetailPage.tsx       # 详情：创作设定与提示词
+    │   ├── SceneDetailPage.tsx       # 详情：创作设定与提示词
     │   ├── StudioPage.tsx             # 工程说明
     │   ├── home/                      # Hero 与网格/列表画廊
     │   ├── studio/                    # 信息架构、技术蓝图与扩展指南
@@ -140,8 +144,8 @@ export const PROJECT_TREE = `luminaria-studio/
     │   ├── viewport/                  # 全屏视口顶栏、场景选择与状态遮罩
     │   ├── PlaybackDock.tsx           # 底部时间轴播放控制
     │   └── SettingsDrawer.tsx         # 右侧参数与镜头抽屉
-    ├── hooks/useEffectHost.ts         # EngineHost 生命周期与加载状态封装
+    ├── hooks/useSceneHost.ts         # EngineHost 生命周期与加载状态封装
     ├── audio/                         # 程序化环境声：音垫、风噪、钟声与卷积混响
     ├── experiments/                   # 独立原型沙盒（不耦合生产注册表）
-    ├── effects/                       # 每个效果一个即插即用模块（只做编排：时间轴/参数/相机/布光/后处理）
+    ├── scenes/                        # 场景（作品）：物体 + 效果 + 时间轴 + 相机 + 布光 + 调色
     └── utils/                         # 数学、确定性 PRNG、提示词格式化与 ZIP 打包器`;

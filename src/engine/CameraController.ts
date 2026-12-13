@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { CameraPreset, SubjectFrame } from '../types/effect';
+import type { CameraPreset, SubjectFrame } from '../types/scene';
 
 const _goalPos = new THREE.Vector3();
 const _goalTarget = new THREE.Vector3();

@@ -8,7 +8,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { EngineHost } from '../engine/EngineHost';
-import type { TimelinePhase } from '../types/effect';
+import type { TimelinePhase } from '../types/scene';
 import { clamp } from '../utils/math';
 
 interface PlaybackDockProps {

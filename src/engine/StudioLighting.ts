@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { LightingMood } from '../types/effect';
+import type { LightingMood } from '../types/scene';
 
 /**
  * 共享三点布光的只读快照。
