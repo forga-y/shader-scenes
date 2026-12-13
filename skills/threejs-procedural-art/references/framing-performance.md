@@ -16,6 +16,8 @@ interface SubjectFrame {
   halfWidth: number;
   halfHeight?: number;
   padding?: number;
+  /** Optional frame used when aspect < 1; omit to share the landscape frame. */
+  portrait?: Omit<SubjectFrame, 'portrait'>;
 }
 
 interface EffectModule {
@@ -27,6 +29,17 @@ interface EffectModule {
 - `padding` ≥ 1, usually 1.03–1.10;
 - `target` is the composition center for `contain` presets;
 - return the current frame after runtime scale changes.
+
+### Landscape and portrait are different compositions
+
+Landscape is limited by height, portrait by width. The same frame therefore
+produces a wide, letterboxed-looking composition in portrait: either the subject
+is clipped, or it is shrunk into the middle with empty bands above and below.
+
+When the subject is wider than it is tall, declare a `portrait` frame instead of
+accepting that. Usually the right move is to lower `target` so the subject sits
+in the upper half and the supporting structure (stem, foliage, base) fills the
+lower half — a portrait is a tall picture, not a wide picture with bars.
 
 ## Fit math
 
@@ -77,6 +90,7 @@ Do not let the hero flower sit under the bottom playback dock.
 A flower head and a whole plant need different frames. Options:
 
 - add a per-preset `subjectFrame` override;
+- add a `portrait` variant to the frame;
 - pass a preset id to `getSubjectFrame(presetId)`;
 - expose a separate "plant portrait" effect or preset.
 
@@ -126,6 +140,7 @@ Check:
 - `window.innerWidth < 768 ? 0.7 : 1` object scale.
 - Rebuilding geometry on every slider tick.
 - One frame for both a macro shot and a whole-plant shot.
+- One frame for both landscape and portrait when the subject is wide.
 - Ignoring the HUD safe area.
 - Refitting the camera while the user is orbiting.
 - Using bloom to hide weak material/lighting work.

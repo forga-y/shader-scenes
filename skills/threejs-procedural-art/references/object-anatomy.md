@@ -26,67 +26,79 @@ For procedural art, separate:
 
 ## Botanical case: peony
 
-Current parts in `src/effects/peony-glow/objects/PeonyBuilder.ts`:
-
-| Part | Current state | Risk |
-| :--- | :--- | :--- |
-| Petals | 5 whorls, 7/9/11/12/11 = 50 meshes; SSS and dew | Strongest area; check overlap and outer guard petals |
-| Stem | One CatmullRom tube, constant radius | No nodes, taper, petioles or bend hierarchy |
-| Leaves | 3 leaf nodes × 3 leaflets, one shared blade | No petioles, veins, translucency or independent motion |
-| Calyx | Receptacle + 5 sepals | Wax/underside color and contact shadow are weak |
-| Stamens | 128 instanced filaments + anthers, 5 carpels | Pollen grains and filament elasticity are missing |
-| Dew | 80+ instanced drops anchored to petal surfaces | Good; add runoff only if it earns its cost |
-| Pollen | Particle field | Keep separate from stamen geometry |
-
-Recommended plant tree:
+The peony is now assembled by the **shared botanical framework**, not by a
+species-specific builder. Species identity lives in data; the framework is the
+interpreter.
 
 ```text
-PeonyPlant
-├── Stem
-│   ├── StemNode[]              # taper, color shift, bend segments
-│   ├── LeafNode[]
-│   │   ├── Petiole             # visible connection to the stem
-│   │   └── CompoundLeaf
-│   │       ├── Leaflet[]       # serration, midrib, veins
-│   │       └── LeafMaterial    # sheen, translucency, roughness map
-│   └── SideBud?                # optional; adds plant architecture
-├── Receptacle
-│   ├── Calyx / Sepals
-│   └── FlowerHead
-│       ├── PetalWhorl[]        # count, radius, tilt, open delay
-│       ├── StamenCrown
-│       ├── Carpels
-│       ├── DewAnchors
-│       └── Pollen
+src/sources/procedural/botanical/
+├── petalProfile.ts        # species-agnostic parametric petal surface + closed thin shell
+├── leafProfile.ts         # species-agnostic parametric leaflet surface
+├── flowerSpec.ts          # FlowerMorphology data contract
+├── buildFlower.ts         # generic assembler + FlowerMaterialKit injection contract
+└── heightFieldTextures.ts # shared height field → normal / detail / thickness pipeline
 ```
+
+`src/effects/peony-glow/` now contains **only** `objects/PeonyMorphology.ts`
+(pure data) and `objects/PeonyBuilder.ts` (material-kit wiring), plus its own
+materials. A new flower needs a new `FlowerMorphology` and a material kit —
+never a new builder.
+
+Scene graph produced by `buildFlower`:
+
+```text
+FlowerRoot
+├── Plant
+│   ├── Stem                       # tapered tube, height-driven bend, colour gradient
+│   ├── LeafNode[] → Petiole + Rachis + Leaflet[]
+│   ├── SideBud
+│   └── FlowerBase                 # receptacle + sepals
+└── FlowerHead
+    ├── PetalWhorl[]               # one unique geometry + material per petal
+    └── Reproductive               # carpels + filaments + anthers + pollen
+```
+
+| Part | Current state | Remaining risk |
+| :--- | :--- | :--- |
+| Petals | 5 whorls, 7/9/11/12/11; unique geometry + material per petal; closed thin shell; imbricate roll | Surface still slightly smooth in macro; no real AO |
+| Stem | Tapered CatmullRom tube; height-driven bend; green→purple gradient; runs out of frame | No node swellings or internode texture |
+| Leaves | 4 nodes × 5 leaflets; keeled cross-section, veins, per-leaflet jitter, translucency | Lobes read slightly too pointed |
+| Calyx | Receptacle + 5 sepals built from the same petal profile | Contact shadow under the head is weak |
+| Stamens | 128 instanced filaments + anthers + pollen, 5 carpels | Centre runs hot in the top-down view |
+| Dew | Instanced drops anchored to petal surfaces via `evaluatePetalSurface` | Good |
+| Pollen | Particle field | Keep separate from stamen geometry |
 
 ### Morphology vs runtime
 
-Keep flower-head morphology and whole-plant morphology separate:
+`FlowerMorphology` is pure data and must never contain runtime spring state.
+The assembly exposes named parts, bounds and frames; the physical rig reads
+their local pivots.
+
+Two contracts worth copying for other species:
+
+1. **`stem.foliageSpan`** — leaf nodes and side buds are positioned by height
+   within a declared *visible* span, not by fraction of the whole stem curve.
+   This lets the stem run out of frame without dragging the foliage with it.
+2. **`FlowerMaterialKit`** — the assembler never imports a species material.
+   It asks the kit for `createPetal / createLeaf / createStem / createSepal /
+   createBud / createReproductive`, and the species answers.
 
 ```ts
-interface PeonyWhorlSpec {
-  count: number;
-  radius: number;
-  width: number;
-  length: number;
-  baseTilt: number;
-  openTiltBoost: number;
-  openDelay: number;
-  hasDew: boolean;
-}
-
-interface PeonyPlantMorphology {
-  stem: StemSegmentSpec[];
-  leafNodes: LeafNodeSpec[];
-  flower: { whorls: PeonyWhorlSpec[]; stamenCount: number };
-  bud?: BudSpec;
+interface FlowerMorphology {
+  id: string;
+  whorls: PetalWhorlSpec[];      // count, radius, baseY, profile, tilt, openDelay
+  variance: PetalVarianceSpec;   // per-petal jitter, imbricate roll, shingle offset
+  reproductive: ReproductiveSpec;
+  calyx: CalyxSpec;
+  stem: StemSpec;                // points, radii, foliageSpan
+  foliage: FoliageSpec;          // leafProfile, rachis, leaflets, nodes
+  sideBud?: SideBudSpec;
+  bloomFrame: FrameSpec;
+  plantFrame: FrameSpec;
+  petalSegments: { u: number; v: number };
+  petalThickness: number;
 }
 ```
-
-The plant spec should not contain runtime spring state. The assembly should
-expose named parts, bounds and a frame; the physical rig should read their
-local pivots.
 
 ## Realism rules
 
@@ -102,6 +114,11 @@ local pivots.
    and slightly occlude the flower base.
 6. **Visibility is a feature.** If the hero camera only sees the flower head,
    either accept that and remove invisible detail, or add a full-plant preset.
+7. **Flat parts are not parts.** A leaf with only an outline and a droop is a
+   paper cutout. Give every blade a cross-section: midrib fold, blade bulge,
+   margin curl.
+8. **Never collapse a grid row to a point.** Clamp the outline to a minimum
+   width at both ends; degenerate rows produce garbage vertex normals.
 
 ## Prompt hooks
 

@@ -6,6 +6,7 @@ import type {
   EffectParamValue,
   TimelineSnapshot,
 } from '../types/effect';
+import type { GradeConfig } from '../rendering/post/createGradePass';
 import { CameraController } from './CameraController';
 import { detectSoftwareGl, scheduleAfterDraw } from './detectSoftwareGl';
 import { DisposableRegistry } from './DisposableRegistry';
@@ -118,6 +119,7 @@ export class EngineHost {
         },
         setBloom: (cfg: Partial<BloomConfig>) => this.postProcessing.configureBloom(cfg),
         setExposure: (exp: number) => this.rendererManager.setExposure(exp),
+        setGrade: (cfg: GradeConfig) => this.postProcessing.configureGrade(cfg),
         setBackground: (color: number | string) => {
           const bg = new THREE.Color(color);
           this.scene.background = bg;
@@ -133,6 +135,7 @@ export class EngineHost {
           this.scene.fog = new THREE.FogExp2(color, density);
         },
         setLightingMood: (mood) => this.studioRig.setMood(mood),
+        lighting: this.studioRig.getLights(),
       });
 
       if (this.disposed) return;
@@ -265,7 +268,7 @@ export class EngineHost {
 
       this.effect.update(snap.currentTime, timelineDelta, snap);
       this.cameraController.update(snap.currentTime, rawDelta, snap.isPlaying);
-      this.postProcessing.render();
+      this.postProcessing.render(snap.currentTime);
 
       // 软件光栅环境下等待 GPU 同步栅栏完成再安排下一帧，避免阻塞主线程 UI
       if (this.isSoftwareGl) {

@@ -6,6 +6,7 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 .playwright-mcp/
+.workbuddy-ai/
 
 .vscode/*
 !.vscode/extensions.json

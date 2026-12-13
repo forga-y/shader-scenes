@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { createSeededRandom, randRange } from '../../../utils/random';
+import {
+  canvasToTexture,
+  createHeightField,
+  createTextureDisposer,
+  heightFieldToNormalCanvas,
+} from '../../../sources/procedural/botanical';
 
 export interface PeonyLeafTextures {
   colorMap: THREE.CanvasTexture;
@@ -7,22 +13,24 @@ export interface PeonyLeafTextures {
   dispose: () => void;
 }
 
+export interface LeafLightRig {
+  keyDirection: THREE.Vector3;
+  rimDirection: THREE.Vector3;
+  keyColor: THREE.Color;
+  rimColor: THREE.Color;
+}
+
 /**
  * 牡丹叶片程序化贴图：
  * 以主脉 + 侧脉高度场生成法线，并叠加低饱和的叶绿素色差。
- * 零外部贴图依赖，与花瓣贴图一样在场景销毁时统一释放。
+ * 贴图管线复用 `botanical/heightFieldTextures`，这里只负责绘制叶脉形态。
  */
 export function createPeonyLeafTextures(maxAnisotropy = 4): PeonyLeafTextures {
   const size = 512;
   const rng = createSeededRandom(718204);
 
-  const heightCanvas = document.createElement('canvas');
-  heightCanvas.width = size;
-  heightCanvas.height = size;
-  const hCtx = heightCanvas.getContext('2d')!;
-
-  hCtx.fillStyle = 'rgb(122, 122, 122)';
-  hCtx.fillRect(0, 0, size, size);
+  const field = createHeightField(size, 122);
+  const hCtx = field.ctx;
 
   // 低幅度细胞/叶面起伏，避免法线完全平直
   for (let i = 0; i < 900; i++) {
@@ -30,7 +38,9 @@ export function createPeonyLeafTextures(maxAnisotropy = 4): PeonyLeafTextures {
     const y = randRange(rng, 0, size);
     const r = randRange(rng, 1, 5);
     hCtx.fillStyle =
-      rng() > 0.5 ? `rgba(150,150,150,${randRange(rng, 0.02, 0.07)})` : `rgba(95,95,95,${randRange(rng, 0.02, 0.06)})`;
+      rng() > 0.5
+        ? `rgba(150,150,150,${randRange(rng, 0.02, 0.07)})`
+        : `rgba(95,95,95,${randRange(rng, 0.02, 0.06)})`;
     hCtx.beginPath();
     hCtx.arc(x, y, r, 0, Math.PI * 2);
     hCtx.fill();
@@ -39,26 +49,31 @@ export function createPeonyLeafTextures(maxAnisotropy = 4): PeonyLeafTextures {
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
   colorCanvas.height = size;
-  const cCtx = colorCanvas.getContext('2d')!;
-  cCtx.fillStyle = '#1a422c';
+  const cCtx = colorCanvas.getContext('2d');
+  if (!cCtx) throw new Error('无法创建叶片色图画布。');
+
+  // 沿叶长（画布自下而上 = v 0→1）的叶绿素渐变：
+  // 叶基深、叶身饱和、叶尖略浅。整片纯色是“剪纸感”的主要来源之一。
+  const bodyGradient = cCtx.createLinearGradient(0, size, 0, 0);
+  bodyGradient.addColorStop(0, '#092416');
+  bodyGradient.addColorStop(0.35, '#103a21');
+  bodyGradient.addColorStop(0.75, '#174a29');
+  bodyGradient.addColorStop(1, '#1e5730');
+  cCtx.fillStyle = bodyGradient;
   cCtx.fillRect(0, 0, size, size);
 
-  // 从叶基向叶尖的主脉
-  hCtx.strokeStyle = 'rgba(225,225,225,0.72)';
-  hCtx.lineWidth = 4.2;
-  hCtx.lineCap = 'round';
-  hCtx.beginPath();
-  hCtx.moveTo(size * 0.5, size + 10);
-  hCtx.quadraticCurveTo(size * 0.5 + 10, size * 0.56, size * 0.5, -4);
-  hCtx.stroke();
-
-  cCtx.strokeStyle = 'rgba(84, 142, 100, 0.85)';
-  cCtx.lineWidth = 4.2;
-  cCtx.lineCap = 'round';
-  cCtx.beginPath();
-  cCtx.moveTo(size * 0.5, size + 10);
-  cCtx.quadraticCurveTo(size * 0.5 + 10, size * 0.56, size * 0.5, -4);
-  cCtx.stroke();
+  // 低频叶绿素斑驳，打破均匀色块
+  for (let i = 0; i < 60; i++) {
+    const x = randRange(rng, 0, size);
+    const y = randRange(rng, 0, size);
+    const r = randRange(rng, 26, 90);
+    const blot = cCtx.createRadialGradient(x, y, 0, x, y, r);
+    const dark = rng() > 0.45;
+    blot.addColorStop(0, dark ? 'rgba(6, 26, 15, 0.2)' : 'rgba(52, 120, 74, 0.14)');
+    blot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    cCtx.fillStyle = blot;
+    cCtx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
 
   const drawVein = (
     startX: number,
@@ -86,6 +101,19 @@ export function createPeonyLeafTextures(maxAnisotropy = 4): PeonyLeafTextures {
     cCtx.stroke();
   };
 
+  // 从叶基向叶尖的主脉
+  drawVein(
+    size * 0.5,
+    size + 10,
+    size * 0.5,
+    -4,
+    size * 0.5 + 10,
+    size * 0.56,
+    5.0,
+    0.85,
+    'rgba(104, 152, 104, 0.72)',
+  );
+
   // 7 对侧脉，向叶尖方向斜向展开
   for (let i = 0; i < 7; i++) {
     const v = 0.12 + i * 0.115;
@@ -97,8 +125,17 @@ export function createPeonyLeafTextures(maxAnisotropy = 4): PeonyLeafTextures {
     const endY = startY - length * 0.52;
     const controlX = size * 0.5 + side * length * 0.42;
     const controlY = startY - length * 0.08;
-    const alpha = 0.42 - i * 0.035;
-    drawVein(startX, startY, endX, endY, controlX, controlY, 2.1 - i * 0.14, alpha, `rgba(86, 150, 104, ${0.48 - i * 0.03})`);
+    drawVein(
+      startX,
+      startY,
+      endX,
+      endY,
+      controlX,
+      controlY,
+      2.4 - i * 0.16,
+      0.52 - i * 0.04,
+      `rgba(100, 148, 102, ${0.46 - i * 0.03})`,
+    );
 
     // 二级细脉
     for (let j = 0; j < 2; j++) {
@@ -113,97 +150,125 @@ export function createPeonyLeafTextures(maxAnisotropy = 4): PeonyLeafTextures {
         branchY - length * 0.2,
         branchX + branchSide * length * 0.1,
         branchY - length * 0.04,
-        1.1,
-        0.28,
-        'rgba(92, 156, 110, 0.34)',
+        1.2,
+        0.34,
+        'rgba(96, 144, 100, 0.32)',
       );
     }
   }
 
-  // 叶缘轻微色差，避免整片纯色
-  const gradient = cCtx.createLinearGradient(0, 0, size, size);
-  gradient.addColorStop(0, 'rgba(20, 60, 38, 0.12)');
-  gradient.addColorStop(0.55, 'rgba(30, 85, 52, 0.02)');
-  gradient.addColorStop(1, 'rgba(8, 35, 22, 0.18)');
-  cCtx.fillStyle = gradient;
+  // 叶缘略浅：边缘细胞层更薄、叶绿素更少
+  const margin = cCtx.createLinearGradient(0, 0, size, 0);
+  margin.addColorStop(0, 'rgba(78, 128, 86, 0.18)');
+  margin.addColorStop(0.2, 'rgba(78, 128, 86, 0)');
+  margin.addColorStop(0.8, 'rgba(78, 128, 86, 0)');
+  margin.addColorStop(1, 'rgba(78, 128, 86, 0.18)');
+  cCtx.fillStyle = margin;
   cCtx.fillRect(0, 0, size, size);
 
-  const colorMap = new THREE.CanvasTexture(colorCanvas);
-  colorMap.colorSpace = THREE.SRGBColorSpace;
-  colorMap.anisotropy = maxAnisotropy;
-
-  // Sobel 法线
-  const src = hCtx.getImageData(0, 0, size, size).data;
-  const normalCanvas = document.createElement('canvas');
-  normalCanvas.width = size;
-  normalCanvas.height = size;
-  const nCtx = normalCanvas.getContext('2d')!;
-  const nImg = nCtx.createImageData(size, size);
-  const nData = nImg.data;
-
-  const sample = (px: number, py: number) => {
-    const x = Math.max(0, Math.min(size - 1, px));
-    const y = Math.max(0, Math.min(size - 1, py));
-    return src[(y * size + x) * 4] / 255;
-  };
-
-  const strength = 2.2;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const tl = sample(x - 1, y - 1);
-      const t = sample(x, y - 1);
-      const tr = sample(x + 1, y - 1);
-      const l = sample(x - 1, y);
-      const r = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1);
-      const b = sample(x, y + 1);
-      const br = sample(x + 1, y + 1);
-      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
-      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
-      const nz = 1;
-      const invLen = 1 / Math.hypot(dx, dy, nz);
-      const index = (y * size + x) * 4;
-      nData[index] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
-      nData[index + 1] = Math.round((dy * invLen * 0.5 + 0.5) * 255);
-      nData[index + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
-      nData[index + 3] = 255;
-    }
-  }
-  nCtx.putImageData(nImg, 0, 0);
-
-  const normalMap = new THREE.CanvasTexture(normalCanvas);
-  normalMap.colorSpace = THREE.NoColorSpace;
-  normalMap.anisotropy = maxAnisotropy;
+  const colorMap = canvasToTexture(colorCanvas, {
+    colorSpace: THREE.SRGBColorSpace,
+    anisotropy: maxAnisotropy,
+  });
+  const normalMap = canvasToTexture(heightFieldToNormalCanvas(field, { strength: 3.0 }), {
+    colorSpace: THREE.NoColorSpace,
+    anisotropy: maxAnisotropy,
+  });
 
   return {
     colorMap,
     normalMap,
-    dispose: () => {
-      colorMap.dispose();
-      normalMap.dispose();
-    },
+    dispose: createTextureDisposer([colorMap, normalMap]),
   };
 }
 
+/**
+ * 叶片材质。
+ *
+ * 叶片与花瓣的关键差别：叶片是**薄而不透光**的，
+ * 逆光时应该整体压暗、只在薄缘透出一点绿，而不是像花瓣那样整片发光。
+ */
 export function createPeonyLeafMaterial(
   textures: PeonyLeafTextures,
+  lights: LeafLightRig,
   isSoftwareGl: boolean,
 ): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
+  const uniforms = {
+    uKeyLightDir: { value: lights.keyDirection },
+    uRimLightDir: { value: lights.rimDirection },
+    uKeyLightColor: { value: lights.keyColor },
+    uRimLightColor: { value: lights.rimColor },
+  };
+
+  const material = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: textures.colorMap,
     normalMap: textures.normalMap,
-    normalScale: new THREE.Vector2(isSoftwareGl ? 0.45 : 0.72, isSoftwareGl ? 0.45 : 0.72),
-    roughness: isSoftwareGl ? 0.66 : 0.52,
+    normalScale: new THREE.Vector2(isSoftwareGl ? 0.55 : 1.0, isSoftwareGl ? 0.55 : 1.0),
+    roughness: isSoftwareGl ? 0.64 : 0.54,
     metalness: 0.01,
-    emissive: new THREE.Color('#07180f'),
-    emissiveIntensity: 0.7,
-    sheen: 0.4,
-    sheenRoughness: 0.55,
-    sheenColor: new THREE.Color('#4e8c62'),
+    // sheen 过强会在叶面上盖一层灰绿雾，把叶绿素层次抹平
+    sheen: 0.1,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color('#2a5f3e'),
+    // 角质层只给一点点清漆：再多就变成“涂了指甲油的塑料叶”
     clearcoat: 0.08,
     clearcoatRoughness: 0.5,
-    envMapIntensity: 0.36,
+    envMapIntensity: 0.2,
     side: THREE.DoubleSide,
+    shadowSide: THREE.DoubleSide,
   });
+
+  material.customProgramCacheKey = () => 'botanical-leaf-translucency-v3';
+
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+
+    shader.vertexShader =
+      `
+      varying vec3 vLeafWorldPos;
+      ` + shader.vertexShader;
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      vLeafWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      `,
+    );
+
+    shader.fragmentShader =
+      `
+      uniform vec3 uKeyLightDir;
+      uniform vec3 uRimLightDir;
+      uniform vec3 uKeyLightColor;
+      uniform vec3 uRimLightColor;
+      varying vec3 vLeafWorldPos;
+      ` + shader.fragmentShader;
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `
+      #include <emissivemap_fragment>
+      vec3 leafNormal = inverseTransformDirection(normal, viewMatrix);
+      vec3 leafViewDir = normalize(cameraPosition - vLeafWorldPos);
+      vec3 leafPigment = diffuseColor.rgb;
+
+      // 叶片透光：光从背面穿过时只透出被叶绿素染色的暗绿
+      vec3 keyH = normalize(uKeyLightDir + leafNormal * 0.5);
+      vec3 rimH = normalize(uRimLightDir + leafNormal * 0.4);
+      float keyThrough = pow(clamp(dot(leafViewDir, -keyH), 0.0, 1.0), 3.0);
+      float rimThrough = pow(clamp(dot(leafViewDir, -rimH), 0.0, 1.0), 2.4);
+      vec3 leafTransmit =
+        uKeyLightColor * keyThrough * 0.06 + uRimLightColor * rimThrough * 0.1;
+
+      // 薄缘略亮，模拟叶缘细胞层更薄
+      float leafEdge = smoothstep(0.62, 1.0, abs(vMapUv.x * 2.0 - 1.0));
+
+      totalEmissiveRadiance += leafPigment * leafTransmit * (0.55 + 0.45 * leafEdge);
+      `,
+    );
+  };
+
+  return material;
 }

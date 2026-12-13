@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { GradeConfig } from '../rendering/post/createGradePass';
 
 export type EffectCategory = 'botanical' | 'shader' | 'optics' | 'particles';
 
@@ -29,6 +30,13 @@ export interface SubjectFrame {
   halfHeight?: number;
   /** 取景留白系数，1 为紧贴边界，建议 1.03–1.15 */
   padding?: number;
+  /**
+   * 竖屏（宽高比 < 1）专用取景；省略时与横屏共用同一框。
+   *
+   * 横屏受纵向限制、竖屏受横向限制，同一个框在两种比例下会得到完全不同的构图。
+   * 竖屏往往值得把主体上移、让茎叶进入画面，而不是把主体缩在正中。
+   */
+  portrait?: Omit<SubjectFrame, 'portrait'>;
 }
 
 export interface EffectPalette {
@@ -117,12 +125,26 @@ export interface EffectContext {
   };
   setBloom(config: Partial<BloomConfig>): void;
   setExposure(exposure: number): void;
+  /** 调整最终调色（暗角 / 分离色调 / 抬黑 / 颗粒）；在显示空间执行 */
+  setGrade(config: GradeConfig): void;
   /** 动态调整当前场景背景色（默认同步雾效基色） */
   setBackground(color: number | string): void;
   /** 动态调整或关闭当前场景指数雾效 */
   setFog(color: number | string | null, density?: number): void;
   /** 切换共享三点布光情绪基调，避免暖粉补光染色冷色调粒子特效 */
   setLightingMood(mood: LightingMood): void;
+  /**
+   * 共享三点布光的只读快照。
+   * 次表面散射、透光与边缘光需要真实的光向与光色；写死方向会在相机转动时失效。
+   */
+  lighting: {
+    /** 表面 → 主光方向（世界空间，已归一化） */
+    keyDirection: THREE.Vector3;
+    /** 表面 → 轮廓光方向 */
+    rimDirection: THREE.Vector3;
+    keyColor: THREE.Color;
+    rimColor: THREE.Color;
+  };
 }
 
 /** 所有可插拔 3D / Shader 效果必须实现的标准生命周期接口（支持异步资源采样与时间轴编排） */

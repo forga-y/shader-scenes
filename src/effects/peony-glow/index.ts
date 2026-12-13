@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type {
   EffectContext,
   EffectModule,
@@ -7,6 +8,9 @@ import type {
   TimelineSnapshot,
 } from '../../types/effect';
 import { easeInOutCubic, easeOutCubic, lerp, phaseBell } from '../../utils/math';
+import { createStudioBackdrop } from '../../rendering/backdrop/createStudioBackdrop';
+import { createLightVeil } from '../../rendering/atmosphere/createLightVeil';
+import { createBokehDust, type BokehDustSystem } from '../../rendering/particles/createBokehDust';
 import {
   DEFAULT_PEONY_CONFIG,
   PEONY_CAMERA_PRESETS,
@@ -16,10 +20,6 @@ import {
 import { buildPeonyAssembly, type PeonyAssembly } from './objects/PeonyBuilder';
 import { PEONY_MORPHOLOGY } from './objects/PeonyMorphology';
 import { createDewDropSystem, type DewDropSystem } from './objects/DewDropSystem';
-import {
-  createPollenParticleSystem,
-  type PollenParticleSystem,
-} from './objects/PollenParticleSystem';
 
 const PEONY_TIMELINE_SPEC: EffectTimelineSpec = {
   duration: 12,
@@ -30,6 +30,8 @@ const PEONY_TIMELINE_SPEC: EffectTimelineSpec = {
     { id: 'settle', label: '归静回环', start: 0.86, end: 1.0 },
   ],
 };
+
+const _keyView = new THREE.Vector3();
 
 /**
  * 微光牡丹效果主模块：
@@ -44,7 +46,10 @@ export class PeonyGlowEffect implements EffectModule {
   private activePalette = PEONY_PALETTES[0];
   private peony: PeonyAssembly | null = null;
   private dewSystem: DewDropSystem | null = null;
-  private pollen: PollenParticleSystem | null = null;
+  private dust: BokehDustSystem | null = null;
+  private backdrop: THREE.Mesh | null = null;
+  private veil: THREE.Mesh | null = null;
+  private keyDirection = new THREE.Vector3(0.5, 0.75, 0.45).normalize();
   private lastEffectiveOpenness = -1;
   private motionFactor = 1;
 
@@ -61,6 +66,7 @@ export class PeonyGlowEffect implements EffectModule {
       this.config.bloomOpenness,
       context.isSoftwareGl,
       maxAnisotropy,
+      context.lighting,
     );
     this.peony = peonyAssembly;
     context.scene.add(peonyAssembly.root);
@@ -78,18 +84,70 @@ export class PeonyGlowEffect implements EffectModule {
     context.disposables.trackObject(this.dewSystem.mesh);
     this.dewSystem.syncToPetals(this.config.dewDensity);
 
-    this.pollen = createPollenParticleSystem(110, this.activePalette.particleColor);
-    context.scene.add(this.pollen.points);
-    context.disposables.trackObject(this.pollen.points);
+    this.keyDirection.copy(context.lighting.keyDirection);
+
+    // 景深虚化尘埃：焦内是细小微粒，焦外是柔和大圆斑。
+    // 全部清晰的小光点读起来像噪点；有虚有实才读成“镜头前有灰尘在光里飘”。
+    this.dust = createBokehDust({
+      count: 320,
+      radius: [0.5, 5.6],
+      height: [-2.6, 3.6],
+      focus: 4.7,
+      aperture: 1.7,
+      baseSize: 6.5,
+      color: this.activePalette.particleColor,
+      coolColor: '#8fb6ff',
+      intensity: 0.9,
+    });
+    context.scene.add(this.dust.points);
+    context.disposables.trackObject(this.dust.points);
+
+    // 摄影棚背景：光池 + 墙面/地面渐变 + 主光在空气中的斜向光晕。
+    // 纯黑背景会让花瓣轮廓与背景糊在一起，主体没有“被光托住”的感觉。
+    this.backdrop = createStudioBackdrop({
+      innerColor: '#4a1630',
+      outerColor: '#05040a',
+      topColor: '#120c1c',
+      floorColor: '#030206',
+      intensity: 0.42,
+      radius: 0.7,
+      keyWash: 0.34,
+      dither: 0.014,
+    });
+    context.scene.add(this.backdrop);
+    context.disposables.trackObject(this.backdrop);
+
+    // 前景光幕：画在主体之前的“空气里的光”。
+    // 只照亮物体不照亮空气，物体就像贴在黑底上的贴纸。
+    this.veil = createLightVeil({
+      color: '#c46a8e',
+      intensity: 0.055,
+      cone: 1.0,
+      hazeBand: 0.42,
+      hazeHeight: -0.42,
+    });
+    context.scene.add(this.veil);
+    context.disposables.trackObject(this.veil);
 
     // 校准牡丹专属高阈值 HDR 泛光，确保仅花蕊、水珠高光与薄缘透光触发光晕
     context.setBloom({
       enabled: true,
       strength: this.config.bloomStrength,
       radius: 0.4,
-      threshold: 0.88,
+      threshold: 0.9,
     });
-    context.setExposure(0.96);
+    context.setExposure(0.88);
+    context.setFog('#040308', 0.028);
+    // 暗调古典：暗部偏冷、亮部偏暖，保留胶片灰与颗粒
+    context.setGrade({
+      vignette: 0.3,
+      grain: 0.03,
+      contrast: 0.2,
+      lift: 0.04,
+      saturation: 1.05,
+      shadowTint: '#6b79ad',
+      highlightTint: '#fff0d8',
+    });
     this.lastEffectiveOpenness = -1;
   }
 
@@ -99,17 +157,25 @@ export class PeonyGlowEffect implements EffectModule {
 
   public getSubjectFrame(): SubjectFrame {
     const scale = this.config.flowerScale;
-    const [x, y, z] = PEONY_MORPHOLOGY.subjectTarget;
+    const frame = PEONY_MORPHOLOGY.bloomFrame;
+    const scaleFrame = (f: typeof frame) => ({
+      target: [
+        f.target[0] * scale,
+        f.target[1] * scale,
+        f.target[2] * scale,
+      ] as [number, number, number],
+      halfWidth: f.halfWidth * scale,
+      halfHeight: f.halfHeight * scale,
+      padding: f.padding,
+    });
     return {
-      target: [x * scale, y * scale, z * scale],
-      halfWidth: PEONY_MORPHOLOGY.subjectHalfWidth * scale,
-      halfHeight: PEONY_MORPHOLOGY.subjectHalfHeight * scale,
-      padding: 1.04,
+      ...scaleFrame(frame),
+      portrait: frame.portrait ? scaleFrame(frame.portrait) : undefined,
     };
   }
 
   public update(elapsed: number, delta: number, timeline?: TimelineSnapshot): void {
-    if (!this.peony || !this.pollen) return;
+    if (!this.peony || !this.dust) return;
 
     const progress = timeline ? timeline.progress : (elapsed % 12) / 12;
     const isLoop = timeline ? timeline.loop : true;
@@ -142,7 +208,38 @@ export class PeonyGlowEffect implements EffectModule {
       effectiveGlow,
       surgeWave,
     );
-    this.pollen.update(elapsed, effectiveGlow);
+    this.dust.update(elapsed, 0.75 + effectiveGlow * 0.35);
+    this.syncAtmosphereToCamera(elapsed);
+  }
+
+  /**
+   * 把主光方向投影到屏幕空间，让背景光晕与前景光幕跟随相机。
+   *
+   * 背景与光幕是屏幕空间图层，但“光从哪边来”取决于相机。
+   * 写死方向的话，镜头一转到主光背侧，光晕就会出现在错误的一边。
+   */
+  private syncAtmosphereToCamera(elapsed: number): void {
+    const camera = this.context?.camera;
+    if (!camera || !this.backdrop || !this.veil) return;
+
+    _keyView.copy(this.keyDirection).transformDirection(camera.matrixWorldInverse);
+    const planar = Math.hypot(_keyView.x, _keyView.y);
+    if (planar < 1e-3) return;
+
+    const dirX = _keyView.x / planar;
+    const dirY = _keyView.y / planar;
+    // 视图空间 -Z 是画面深处：光在主体背后时空气散射最强，正面光时最弱
+    const backlit = THREE.MathUtils.clamp(0.5 - _keyView.z * 0.5, 0, 1);
+
+    const backdropUniforms = (this.backdrop.material as THREE.ShaderMaterial).uniforms;
+    (backdropUniforms.uKeyDir.value as THREE.Vector2).set(dirX, dirY);
+    backdropUniforms.uKeyWash.value = 0.2 + 0.3 * backlit;
+    backdropUniforms.uTime.value = elapsed;
+
+    const veilUniforms = (this.veil.material as THREE.ShaderMaterial).uniforms;
+    (veilUniforms.uKeyDir.value as THREE.Vector2).set(dirX, dirY);
+    veilUniforms.uCone.value = 0.45 + 0.75 * backlit;
+    veilUniforms.uTime.value = elapsed;
   }
 
   public setParam(key: string, value: EffectParamValue): void {
@@ -187,7 +284,7 @@ export class PeonyGlowEffect implements EffectModule {
     if (!found) return;
     this.activePalette = found;
     this.peony?.applyPalette(found);
-    this.pollen?.setColor(found.particleColor);
+    this.dust?.setColor(found.particleColor);
   }
 
   public getCameraPresets() {
@@ -197,11 +294,18 @@ export class PeonyGlowEffect implements EffectModule {
   public dispose(): void {
     if (this.context) {
       if (this.peony) this.context.scene.remove(this.peony.root);
-      if (this.pollen) this.context.scene.remove(this.pollen.points);
+      if (this.dust) {
+        this.context.scene.remove(this.dust.points);
+        this.dust.dispose();
+      }
+      if (this.backdrop) this.context.scene.remove(this.backdrop);
+      if (this.veil) this.context.scene.remove(this.veil);
     }
     this.peony = null;
     this.dewSystem = null;
-    this.pollen = null;
+    this.dust = null;
+    this.backdrop = null;
+    this.veil = null;
     this.context = null;
   }
 }

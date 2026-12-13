@@ -3,10 +3,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import type { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { applyGradeConfig, createGradePass, type GradeConfig } from '../rendering/post/createGradePass';
 import type { BloomConfig } from '../types/effect';
 
 /**
- * 封装 EffectComposer + UnrealBloomPass + OutputPass 后处理管线。
+ * 封装 EffectComposer + UnrealBloomPass + OutputPass + GradePass 后处理管线。
  * 在软件光栅（SwiftShader 等）环境下自动跳过多通道后处理，回退为直接渲染，保证交互流畅。
  */
 export class PostProcessingPipeline {
@@ -17,6 +19,7 @@ export class PostProcessingPipeline {
 
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
+  private gradePass: ShaderPass | null = null;
   private enabled = true;
 
   constructor(
@@ -62,6 +65,10 @@ export class PostProcessingPipeline {
       // OutputPass 统一执行 ACESFilmic 色调映射与 sRGB 色彩空间转换
       const outputPass = new OutputPass();
       this.composer.addPass(outputPass);
+
+      // 最终调色在显示空间执行：暗角 / 分离色调 / 抬黑 / 颗粒
+      this.gradePass = createGradePass();
+      this.composer.addPass(this.gradePass);
     }
   }
 
@@ -76,6 +83,11 @@ export class PostProcessingPipeline {
     this.bloomPass.enabled = this.enabled;
   }
 
+  public configureGrade(config: GradeConfig): void {
+    if (!this.gradePass) return;
+    applyGradeConfig(this.gradePass, config);
+  }
+
   public setSize(width: number, height: number): void {
     if (!this.composer || !this.bloomPass) return;
     const safeW = Math.max(1, width);
@@ -83,18 +95,25 @@ export class PostProcessingPipeline {
     this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
     this.composer.setSize(safeW, safeH);
     this.bloomPass.resolution.set(safeW, safeH);
+    if (this.gradePass) {
+      this.gradePass.uniforms.uAspect.value = safeW / safeH;
+    }
   }
 
-  public render(): void {
+  public render(elapsed = 0): void {
     if (this.isSoftwareGl || !this.composer || !this.enabled) {
       this.renderer.render(this.scene, this.camera);
-    } else {
-      this.composer.render();
+      return;
     }
+    if (this.gradePass) {
+      this.gradePass.uniforms.uTime.value = elapsed;
+    }
+    this.composer.render();
   }
 
   public dispose(): void {
     this.bloomPass?.dispose();
+    this.gradePass?.dispose();
     this.composer?.dispose();
   }
 }

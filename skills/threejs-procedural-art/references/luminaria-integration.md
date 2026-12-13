@@ -69,9 +69,12 @@ preset; do not shrink the bloom frame until the flower is unusable.
 The peony effect is the reference for the current pilot:
 
 - `src/effects/peony-glow/objects/PeonyMorphology.ts` — flower and plant morphology
-  (whorls, stamen counts, leaf nodes, side bud, bloom and plant frames);
-- `src/effects/peony-glow/objects/PeonyBuilder.ts` — assembly, petioles, compound
-  leaves, side bud and leaf spring rig;
+  (whorls, stamen counts, leaf nodes, side bud, bloom and plant frames); pure data;
+- `src/sources/procedural/botanical/` — the shared botanical framework
+  (`petalProfile`, `leafProfile`, `flowerSpec`, `buildFlower`,
+  `heightFieldTextures`). Assembly, petioles, compound leaves, side bud and the
+  leaf spring rig live here, not in a species-specific builder;
+- `src/effects/peony-glow/objects/PeonyBuilder.ts` — material-kit wiring only;
 - `src/effects/peony-glow/materials/LeafMaterial.ts` — procedural leaf veins,
   normal map and leaf material;
 - `src/effects/peony-glow/index.ts` — runtime, params, reduced-motion factor and

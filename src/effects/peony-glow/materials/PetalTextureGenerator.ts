@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import { createSeededRandom, randRange } from '../../../utils/random';
+import {
+  canvasToTexture,
+  createHeightField,
+  createTextureDisposer,
+  heightFieldToDetailCanvas,
+  heightFieldToNormalCanvas,
+} from '../../../sources/procedural/botanical';
 
 export interface BotanicalPetalTextures {
-  /** 柔和维管纹理与细胞级肌理增益图（SRGBColorSpace） */
+  /** 维管纹理与细胞级肌理增益图（SRGBColorSpace） */
   veinDetailMap: THREE.CanvasTexture;
   /** 由分支维管高度场通过 Sobel 算子生成的切线空间法线贴图（NoColorSpace） */
   normalMap: THREE.CanvasTexture;
@@ -12,39 +19,52 @@ export interface BotanicalPetalTextures {
 }
 
 /**
- * 程序化生成 512x512 牡丹花瓣植物学微结构贴图组（零外部资源依赖）：
- * 采用有机的二次贝塞尔分支维管网络替代僵硬平行条纹，并通过高度场转换
- * 为真实切线空间法线贴图与透光厚度图，赋予花瓣触手可及的真丝绒毛感与天然叶脉肌理。
+ * 程序化生成牡丹花瓣植物学微结构贴图组（零外部资源依赖）。
+ *
+ * 贴图管线本身（高度场 → 法线 / 明细 / 厚度）已经抽到
+ * `sources/procedural/botanical/heightFieldTextures.ts`，这里只负责“画什么”。
  */
 export function createBotanicalPetalTextures(maxAnisotropy = 4): BotanicalPetalTextures {
-  const size = 512;
+  const size = 1024;
+  // 下面的绝对尺寸都是按 512 画布调出来的；放大画布时统一按 k 缩放，
+  // 这样提高贴图分辨率不会改变纹理的大尺度比例。
+  const k = size / 512;
   const rng = createSeededRandom(442026);
 
-  // 1. 先绘制连续高度场（供维管纹路图与 Sobel 法线图共用）
-  const heightCanvas = document.createElement('canvas');
-  heightCanvas.width = size;
-  heightCanvas.height = size;
-  const hCtx = heightCanvas.getContext('2d')!;
-
-  // 柔和微暗底层
-  hCtx.fillStyle = 'rgb(96, 96, 96)';
-  hCtx.fillRect(0, 0, size, size);
+  const field = createHeightField(size, 96);
+  const hCtx = field.ctx;
 
   // 纵向极细真丝纤维纹理（消除塑料光面）
-  for (let i = 0; i < 650; i++) {
-    const x = randRange(rng, 24, size - 24);
+  for (let i = 0; i < 2600; i++) {
+    const x = randRange(rng, 24 * k, size - 24 * k);
     const y0 = randRange(rng, size * 0.08, size * 0.92);
-    const len = randRange(rng, 45, 160);
-    const drift = (x - size * 0.5) * 0.14 + randRange(rng, -8, 8);
+    const len = randRange(rng, 45, 160) * k;
+    const drift = (x - size * 0.5) * 0.14 + randRange(rng, -8, 8) * k;
     hCtx.strokeStyle = rng() > 0.5 ? 'rgba(135,135,135,0.09)' : 'rgba(65,65,65,0.08)';
-    hCtx.lineWidth = randRange(rng, 0.7, 1.5);
+    hCtx.lineWidth = randRange(rng, 0.7, 1.5) * k;
     hCtx.beginPath();
     hCtx.moveTo(x, y0);
     hCtx.quadraticCurveTo(x + drift * 0.5, y0 - len * 0.5, x + drift, y0 - len);
     hCtx.stroke();
   }
 
-  // 递归绘制有机弯曲分支叶脉（UV.y = 0 在 Canvas 底部 y=size）
+  // 表皮乳突细胞：花瓣表面之所以是“天鹅绒”而不是“塑料”，
+  // 是因为密布的圆锥形表皮细胞把高光打散成无数细碎的方向性闪点。
+  // 这里用大量低幅度小圆点铺一层微起伏，法线贴图随之带上细胞级颗粒。
+  for (let i = 0; i < 22000; i++) {
+    const x = randRange(rng, 0, size);
+    const y = randRange(rng, 0, size);
+    const r = randRange(rng, 0.9, 2.3) * k;
+    hCtx.fillStyle =
+      rng() > 0.5
+        ? `rgba(168,168,168,${randRange(rng, 0.05, 0.13)})`
+        : `rgba(58,58,58,${randRange(rng, 0.04, 0.1)})`;
+    hCtx.beginPath();
+    hCtx.arc(x, y, r, 0, Math.PI * 2);
+    hCtx.fill();
+  }
+
+  // 递归绘制有机弯曲分支叶脉（UV.y = 0 在 Canvas 底部 y = size）
   const drawOrganicVein = (
     x0: number,
     y0: number,
@@ -54,7 +74,7 @@ export function createBotanicalPetalTextures(maxAnisotropy = 4): BotanicalPetalT
     alpha: number,
     depth: number,
   ) => {
-    if (depth <= 0 || length < 18) return;
+    if (depth <= 0 || length < 18 * k) return;
 
     const bend = randRange(rng, -0.22, 0.22);
     const cx = x0 + Math.sin(angle + bend) * length * 0.52;
@@ -70,7 +90,6 @@ export function createBotanicalPetalTextures(maxAnisotropy = 4): BotanicalPetalT
     hCtx.quadraticCurveTo(cx, cy, x1, y1);
     hCtx.stroke();
 
-    // 在中段和末梢天然分叉，形成真实植物网状脉络
     if (depth > 1) {
       const midX = 0.25 * x0 + 0.5 * cx + 0.25 * x1;
       const midY = 0.25 * y0 + 0.5 * cy + 0.25 * y1;
@@ -89,81 +108,33 @@ export function createBotanicalPetalTextures(maxAnisotropy = 4): BotanicalPetalT
   };
 
   // 从基部花爪扇形发散 13 条主脉并逐级分叉
-  const rootY = size + 6;
+  const rootY = size + 6 * k;
   const fanCount = 13;
   for (let i = 0; i < fanCount; i++) {
     const t = i / (fanCount - 1) - 0.5;
-    const xStart = size * 0.5 + t * 52;
+    const xStart = size * 0.5 + t * 52 * k;
     const angle = t * 1.15 + randRange(rng, -0.04, 0.04);
     const len = size * (0.42 - Math.abs(t) * 0.14 + randRange(rng, 0, 0.06));
-    drawOrganicVein(xStart, rootY, angle, len, 3.2 - Math.abs(t) * 1.1, 0.42, 3);
+    drawOrganicVein(xStart, rootY, angle, len, (3.2 - Math.abs(t) * 1.1) * k, 0.42, 3);
   }
 
-  // 2. 导出切线空间法线贴图（Sobel 卷积高度场）
-  const srcData = hCtx.getImageData(0, 0, size, size).data;
-  const normalCanvas = document.createElement('canvas');
-  normalCanvas.width = size;
-  normalCanvas.height = size;
-  const nCtx = normalCanvas.getContext('2d')!;
-  const nImg = nCtx.createImageData(size, size);
-  const nData = nImg.data;
+  const normalCanvas = heightFieldToNormalCanvas(field, { strength: 2.8 });
+  const detailCanvas = heightFieldToDetailCanvas(field, { floor: 196, gain: 56 });
 
-  const sampleH = (px: number, py: number) => {
-    const cx = Math.max(0, Math.min(size - 1, px));
-    const cy = Math.max(0, Math.min(size - 1, py));
-    return srcData[(cy * size + cx) * 4] / 255;
-  };
-
-  const strength = 2.6;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const tl = sampleH(x - 1, y - 1);
-      const t = sampleH(x, y - 1);
-      const tr = sampleH(x + 1, y - 1);
-      const l = sampleH(x - 1, y);
-      const r = sampleH(x + 1, y);
-      const bl = sampleH(x - 1, y + 1);
-      const b = sampleH(x, y + 1);
-      const br = sampleH(x + 1, y + 1);
-
-      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
-      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
-      const nz = 1.0;
-      const invLen = 1 / Math.hypot(dx, dy, nz);
-
-      const idx = (y * size + x) * 4;
-      nData[idx] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
-      nData[idx + 1] = Math.round((dy * invLen * 0.5 + 0.5) * 255);
-      nData[idx + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
-      nData[idx + 3] = 255;
-    }
-  }
-  nCtx.putImageData(nImg, 0, 0);
-
-  // 3. 导出花瓣脉络色差明细图（白色基底 + 温和叶脉亮痕，供着色器自由染成任意主题色）
-  const detailCanvas = document.createElement('canvas');
-  detailCanvas.width = size;
-  detailCanvas.height = size;
-  const dCtx = detailCanvas.getContext('2d')!;
-  const dImg = dCtx.createImageData(size, size);
-  const dData = dImg.data;
-  for (let i = 0; i < size * size; i++) {
-    const h = srcData[i * 4] / 255;
-    // 归一化高度并映射为柔和明暗肌理 (0.84 ~ 1.0)
-    const lum = Math.round(Math.min(255, Math.max(195, 205 + h * 50)));
-    dData[i * 4] = lum;
-    dData[i * 4 + 1] = lum;
-    dData[i * 4 + 2] = lum;
-    dData[i * 4 + 3] = 255;
-  }
-  dCtx.putImageData(dImg, 0, 0);
-
-  // 4. 生成次表面散射透光厚度图（基部花爪厚实低透，上部花缘与脉间薄膜高透）
+  // 透光厚度图：基部花爪厚实低透，上部花缘与脉间薄膜高透
   const thickCanvas = document.createElement('canvas');
   thickCanvas.width = size;
   thickCanvas.height = size;
-  const tCtx = thickCanvas.getContext('2d')!;
-  const radGrad = tCtx.createRadialGradient(size * 0.5, size * 0.92, 18, size * 0.5, size * 0.45, size * 0.72);
+  const tCtx = thickCanvas.getContext('2d');
+  if (!tCtx) throw new Error('无法创建厚度贴图画布。');
+  const radGrad = tCtx.createRadialGradient(
+    size * 0.5,
+    size * 0.92,
+    18 * k,
+    size * 0.5,
+    size * 0.45,
+    size * 0.72,
+  );
   radGrad.addColorStop(0.0, 'rgb(42, 42, 42)');
   radGrad.addColorStop(0.45, 'rgb(145, 145, 145)');
   radGrad.addColorStop(1.0, 'rgb(242, 242, 242)');
@@ -173,27 +144,24 @@ export function createBotanicalPetalTextures(maxAnisotropy = 4): BotanicalPetalT
   // 叠加叶脉微通道权重，让强背光沿分支叶脉透出暖色丝光线
   tCtx.globalCompositeOperation = 'lighter';
   tCtx.globalAlpha = 0.28;
-  tCtx.drawImage(heightCanvas, 0, 0);
+  tCtx.drawImage(field.canvas, 0, 0);
 
-  const veinDetailMap = new THREE.CanvasTexture(detailCanvas);
-  veinDetailMap.colorSpace = THREE.SRGBColorSpace;
-  veinDetailMap.anisotropy = maxAnisotropy;
-
-  const normalMap = new THREE.CanvasTexture(normalCanvas);
-  normalMap.colorSpace = THREE.NoColorSpace;
-  normalMap.anisotropy = maxAnisotropy;
-
-  const thicknessMap = new THREE.CanvasTexture(thickCanvas);
-  thicknessMap.colorSpace = THREE.NoColorSpace;
+  const veinDetailMap = canvasToTexture(detailCanvas, {
+    colorSpace: THREE.SRGBColorSpace,
+    anisotropy: maxAnisotropy,
+  });
+  const normalMap = canvasToTexture(normalCanvas, {
+    colorSpace: THREE.NoColorSpace,
+    anisotropy: maxAnisotropy,
+  });
+  const thicknessMap = canvasToTexture(thickCanvas, {
+    colorSpace: THREE.NoColorSpace,
+  });
 
   return {
     veinDetailMap,
     normalMap,
     thicknessMap,
-    dispose: () => {
-      veinDetailMap.dispose();
-      normalMap.dispose();
-      thicknessMap.dispose();
-    },
+    dispose: createTextureDisposer([veinDetailMap, normalMap, thicknessMap]),
   };
 }

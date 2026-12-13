@@ -59,7 +59,7 @@ src/
 │   ├── image/sampleImageToPoints.ts
 │   ├── models/loadNormalizedGltf.ts
 │   ├── svg/sampleSvgToCurves.ts
-│   └── procedural/{createPetalGeometry.ts, createVascularPetalGeometry.ts, createVesselGeometry.ts}
+│   └── procedural/{botanical/, createPetalGeometry.ts, createVascularPetalGeometry.ts, createVesselGeometry.ts}
 ├── rendering/                      # 跨效果可复用渲染原语与自定义着色器
 │   ├── materials/createGlassVesselMaterial.ts
 │   ├── shaders/glslNoise.ts
@@ -161,12 +161,14 @@ interface EffectModule {
 
 ### 6.2 牡丹形态定义
 
-`src/effects/peony-glow/objects/PeonyMorphology.ts` 把五层花瓣轮、花蕊数量、叶节点、叶柄、侧生花苞、开合延迟与双层取景范围抽离为纯数据：
+`src/effects/peony-glow/objects/PeonyMorphology.ts` 把五层花瓣轮、花蕊数量、叶节点、叶柄、侧生花苞、开合延迟与双层取景范围抽离为纯数据；形态的**解释**全部在跨效果共享的 `src/sources/procedural/botanical/buildFlower.ts` 里：
 
-- `PeonyBuilder` 只解释 `PeonyMorphology`，不在装配循环中写死层数、叶节点与花瓣尺寸；
+- `buildFlower` 读取 `FlowerMorphology`，`PeonyBuilder` 只负责把牡丹的材质套件（`FlowerMaterialKit`）接上去，不在装配循环中写死层数、叶节点与花瓣尺寸；
+- 新增一种花（玫瑰、莲、梅、山茶）只需要再写一份 `FlowerMorphology` + 一套材质套件，不应该再复制一份 Builder；
+- 叶片与花瓣的曲面由物种无关的参数模型生成（`petalProfile.ts` / `leafProfile.ts`），不再使用 `'peony' | 'lotus'` 枚举分支；
 - 每层花瓣拥有 `openDelay`，`setOpenness(value, stagger)` 按外轮先行、内轮跟随的方式错峰开合；
-- 叶片通过可见叶柄连接主茎，侧生花苞通过短花梗连接叶腋；
-- `materials/LeafMaterial.ts` 程序化生成主脉/侧脉法线与叶绿素色差；
+- 叶片通过可见叶柄连接主茎，侧生花苞通过短花梗连接叶腋；叶序锚定在 `stem.foliageSpan` 声明的可见高度区间，茎向画外延长不会带动叶片；
+- `materials/LeafMaterial.ts` 程序化生成主脉/侧脉法线与叶绿素色差，花瓣与叶片共用 `heightFieldTextures.ts` 的高度场管线；
 - 茎叶共享低频风场，叶片和叶柄以弹簧/阻尼层级产生滞后与轻微扭转；
 - `setScale()` 只做根节点缩放，几何、材质与露珠系统不重建；
 - `getSubjectFrame()` 返回花冠近景边界，`plant` 预设通过 `CameraPreset.subjectFrame` 使用全株边界，竖屏时仍能完整取景。

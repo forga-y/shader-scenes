@@ -162,7 +162,8 @@ export class CameraController {
 
     let distance = nominalDistance;
     const framing = preset.framing ?? 'contain';
-    const frame = preset.subjectFrame ?? this.subjectFrame;
+    const declared = preset.subjectFrame ?? this.subjectFrame;
+    const frame = this.pickFrame(declared);
     const useSubjectFrame = Boolean(frame) && framing === 'contain';
 
     if (frame && useSubjectFrame) {
@@ -189,6 +190,12 @@ export class CameraController {
       position: target.clone().add(direction),
       target,
     };
+  }
+
+  /** 竖屏优先使用效果声明的竖屏取景框；未声明时与横屏共用同一框 */
+  private pickFrame(frame: SubjectFrame | null): SubjectFrame | null {
+    if (!frame) return null;
+    return this.camera.aspect < 1 && frame.portrait ? frame.portrait : frame;
   }
 
   /** 以主体横纵半宽在对应 FOV 中计算相机距离，取更保守的一侧 */

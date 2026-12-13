@@ -128,7 +128,8 @@ public getSubjectFrame() {
    - `image/sampleImageToPoints.ts`：离线 Canvas 2D 采样灰度/色彩线稿生成三维浮雕点云坐标。
    - `models/loadNormalizedGltf.ts`：标准 GLB / GLTF 异步加载器与包围盒归一化封装。
    - `svg/sampleSvgToCurves.ts`：`SVGLoader` 线稿解析为居中 `CatmullRomCurve3` 三维曲线簇。
-   - `procedural/createPetalGeometry.ts`：牡丹/莲花共享参数化花瓣曲面与解析法线求值器。
+   - `procedural/botanical/`：跨花种共享的植物框架——参数化花瓣曲面（`petalProfile.ts`）、参数化小叶曲面（`leafProfile.ts`）、形态数据契约（`flowerSpec.ts`）、通用装配器与材质注入契约（`buildFlower.ts`）、共享高度场贴图管线（`heightFieldTextures.ts`）。新增一种花只需要再写一份 `FlowerMorphology` + 一套材质套件。
+   - `procedural/createPetalGeometry.ts`：旧花瓣 API 的兼容门面（`crystal-lotus` 等仍在使用），新代码请走 `procedural/botanical/`。
    - `procedural/createVascularPetalGeometry.ts`：通用维管花瓣曲面生成器。
    - `procedural/createVesselGeometry.ts`：通用车削器皿 `LatheGeometry` 轮廓构造器。
 2. **`src/rendering/` 视觉原语**：
