@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #050408;
+    color: #f4f4f5;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(251, 113, 133, 0.75);
+    outline-offset: 3px;
+  }
+}
+
+/* Custom hairline range input styling for the 3D studio dock */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fb7185;
+  border: 2px solid #fff1f2;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fb7185;
+  border: 2px solid #fff1f2;
+  cursor: pointer;
+}
+
+/* Shared slim scrollbar for dark floating panels (dropdowns, settings drawer) */
+@layer utilities {
+  .studio-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(251, 113, 133, 0.32) transparent;
+  }
+
+  .studio-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .studio-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .studio-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(251, 113, 133, 0.3);
+    border-radius: 999px;
+  }
+
+  .studio-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(251, 113, 133, 0.5);
+  }
+
+  .studio-scrollbar::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .studio-scrollbar::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}

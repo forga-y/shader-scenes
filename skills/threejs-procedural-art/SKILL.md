@@ -1,0 +1,151 @@
+---
+name: Three.js Procedural Art
+description: Author and review real-time Three.js / WebGL procedural artworks, including botanical or object anatomy, PBR and subsurface materials, physically inspired motion, subject-aware camera framing, performance budgets, and structured generation prompts. Use when creating or refactoring a Luminaria-style 3D scene, improving realism, or writing the matching EffectDetail prompt.
+---
+
+# Three.js Procedural Art
+
+Use this skill for real-time procedural 3D work where the visual result must be
+convincing at multiple viewport sizes and the written prompt must describe the
+same object that the code actually builds.
+
+## What this skill is for
+
+- Building or extending a Three.js effect under `src/effects/<id>/`.
+- Making a procedural subject feel anatomically or structurally complete.
+- Improving material, lighting and motion realism without adding external assets.
+- Adding subject-aware responsive framing.
+- Writing or reviewing a structured generation prompt for an effect.
+- Auditing an existing effect for the "only the hero part is finished" problem.
+
+## What this skill is not for
+
+- Generating arbitrary 3D models from text at runtime.
+- Full rigid-body or fluid simulation.
+- Replacing the project's `EffectModule`, `effectsRegistry`, `EffectDetail`, or
+  `SubjectFrame` contracts.
+- Writing marketing copy disconnected from implementation.
+
+## The four layers
+
+Treat every effect as four separate concerns. Do not collapse them into one
+"make it look better" pass.
+
+| Layer | Question | Owner |
+| :--- | :--- | :--- |
+| Subject | What parts exist, and how are they connected? | morphology / scene graph |
+| Surface | What is it made of, and how does light enter it? | materials / lighting |
+| Motion | What has mass, stiffness and wind response? | physical rig / timeline |
+| Framing | How is the subject seen at every viewport? | camera / SubjectFrame |
+
+A prompt is derived from the same four layers, not invented afterwards.
+
+## Workflow
+
+### 1. Write the brief before the code
+
+Fill in `templates/effect-brief.md`. It must include intent, subject anatomy,
+composition, materials, physical motion, framing, performance budget and
+acceptance criteria. If a section is unknown, mark it as an open question; do
+not silently guess.
+
+### 2. Define the subject hierarchy
+
+Read `references/object-anatomy.md`. List parts, parent-child relationships,
+geometry source, pivot, material zone, motion role and whether each part is
+visible in the chosen composition.
+
+For botanical subjects, a flower head is not the whole plant. Check whether the
+composition needs stem nodes, petioles, compound leaves, sepals, a side bud or a
+receptacle. If they are invisible, remove them or reframe the composition; do
+not leave invisible low-quality geometry in the scene.
+
+### 3. Define materials and lighting
+
+Read `references/materials-lighting.md`. Every part needs a material identity:
+base color, roughness range, metalness, sheen/clearcoat, transmission or
+subsurface approximation, normal/roughness/thickness textures, and a lighting
+role. Keep the bloom threshold high enough that only emissive cores and thin
+edges glow.
+
+### 4. Define physical motion
+
+Read `references/physical-motion.md`. Prefer a procedural spring hierarchy and a
+shared wind field over a physics engine. Define:
+
+- stem segments, stiffness, damping and tip lag;
+- petiole/leaf chains and independent phase;
+- petal openness, per-whorl delay and collision approximation;
+- dew adhesion and optional runoff;
+- reduced-motion and software-GL fallbacks.
+
+### 5. Add subject-aware framing
+
+Read `references/framing-performance.md`. Declare a `SubjectFrame` when the
+composition should adapt to portrait, square or ultrawide viewports. Move the
+camera; never scale the world object to fake responsiveness. Presets may opt out
+of containment for intentional macro crops.
+
+### 6. Generate the prompt from the brief
+
+Read `references/prompt-contract.md` and use `templates/effect-prompt.md`.
+The prompt must name the same parts, counts, materials, motions and constraints
+as the implementation. If the code changes a count, curve or material, bump the
+prompt version.
+
+For botanical work, the prompt must contain an explicit anatomy section and a
+physical-motion section. A prompt that only describes petals is incomplete.
+
+### 7. Verify with evidence
+
+Use `references/qa-checklist.md`. Capture at least:
+
+- a landscape screenshot and a portrait screenshot;
+- a close-up of the hero part and a wider view of the whole subject;
+- a performance sanity check;
+- the final prompt Markdown;
+- `npm run typecheck` and `npm run build` when this repository is involved.
+
+## Hard rules
+
+1. Procedural geometry unless the brief explicitly allows external assets.
+2. Reuse shared geometry, materials and textures; do not duplicate them per part.
+3. Prefer `InstancedMesh` or merged geometry for repeated parts; keep draw calls
+   and per-frame allocations under control.
+4. A prompt is not done until it matches the code that renders the scene.
+5. Responsive framing is a camera concern, not an object-scale concern.
+6. Physical motion must have a stiffness/damping/phase model; random jitter is
+   not physics.
+7. Every animated part must respect `prefers-reduced-motion` and degrade on
+   software WebGL.
+8. No hidden placeholder geometry: if a part is not visible, remove it from the
+   scene or give it a composition role.
+
+## Reference map
+
+| File | Load when |
+| :--- | :--- |
+| `references/object-anatomy.md` | Defining or auditing parts and their hierarchy |
+| `references/materials-lighting.md` | Choosing materials, textures and lighting |
+| `references/physical-motion.md` | Adding wind, springs, collisions or dew motion |
+| `references/framing-performance.md` | Adding responsive framing or checking budgets |
+| `references/prompt-contract.md` | Writing or reviewing the structured prompt |
+| `references/visual-quality-standard.md` | Auditing form, materials, optics, motion and art direction |
+| `references/luminaria-integration.md` | Working inside this repository's contracts |
+| `references/qa-checklist.md` | Final review and evidence collection |
+
+Templates:
+
+- `templates/effect-brief.md`
+- `templates/effect-prompt.md`
+
+## Luminaria quick map
+
+- Effect contract: `src/types/effect.ts`
+- Registry: `src/registry/effectsRegistry.ts`
+- Detail and prompt data: `src/registry/effectDetails.ts`
+- Camera framing: `src/engine/CameraController.ts`
+- Peony case study: `src/effects/peony-glow/`
+- Prompt formatter: `src/utils/effectPrompt.ts`
+
+Read `references/luminaria-integration.md` before changing a registered effect.

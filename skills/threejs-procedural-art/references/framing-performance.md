@@ -1,0 +1,131 @@
+# Framing and performance
+
+## Principle
+
+The object lives in world units. The viewport is a camera problem. Never scale
+the object to fake responsiveness: that changes lighting, depth, bloom, contact
+shadows and interaction scale.
+
+Use a `SubjectFrame` and let the shared camera fit it.
+
+## SubjectFrame
+
+```ts
+interface SubjectFrame {
+  target: [number, number, number];
+  halfWidth: number;
+  halfHeight?: number;
+  padding?: number;
+}
+
+interface EffectModule {
+  getSubjectFrame?(): SubjectFrame;
+}
+```
+
+- `halfWidth` / `halfHeight` are the subject's half extents in world units;
+- `padding` ≥ 1, usually 1.03–1.10;
+- `target` is the composition center for `contain` presets;
+- return the current frame after runtime scale changes.
+
+## Fit math
+
+For a perspective camera:
+
+```ts
+const vFov = camera.fov * Math.PI / 180;
+const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+const distanceH = (halfWidth * padding) / Math.tan(hFov / 2);
+const distanceV = (halfHeight * padding) / Math.tan(vFov / 2);
+const fitDistance = Math.max(distanceH, distanceV);
+const distance = Math.max(nominalPresetDistance, fitDistance);
+```
+
+Place the camera along the preset's observation direction at that distance.
+Keep the preset's look direction; only the distance changes.
+
+## Preset intents
+
+`CameraPreset.framing`:
+
+- `contain` — the full subject should be visible; camera may pull back.
+- `none` — keep the preset distance; use for intentional macro crops or tight
+  compositions.
+
+Do not mark every preset `contain`. A macro shot that always shows the whole
+flower is not a macro shot.
+
+## Manual camera control
+
+- The user's orbit/zoom is authoritative.
+- Once the user interacts, a viewport resize must not steal the camera back.
+- Re-selecting a camera preset restores auto-framing.
+- Expose a clear way back to the default preset.
+
+## Safe areas
+
+The HUD occupies space. On mobile, the top bar and bottom playback dock can cover
+the subject. Either:
+
+- add extra padding or a vertical offset to the frame; or
+- reserve a safe-area factor per breakpoint.
+
+Do not let the hero flower sit under the bottom playback dock.
+
+## When one frame is not enough
+
+A flower head and a whole plant need different frames. Options:
+
+- add a per-preset `subjectFrame` override;
+- pass a preset id to `getSubjectFrame(presetId)`;
+- expose a separate "plant portrait" effect or preset.
+
+Do not shrink the whole plant frame until the flower head is unusably small.
+
+## Performance budgets
+
+Measure, do not guess.
+
+- Draw calls: merge static parts; use `InstancedMesh` for repeated petals,
+  stamens, leaves, dew, pollen. A few dozen petals as separate meshes is usually
+  acceptable; hundreds are not.
+- Geometry: share geometries across variants; avoid rebuilding on slider input.
+- Textures: one shared procedural texture set per material family; 512 is often
+  enough on mobile.
+- Per-frame allocations: no `new Vector3()` or `Matrix4()` inside the loop.
+- DPR: cap at ~1.65; software WebGL gets lower quality.
+- Bloom: high threshold; do not bloom foliage.
+- Physics: 3–5 spring chains; not one per leaf.
+- LOD: if petal/leaf counts grow, reduce distant detail before reducing quality
+  of the hero close-up.
+
+Add a development-only toggle for `renderer.info` and frame timing if needed; do
+not ship UI for it.
+
+## Test matrix
+
+At minimum:
+
+- 390×844 portrait;
+- 768×1024 tablet portrait;
+- 1024×768 landscape;
+- 1440×900 desktop;
+- one ultrawide or square aspect if the composition depends on it.
+
+Check:
+
+- subject fully visible in `contain` presets;
+- intentional crop remains intentional in `none` presets;
+- no HUD overlap;
+- no horizontal page overflow;
+- manual zoom persists across resize;
+- preset selection restores framing.
+
+## Anti-patterns
+
+- `window.innerWidth < 768 ? 0.7 : 1` object scale.
+- Rebuilding geometry on every slider tick.
+- One frame for both a macro shot and a whole-plant shot.
+- Ignoring the HUD safe area.
+- Refitting the camera while the user is orbiting.
+- Using bloom to hide weak material/lighting work.

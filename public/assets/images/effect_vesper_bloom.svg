@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="vesperNight" cx="50%" cy="48%" r="64%">
+      <stop offset="0%" stop-color="#0a2630" />
+      <stop offset="52%" stop-color="#041118" />
+      <stop offset="100%" stop-color="#010508" />
+    </radialGradient>
+    <radialGradient id="vesperPetal" cx="50%" cy="80%" r="72%">
+      <stop offset="0%" stop-color="#9a83e8" stop-opacity="0.75" />
+      <stop offset="45%" stop-color="#4f46e5" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.9" />
+    </radialGradient>
+    <radialGradient id="vesperVein" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95" />
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="vesperCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="28%" stop-color="#a7f3d0" />
+      <stop offset="62%" stop-color="#5cdbcf" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#5cdbcf" stop-opacity="0" />
+    </radialGradient>
+    <filter id="vesperBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" />
+    </filter>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#vesperNight)" />
+
+  <!-- Bio-luminescent mist -->
+  <ellipse cx="410" cy="330" rx="280" ry="180" fill="#0e7490" opacity="0.16" filter="url(#vesperBlur)" />
+  <ellipse cx="400" cy="520" rx="250" ry="64" fill="#155e75" opacity="0.24" filter="url(#vesperBlur)" />
+
+  <!-- Ambient spores -->
+  <g fill="#a7f3d0" opacity="0.6">
+    <circle cx="118" cy="140" r="1.5" />
+    <circle cx="214" cy="88" r="1" />
+    <circle cx="316" cy="72" r="1.2" />
+    <circle cx="612" cy="104" r="1.4" />
+    <circle cx="700" cy="228" r="1" />
+    <circle cx="104" cy="402" r="1.2" />
+    <circle cx="676" cy="458" r="1.5" />
+    <circle cx="548" cy="82" r="0.9" />
+  </g>
+
+  <!-- Vascular outer petals -->
+  <g transform="translate(400 338)">
+    <g fill="url(#vesperPetal)" stroke="#9a83e8" stroke-opacity="0.45" stroke-width="1">
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(-72)" />
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(-24)" />
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(24)" />
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(72)" />
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(120)" />
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(168)" />
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(216)" />
+      <path d="M0 -16 C-58 -74, -108 -142, -92 -204 C-50 -188, -14 -120, 0 -16 Z" transform="rotate(264)" />
+    </g>
+  </g>
+
+  <!-- Luminous vascular network -->
+  <g fill="none" stroke-linecap="round" filter="url(#vesperBlur)" opacity="0.75">
+    <path d="M400 336 C386 286, 356 246, 318 214" stroke="#38bdf8" stroke-width="7" />
+    <path d="M400 336 C414 286, 444 246, 482 214" stroke="#5cdbcf" stroke-width="7" />
+    <path d="M400 336 C392 282, 384 238, 376 190" stroke="#9a83e8" stroke-width="6" />
+    <path d="M400 336 C408 278, 428 230, 452 182" stroke="#38bdf8" stroke-width="6" />
+  </g>
+  <g fill="none" stroke-linecap="round" opacity="0.95">
+    <path d="M400 336 C386 286, 356 246, 318 214" stroke="#bae6fd" stroke-width="2" />
+    <path d="M400 336 C414 286, 444 246, 482 214" stroke="#a7f3d0" stroke-width="2" />
+    <path d="M400 336 C392 282, 384 238, 376 190" stroke="#e9d5ff" stroke-width="1.7" />
+    <path d="M400 336 C408 278, 428 230, 452 182" stroke="#bae6fd" stroke-width="1.7" />
+  </g>
+
+  <!-- Side vein branches -->
+  <g fill="none" stroke="#67e8f9" stroke-width="1.2" opacity="0.75">
+    <path d="M376 264 C352 252, 338 232, 330 208" />
+    <path d="M424 264 C448 252, 462 232, 470 208" />
+    <path d="M392 300 C366 296, 344 284, 330 266" />
+    <path d="M408 300 C434 296, 456 284, 470 266" />
+    <path d="M386 228 C370 214, 362 196, 358 176" />
+    <path d="M414 228 C430 214, 438 196, 442 176" />
+  </g>
+
+  <!-- Inner luminous petals -->
+  <g transform="translate(400 344)">
+    <g fill="#1e1b4b" fill-opacity="0.55" stroke="#5cdbcf" stroke-opacity="0.55" stroke-width="0.9">
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(-38)" />
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(10)" />
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(58)" />
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(106)" />
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(154)" />
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(202)" />
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(250)" />
+      <path d="M0 -10 C-34 -56, -58 -108, -44 -158 C-22 -136, -8 -86, 0 -10 Z" transform="rotate(298)" />
+    </g>
+  </g>
+
+  <!-- Glowing heart -->
+  <circle cx="400" cy="338" r="86" fill="url(#vesperCore)" />
+  <circle cx="400" cy="338" r="12" fill="#ffffff" />
+  <g stroke="#e0f2fe" stroke-width="1" opacity="0.75">
+    <line x1="400" y1="338" x2="400" y2="306" />
+    <line x1="400" y1="338" x2="430" y2="320" />
+    <line x1="400" y1="338" x2="432" y2="352" />
+    <line x1="400" y1="338" x2="414" y2="376" />
+    <line x1="400" y1="338" x2="386" y2="376" />
+    <line x1="400" y1="338" x2="368" y2="352" />
+    <line x1="400" y1="338" x2="370" y2="320" />
+  </g>
+
+  <!-- Curved stamens -->
+  <g fill="none" stroke="#a7f3d0" stroke-width="1.4" opacity="0.7" stroke-linecap="round">
+    <path d="M400 336 C356 300, 320 292, 286 306" />
+    <path d="M400 336 C444 300, 480 292, 514 306" />
+    <path d="M400 336 C368 320, 340 330, 320 358" />
+    <path d="M400 336 C432 320, 460 330, 480 358" />
+    <path d="M400 336 C382 306, 372 278, 380 252" />
+    <path d="M400 336 C418 306, 428 278, 420 252" />
+  </g>
+  <g fill="#fef08a" opacity="0.9">
+    <circle cx="286" cy="306" r="3" />
+    <circle cx="514" cy="306" r="3" />
+    <circle cx="320" cy="358" r="2.6" />
+    <circle cx="480" cy="358" r="2.6" />
+    <circle cx="380" cy="252" r="2.4" />
+    <circle cx="420" cy="252" r="2.4" />
+  </g>
+
+  <!-- Stem -->
+  <path d="M400 420 C404 476, 392 520, 376 556" fill="none" stroke="#115e59" stroke-width="8" stroke-linecap="round" />
+  <path d="M400 420 C404 476, 392 520, 376 556" fill="none" stroke="#5cdbcf" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+  <path d="M396 470 C360 456, 334 462, 312 486 C344 496, 372 490, 396 470 Z" fill="#0f3d3a" stroke="#2dd4bf" stroke-opacity="0.4" stroke-width="1" />
+</svg>

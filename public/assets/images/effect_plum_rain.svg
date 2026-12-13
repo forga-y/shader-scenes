@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="nightAura" cx="56%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#192a54" />
+      <stop offset="55%" stop-color="#0b1329" />
+      <stop offset="100%" stop-color="#040710" />
+    </radialGradient>
+    <linearGradient id="vaseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1d3563" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#0b152c" stop-opacity="0.92" />
+    </linearGradient>
+    <linearGradient id="vaseRim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#dbeafe" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#93c5fd" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#dbeafe" stop-opacity="0.88" />
+    </linearGradient>
+    <radialGradient id="blossomGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#ffd1dc" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#ffd1dc" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="rainTrail" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffd1dc" stop-opacity="0" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.92" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#nightAura)" />
+
+  <!-- Subtle distant star dust -->
+  <g fill="#dbeafe" opacity="0.55">
+    <circle cx="95" cy="82" r="1.4" />
+    <circle cx="172" cy="140" r="1" />
+    <circle cx="290" cy="68" r="1.5" />
+    <circle cx="468" cy="95" r="1.2" />
+    <circle cx="655" cy="78" r="1.6" />
+    <circle cx="715" cy="185" r="1.1" />
+    <circle cx="122" cy="265" r="1.1" />
+    <circle cx="688" cy="295" r="1.3" />
+  </g>
+
+  <!-- Gnarled Oriental plum branches sweeping left from the vase -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M518 355 C480 285, 392 225, 290 198 C222 180, 175 186, 130 165" stroke="#94a3b8" stroke-width="5.5" opacity="0.85" />
+    <path d="M518 355 C500 265, 452 178, 395 122 C362 90, 336 82, 312 68" stroke="#94a3b8" stroke-width="4.5" opacity="0.8" />
+    <path d="M522 355 C548 292, 594 236, 650 196" stroke="#64748b" stroke-width="3.8" opacity="0.75" />
+    <path d="M392 225 C345 196, 286 210, 232 238" stroke="#cbd5e1" stroke-width="2.6" opacity="0.7" />
+    <path d="M452 178 C495 142, 540 124, 578 102" stroke="#cbd5e1" stroke-width="2.6" opacity="0.7" />
+  </g>
+
+  <!-- Glowing 5-petal plum blossoms along branches -->
+  <g>
+    <g transform="translate(290,198)">
+      <circle r="22" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-7" r="5" fill="#fff5f7" />
+      <circle cx="6.6" cy="-2.2" r="5" fill="#ffd1dc" />
+      <circle cx="4.1" cy="5.7" r="5" fill="#fff5f7" />
+      <circle cx="-4.1" cy="5.7" r="5" fill="#ffd1dc" />
+      <circle cx="-6.6" cy="-2.2" r="5" fill="#fff5f7" />
+      <circle r="2.2" fill="#fde68a" />
+    </g>
+    <g transform="translate(395,122) scale(1.15)">
+      <circle r="24" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-7" r="5" fill="#ffffff" />
+      <circle cx="6.6" cy="-2.2" r="5" fill="#ffd1dc" />
+      <circle cx="4.1" cy="5.7" r="5" fill="#ffffff" />
+      <circle cx="-4.1" cy="5.7" r="5" fill="#ffd1dc" />
+      <circle cx="-6.6" cy="-2.2" r="5" fill="#ffffff" />
+      <circle r="2.2" fill="#fde68a" />
+    </g>
+    <g transform="translate(185,180) scale(0.92)">
+      <circle r="20" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-6.5" r="4.5" fill="#fff5f7" />
+      <circle cx="6" cy="-2" r="4.5" fill="#ffd1dc" />
+      <circle cx="3.8" cy="5.2" r="4.5" fill="#fff5f7" />
+      <circle cx="-3.8" cy="5.2" r="4.5" fill="#ffd1dc" />
+      <circle cx="-6" cy="-2" r="4.5" fill="#fff5f7" />
+      <circle r="2" fill="#fde68a" />
+    </g>
+    <g transform="translate(352,208) scale(0.82)">
+      <circle r="18" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-6" r="4.2" fill="#ffffff" />
+      <circle cx="5.7" cy="-1.9" r="4.2" fill="#ffd1dc" />
+      <circle cx="3.5" cy="4.9" r="4.2" fill="#ffffff" />
+      <circle cx="-3.5" cy="4.9" r="4.2" fill="#ffd1dc" />
+      <circle cx="-5.7" cy="-1.9" r="4.2" fill="#ffffff" />
+      <circle r="1.8" fill="#fde68a" />
+    </g>
+    <g transform="translate(468,162) scale(0.88)">
+      <circle r="19" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-6" r="4.4" fill="#ffd1dc" />
+      <circle cx="5.8" cy="-1.9" r="4.4" fill="#ffffff" />
+      <circle cx="3.6" cy="5" r="4.4" fill="#ffd1dc" />
+      <circle cx="-3.6" cy="5" r="4.4" fill="#ffffff" />
+      <circle cx="-5.8" cy="-1.9" r="4.4" fill="#ffd1dc" />
+      <circle r="1.9" fill="#fde68a" />
+    </g>
+    <g transform="translate(612,222) scale(0.95)">
+      <circle r="20" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-6.2" r="4.5" fill="#ffffff" />
+      <circle cx="5.9" cy="-2" r="4.5" fill="#ffd1dc" />
+      <circle cx="3.7" cy="5.1" r="4.5" fill="#ffffff" />
+      <circle cx="-3.7" cy="5.1" r="4.5" fill="#ffd1dc" />
+      <circle cx="-5.9" cy="-2" r="4.5" fill="#ffffff" />
+      <circle r="2" fill="#fde68a" />
+    </g>
+    <g transform="translate(245,232) scale(0.75)">
+      <circle r="16" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-5.5" r="4" fill="#ffd1dc" />
+      <circle cx="5" cy="-1.8" r="4" fill="#ffffff" />
+      <circle cx="3.2" cy="4.5" r="4" fill="#ffd1dc" />
+      <circle cx="-3.2" cy="4.5" r="4" fill="#ffffff" />
+      <circle cx="-5" cy="-1.8" r="4" fill="#ffd1dc" />
+      <circle r="1.6" fill="#fde68a" />
+    </g>
+    <g transform="translate(546,118) scale(0.78)">
+      <circle r="17" fill="url(#blossomGlow)" />
+      <circle cx="0" cy="-5.5" r="4" fill="#ffffff" />
+      <circle cx="5.2" cy="-1.8" r="4" fill="#ffd1dc" />
+      <circle cx="3.3" cy="4.6" r="4" fill="#ffffff" />
+      <circle cx="-3.3" cy="4.6" r="4" fill="#ffd1dc" />
+      <circle cx="-5.2" cy="-1.8" r="4" fill="#ffffff" />
+      <circle r="1.7" fill="#fde68a" />
+    </g>
+  </g>
+
+  <!-- Sculpted nocturnal porcelain vase with white-ink rim -->
+  <g>
+    <path
+      d="M492 342 C494 366, 496 382, 472 414 C448 446, 452 492, 484 510 L552 510 C584 492, 588 446, 564 414 C540 382, 542 366, 544 342 Z"
+      fill="url(#vaseGrad)"
+      stroke="url(#vaseRim)"
+      stroke-width="2.2"
+    />
+    <ellipse cx="518" cy="342" rx="27" ry="6" fill="#0e172e" stroke="#dbeafe" stroke-width="1.8" opacity="0.9" />
+  </g>
+
+  <!-- Falling starry plum rain trails -->
+  <g>
+    <line x1="210" y1="228" x2="205" y2="338" stroke="url(#rainTrail)" stroke-width="1.8" />
+    <circle cx="205" cy="338" r="2.8" fill="#ffffff" />
+
+    <line x1="292" y1="258" x2="296" y2="412" stroke="url(#rainTrail)" stroke-width="2" />
+    <circle cx="296" cy="412" r="3" fill="#ffd1dc" />
+
+    <line x1="378" y1="196" x2="372" y2="376" stroke="url(#rainTrail)" stroke-width="1.6" />
+    <circle cx="372" cy="376" r="2.4" fill="#ffffff" />
+
+    <line x1="435" y1="264" x2="438" y2="452" stroke="url(#rainTrail)" stroke-width="1.8" />
+    <circle cx="438" cy="452" r="2.6" fill="#fbcfe8" />
+
+    <line x1="615" y1="275" x2="610" y2="424" stroke="url(#rainTrail)" stroke-width="1.6" />
+    <circle cx="610" cy="424" r="2.5" fill="#ffffff" />
+  </g>
+
+  <!-- Elliptical water ripples -->
+  <g fill="none">
+    <ellipse cx="296" cy="516" rx="54" ry="12" stroke="#e0f2fe" stroke-width="1.4" opacity="0.65" />
+    <ellipse cx="296" cy="516" rx="28" ry="6" stroke="#93c5fd" stroke-width="1" opacity="0.45" />
+
+    <ellipse cx="438" cy="526" rx="76" ry="16" stroke="#e0f2fe" stroke-width="1.6" opacity="0.72" />
+    <ellipse cx="438" cy="526" rx="44" ry="9" stroke="#fbcfe8" stroke-width="1.1" opacity="0.45" />
+
+    <ellipse cx="610" cy="510" rx="46" ry="10" stroke="#e0f2fe" stroke-width="1.2" opacity="0.52" />
+
+    <ellipse cx="518" cy="514" rx="58" ry="11" stroke="#38bdf8" stroke-width="1" opacity="0.28" />
+  </g>
+
+  <!-- Subtle Oriental vermilion seal accent -->
+  <g transform="translate(718, 56)" opacity="0.82">
+    <rect width="28" height="28" rx="3" fill="#be123c" />
+    <text x="14" y="20" text-anchor="middle" fill="#fff1f2" font-family="serif" font-size="16" font-weight="bold">静</text>
+  </g>
+</svg>

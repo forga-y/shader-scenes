@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="treeNight" cx="50%" cy="44%" r="66%">
+      <stop offset="0%" stop-color="#0b2528" />
+      <stop offset="54%" stop-color="#041114" />
+      <stop offset="100%" stop-color="#010506" />
+    </radialGradient>
+    <radialGradient id="treeCanopy" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#d7b078" stop-opacity="0.3" />
+      <stop offset="55%" stop-color="#2c9f9d" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#2c9f9d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="treeTrunk" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#163b3c" />
+      <stop offset="50%" stop-color="#2c9f9d" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#d7b078" stop-opacity="0.85" />
+    </linearGradient>
+    <radialGradient id="treeParticle" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="35%" stop-color="#fde68a" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#d7b078" stop-opacity="0" />
+    </radialGradient>
+    <filter id="treeBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" />
+    </filter>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#treeNight)" />
+
+  <!-- Canopy aura -->
+  <ellipse cx="400" cy="220" rx="300" ry="210" fill="url(#treeCanopy)" />
+
+  <!-- Underground glow -->
+  <ellipse cx="400" cy="512" rx="260" ry="46" fill="#2c9f9d" opacity="0.12" filter="url(#treeBlur)" />
+  <ellipse cx="400" cy="516" rx="150" ry="22" fill="#d7b078" opacity="0.14" filter="url(#treeBlur)" />
+
+  <!-- Recursive root network -->
+  <g fill="none" stroke-linecap="round" opacity="0.7">
+    <path d="M400 424 C390 462, 356 486, 320 508" stroke="#2c9f9d" stroke-width="7" />
+    <path d="M400 424 C412 466, 448 488, 486 508" stroke="#2c9f9d" stroke-width="7" />
+    <path d="M400 424 C398 470, 398 500, 392 538" stroke="#1f7a78" stroke-width="5" />
+    <path d="M356 486 C336 500, 312 504, 286 500" stroke="#2c9f9d" stroke-width="3.4" />
+    <path d="M448 488 C472 500, 498 502, 522 496" stroke="#2c9f9d" stroke-width="3.4" />
+    <path d="M320 508 C302 526, 278 536, 252 538" stroke="#1f7a78" stroke-width="2.6" />
+    <path d="M486 508 C506 526, 530 534, 554 536" stroke="#1f7a78" stroke-width="2.6" />
+    <path d="M392 538 C384 554, 370 564, 350 568" stroke="#155e5b" stroke-width="2.2" />
+    <path d="M400 538 C410 554, 426 562, 446 566" stroke="#155e5b" stroke-width="2.2" />
+  </g>
+
+  <!-- Root tip energy lights -->
+  <g fill="#d7b078" opacity="0.85">
+    <circle cx="252" cy="538" r="2.6" />
+    <circle cx="554" cy="536" r="2.6" />
+    <circle cx="350" cy="568" r="2.2" />
+    <circle cx="446" cy="566" r="2.2" />
+    <circle cx="286" cy="500" r="2" />
+    <circle cx="522" cy="496" r="2" />
+  </g>
+
+  <!-- Main trunk and recursive branches -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 430 L400 348" stroke="url(#treeTrunk)" stroke-width="22" />
+    <path d="M400 356 C392 318, 374 292, 350 268" stroke="url(#treeTrunk)" stroke-width="13" />
+    <path d="M400 356 C410 314, 430 288, 456 264" stroke="url(#treeTrunk)" stroke-width="13" />
+    <path d="M400 348 L402 292" stroke="url(#treeTrunk)" stroke-width="10" />
+
+    <path d="M350 268 C332 244, 310 230, 284 222" stroke="#2c9f9d" stroke-width="7" />
+    <path d="M350 268 C342 238, 330 214, 312 194" stroke="#2c9f9d" stroke-width="6" />
+    <path d="M456 264 C476 242, 500 230, 526 222" stroke="#2c9f9d" stroke-width="7" />
+    <path d="M456 264 C464 234, 478 212, 496 192" stroke="#2c9f9d" stroke-width="6" />
+    <path d="M402 292 C392 262, 380 240, 362 222" stroke="#2c9f9d" stroke-width="6" />
+    <path d="M402 292 C414 260, 428 238, 446 220" stroke="#2c9f9d" stroke-width="6" />
+
+    <path d="M284 222 C266 210, 250 206, 232 208" stroke="#67e8f9" stroke-width="3" opacity="0.8" />
+    <path d="M312 194 C298 178, 282 170, 264 168" stroke="#67e8f9" stroke-width="2.8" opacity="0.8" />
+    <path d="M526 222 C544 210, 560 206, 578 208" stroke="#67e8f9" stroke-width="3" opacity="0.8" />
+    <path d="M496 192 C510 176, 526 168, 544 166" stroke="#67e8f9" stroke-width="2.8" opacity="0.8" />
+    <path d="M362 222 C348 204, 338 190, 322 178" stroke="#67e8f9" stroke-width="2.6" opacity="0.8" />
+    <path d="M446 220 C460 202, 472 190, 488 180" stroke="#67e8f9" stroke-width="2.6" opacity="0.8" />
+    <path d="M400 356 C390 330, 372 312, 350 300" stroke="#2c9f9d" stroke-width="4" opacity="0.65" />
+    <path d="M400 356 C412 330, 432 312, 454 300" stroke="#2c9f9d" stroke-width="4" opacity="0.65" />
+  </g>
+
+  <!-- Instanced canopy sparks -->
+  <g fill="#fde68a">
+    <circle cx="238" cy="214" r="2.4" opacity="0.9" />
+    <circle cx="268" cy="176" r="1.8" opacity="0.8" />
+    <circle cx="300" cy="202" r="2.1" opacity="0.85" />
+    <circle cx="322" cy="166" r="1.6" opacity="0.7" />
+    <circle cx="348" cy="206" r="2.2" opacity="0.9" />
+    <circle cx="376" cy="180" r="1.7" opacity="0.75" />
+    <circle cx="420" cy="172" r="1.9" opacity="0.8" />
+    <circle cx="450" cy="198" r="2.3" opacity="0.9" />
+    <circle cx="478" cy="170" r="1.6" opacity="0.7" />
+    <circle cx="506" cy="200" r="2" opacity="0.85" />
+    <circle cx="536" cy="176" r="1.8" opacity="0.8" />
+    <circle cx="566" cy="212" r="2.2" opacity="0.85" />
+    <circle cx="262" cy="246" r="1.7" opacity="0.75" />
+    <circle cx="546" cy="250" r="1.9" opacity="0.8" />
+    <circle cx="400" cy="146" r="1.8" opacity="0.7" />
+  </g>
+
+  <!-- Memory particles flowing up the trunk -->
+  <g>
+    <circle cx="400" cy="392" r="6" fill="url(#treeParticle)" />
+    <circle cx="396" cy="336" r="4.6" fill="url(#treeParticle)" />
+    <circle cx="352" cy="272" r="5" fill="url(#treeParticle)" />
+    <circle cx="312" cy="206" r="4.2" fill="url(#treeParticle)" />
+    <circle cx="456" cy="268" r="4.8" fill="url(#treeParticle)" />
+    <circle cx="500" cy="204" r="4" fill="url(#treeParticle)" />
+    <circle cx="388" cy="222" r="3.6" fill="url(#treeParticle)" />
+    <circle cx="440" cy="184" r="3.2" fill="url(#treeParticle)" />
+  </g>
+
+  <!-- Drifting motes -->
+  <g fill="#a7f3d0" opacity="0.5">
+    <circle cx="130" cy="120" r="1.3" />
+    <circle cx="238" cy="88" r="1" />
+    <circle cx="606" cy="96" r="1.4" />
+    <circle cx="700" cy="224" r="1.1" />
+    <circle cx="118" cy="388" r="1.2" />
+    <circle cx="686" cy="438" r="1.3" />
+  </g>
+</svg>

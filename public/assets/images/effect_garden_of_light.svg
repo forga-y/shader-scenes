@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="morningAura" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#0e2a36" />
+      <stop offset="55%" stop-color="#071720" />
+      <stop offset="100%" stop-color="#03090e" />
+    </radialGradient>
+    <radialGradient id="sunBeam" cx="75%" cy="15%" r="70%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.85" />
+      <stop offset="45%" stop-color="#34d399" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#071720" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="petalGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+      <stop offset="50%" stop-color="#a7f3d0" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#a7f3d0" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#morningAura)" />
+  <circle cx="620" cy="120" r="320" fill="url(#sunBeam)" />
+
+  <!-- Atmospheric mist & floating pollen spots -->
+  <g fill="#a7f3d0" opacity="0.65">
+    <circle cx="160" cy="140" r="2" />
+    <circle cx="280" cy="190" r="1.5" />
+    <circle cx="510" cy="220" r="2.2" />
+    <circle cx="680" cy="310" r="1.8" />
+    <circle cx="210" cy="380" r="1.4" />
+    <circle cx="390" cy="450" r="2" />
+  </g>
+
+  <!-- Foreground blurred foliage -->
+  <path d="M-40 600 C60 480, 180 470, 260 600 Z" fill="#06281a" opacity="0.85" />
+  <path d="M540 600 C640 450, 720 440, 840 600 Z" fill="#041f14" opacity="0.9" />
+
+  <!-- Blooming translucent white flower in center -->
+  <g transform="translate(400, 310)">
+    <circle r="140" fill="url(#petalGlow)" />
+    <!-- Petals -->
+    <ellipse cx="0" cy="-65" rx="36" ry="72" fill="#ffffff" opacity="0.92" />
+    <ellipse cx="58" cy="-34" rx="36" ry="72" fill="#f8fafc" opacity="0.9" transform="rotate(45)" />
+    <ellipse cx="65" cy="32" rx="36" ry="72" fill="#ffffff" opacity="0.92" transform="rotate(90)" />
+    <ellipse cx="32" cy="62" rx="36" ry="72" fill="#f1f5f9" opacity="0.9" transform="rotate(135)" />
+    <ellipse cx="-35" cy="62" rx="36" ry="72" fill="#ffffff" opacity="0.92" transform="rotate(180)" />
+    <ellipse cx="-65" cy="22" rx="36" ry="72" fill="#f8fafc" opacity="0.9" transform="rotate(225)" />
+    <ellipse cx="-58" cy="-35" rx="36" ry="72" fill="#ffffff" opacity="0.92" transform="rotate(270)" />
+    <!-- Center stamen -->
+    <circle r="22" fill="#fde047" />
+  </g>
+
+  <!-- Translucent butterflies -->
+  <g fill="#fbcfe8" opacity="0.85">
+    <path d="M250,210 Q280,180 300,210 Q280,240 250,210" />
+    <path d="M560,180 Q590,150 610,180 Q590,210 560,180" fill="#e9d5ff" />
+  </g>
+</svg>

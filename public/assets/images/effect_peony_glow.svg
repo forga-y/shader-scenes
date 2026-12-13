@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="peonyAura" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#2a0512" />
+      <stop offset="55%" stop-color="#12020a" />
+      <stop offset="100%" stop-color="#050106" />
+    </radialGradient>
+    <radialGradient id="petalCore" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#f43f7d" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#881337" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#24030e" stop-opacity="0.95" />
+    </radialGradient>
+    <radialGradient id="petalOuter" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.72" />
+      <stop offset="60%" stop-color="#9f1239" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#2a0512" stop-opacity="0.9" />
+    </radialGradient>
+    <radialGradient id="dewDrop" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#fbcfe8" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.12" />
+    </radialGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffc845" stop-opacity="0.95" />
+      <stop offset="35%" stop-color="#ff9d2e" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#ff9d2e" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#peonyAura)" />
+
+  <!-- Ambient pollen dust -->
+  <g fill="#fda4af" opacity="0.5">
+    <circle cx="120" cy="140" r="1.6" />
+    <circle cx="205" cy="92" r="1.1" />
+    <circle cx="318" cy="70" r="1.4" />
+    <circle cx="512" cy="118" r="1.2" />
+    <circle cx="676" cy="86" r="1.7" />
+    <circle cx="702" cy="240" r="1.1" />
+    <circle cx="148" cy="360" r="1.3" />
+    <circle cx="660" cy="420" r="1.2" />
+    <circle cx="90" cy="500" r="1.5" />
+    <circle cx="738" cy="520" r="1.0" />
+  </g>
+
+  <!-- Layer 1: outer silk petals -->
+  <g transform="translate(400 328)" opacity="0.9">
+    <ellipse rx="196" ry="112" fill="url(#petalOuter)" transform="rotate(-16)" />
+    <ellipse rx="196" ry="112" fill="url(#petalOuter)" transform="rotate(38)" />
+    <ellipse rx="196" ry="112" fill="url(#petalOuter)" transform="rotate(92)" />
+    <ellipse rx="196" ry="112" fill="url(#petalOuter)" transform="rotate(146)" />
+    <ellipse rx="196" ry="112" fill="url(#petalOuter)" transform="rotate(200)" />
+    <ellipse rx="196" ry="112" fill="url(#petalOuter)" transform="rotate(254)" />
+    <ellipse rx="196" ry="112" fill="url(#petalOuter)" transform="rotate(308)" />
+  </g>
+
+  <!-- Layer 2: mid peony petals -->
+  <g transform="translate(400 322)" opacity="0.95">
+    <ellipse rx="138" ry="82" fill="url(#petalCore)" transform="rotate(-30)" />
+    <ellipse rx="138" ry="82" fill="url(#petalCore)" transform="rotate(30)" />
+    <ellipse rx="138" ry="82" fill="url(#petalCore)" transform="rotate(90)" />
+    <ellipse rx="138" ry="82" fill="url(#petalCore)" transform="rotate(150)" />
+    <ellipse rx="138" ry="82" fill="url(#petalCore)" transform="rotate(210)" />
+    <ellipse rx="138" ry="82" fill="url(#petalCore)" transform="rotate(270)" />
+    <ellipse rx="138" ry="82" fill="url(#petalCore)" transform="rotate(330)" />
+  </g>
+
+  <!-- Layer 3: cupped heart petals -->
+  <g transform="translate(400 318)">
+    <ellipse rx="82" ry="56" fill="#a21c5e" opacity="0.9" transform="rotate(-24)" />
+    <ellipse rx="82" ry="56" fill="#be185d" opacity="0.9" transform="rotate(48)" />
+    <ellipse rx="82" ry="56" fill="#9f1239" opacity="0.9" transform="rotate(120)" />
+    <ellipse rx="82" ry="56" fill="#a21c5e" opacity="0.9" transform="rotate(192)" />
+    <ellipse rx="82" ry="56" fill="#be185d" opacity="0.9" transform="rotate(264)" />
+    <ellipse rx="82" ry="56" fill="#9f1239" opacity="0.9" transform="rotate(336)" />
+  </g>
+
+  <!-- Stamen heart -->
+  <circle cx="400" cy="318" r="78" fill="url(#coreGlow)" />
+  <g stroke="#ffc845" stroke-width="1.6" stroke-linecap="round" opacity="0.85">
+    <line x1="400" y1="318" x2="400" y2="292" />
+    <line x1="400" y1="318" x2="424" y2="304" />
+    <line x1="400" y1="318" x2="430" y2="326" />
+    <line x1="400" y1="318" x2="414" y2="344" />
+    <line x1="400" y1="318" x2="388" y2="346" />
+    <line x1="400" y1="318" x2="370" y2="330" />
+    <line x1="400" y1="318" x2="374" y2="307" />
+    <line x1="400" y1="318" x2="390" y2="289" />
+  </g>
+  <circle cx="400" cy="318" r="7" fill="#fef08a" />
+
+  <!-- Refraction dew drops anchored on petals -->
+  <g>
+    <circle cx="300" cy="270" r="11" fill="url(#dewDrop)" stroke="#fecdd3" stroke-width="0.8" />
+    <circle cx="486" cy="246" r="8" fill="url(#dewDrop)" stroke="#fecdd3" stroke-width="0.7" />
+    <circle cx="512" cy="346" r="13" fill="url(#dewDrop)" stroke="#fecdd3" stroke-width="0.8" />
+    <circle cx="332" cy="382" r="9" fill="url(#dewDrop)" stroke="#fecdd3" stroke-width="0.7" />
+    <circle cx="268" cy="330" r="6" fill="url(#dewDrop)" stroke="#fecdd3" stroke-width="0.6" />
+    <circle cx="452" cy="292" r="6.5" fill="url(#dewDrop)" stroke="#fecdd3" stroke-width="0.6" />
+  </g>
+
+  <!-- Stem and leaves -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M400 430 C402 486, 386 522, 366 560" stroke="#4c0519" stroke-width="10" />
+    <path d="M400 430 C402 486, 386 522, 366 560" stroke="#9f1239" stroke-width="4" opacity="0.5" />
+    <path d="M394 486 C348 470, 318 482, 288 512" stroke="#3f0d1c" stroke-width="5" />
+    <path d="M398 506 C444 492, 472 500, 500 528" stroke="#3f0d1c" stroke-width="5" />
+  </g>
+  <path d="M390 480 C356 452, 322 456, 300 480 C330 496, 362 496, 390 480 Z" fill="#4c0519" opacity="0.9" />
+  <path d="M404 500 C438 472, 474 476, 496 500 C466 518, 432 518, 404 500 Z" fill="#4c0519" opacity="0.85" />
+
+  <!-- Curved floating light filaments -->
+  <g fill="none" stroke="#fb7185" stroke-width="1.2" opacity="0.4">
+    <path d="M196 210 C246 160, 300 176, 340 208" />
+    <path d="M604 388 C560 444, 512 434, 474 402" />
+    <path d="M590 140 C548 100, 508 112, 486 140" />
+  </g>
+
+  <!-- Inner petal highlights -->
+  <g fill="none" stroke="#fda4af" stroke-width="1" opacity="0.3">
+    <ellipse cx="400" cy="318" rx="118" ry="70" transform="rotate(18 400 318)" />
+    <ellipse cx="400" cy="322" rx="156" ry="94" transform="rotate(-24 400 322)" />
+  </g>
+</svg>
