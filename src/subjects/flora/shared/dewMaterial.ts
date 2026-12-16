@@ -23,7 +23,10 @@ import * as THREE from 'three';
  *
  * 结论：水珠的亮度必须来自那一点高光，而不是整体反照率。
  */
-export function createDewMaterial(isSoftwareGl: boolean): THREE.MeshPhysicalMaterial {
+export function createDewMaterial(
+  isSoftwareGl: boolean,
+  envMap?: THREE.Texture,
+): THREE.MeshPhysicalMaterial {
   const material = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color('#ffffff'),
     metalness: 0.0,
@@ -38,8 +41,12 @@ export function createDewMaterial(isSoftwareGl: boolean): THREE.MeshPhysicalMate
     attenuationDistance: 1.4,
     clearcoat: 1.0,
     clearcoatRoughness: 0.02,
-    // 反射的是暗夜，不是摄影棚；这是水珠不再泛白的第一个前提
-    envMapIntensity: 0.32,
+    // 反射的是暗夜，不是摄影棚：这是水珠不再泛白的第一个前提。
+    // 显式赋 material.envMap 才能让这个值真正生效——否则会被
+    // scene.environmentIntensity（暗调 mood 下只有 0.16）覆盖，
+    // 水珠会失去全部反射变成黑点。
+    envMap: envMap ?? null,
+    envMapIntensity: 0.34,
     // 不再自发光：暗背景下水珠靠主光的锐利高光点被读到
     emissive: new THREE.Color('#000000'),
     emissiveIntensity: 0,

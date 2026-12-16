@@ -6,28 +6,37 @@ adapter rather than a universal contract.
 
 ## Core contracts
 
+Architecture is three layers with one-way dependency:
+`src/subjects/` (what a thing is) → `src/effects/` (how it is seen) →
+`src/scenes/` (this artwork). Subjects must not import effects or scenes.
+
 | Concern | File |
 | :--- | :--- |
-| Effect lifecycle and types | `src/types/effect.ts` |
-| Registry and lazy loading | `src/registry/effectsRegistry.ts` |
-| Detail and prompt data | `src/registry/effectDetails.ts` |
-| Prompt Markdown | `src/utils/effectPrompt.ts` |
+| Scene lifecycle and types (`SceneModule`, `SceneDetail`, `SubjectFrame`) | `src/types/scene.ts` |
+| Registry and lazy loading | `src/registry/scenesRegistry.ts` |
+| Detail and prompt data | `src/registry/sceneDetails.ts` |
+| Prompt Markdown | `src/utils/scenePrompt.ts` |
 | Camera framing | `src/engine/CameraController.ts` |
+| Camera move sampling (`CameraMove`, periodic Hermite) | `src/engine/cameraMove.ts` |
 | Engine lifecycle | `src/engine/EngineHost.ts` |
-| Viewport UI | `src/components/EffectViewport.tsx` |
+| Viewport UI | `src/components/SceneViewport.tsx` |
 | Settings | `src/components/SettingsDrawer.tsx` |
 
-## Adding or refactoring an effect
+## Adding or refactoring a scene
 
-1. Read the existing effect folder, its `config.ts`, and its registry entry.
+1. Read the existing scene folder, its `config.ts`, and its registry entry.
 2. Fill in `templates/effect-brief.md`; include anatomy, materials, motion,
    framing and prompt notes.
-3. Implement or refactor under `src/scenes/<id>/`.
+3. Put "what the thing is" in `src/subjects/<kingdom>/<species>/`; put only
+   orchestration (subjects + effects + timeline + cameras) in `src/scenes/<id>/`.
 4. Add `getSubjectFrame()` if the composition needs responsive framing.
 5. Add camera presets with explicit `framing: 'contain' | 'none'`.
+6. Add `getCameraMove()` returning a looping, progress-sampled move in
+   `src/scenes/<id>/cameraMove.ts` (offsets relative to the preset pose; start
+   key = end key). Optional but strongly recommended for cinematic scenes.
 6. Register metadata, palettes, params and `load()` in
-   `src/registry/effectsRegistry.ts`.
-7. Add or update `detail` in `src/registry/effectDetails.ts`:
+   `src/registry/scenesRegistry.ts` (`SCENES_REGISTRY`).
+7. Add or update `detail` in `src/registry/sceneDetails.ts` (`SCENE_DETAILS`):
    - `statement` for the detail page;
    - `prompt.version`, `summary`, `sections`, `constraints`.
 8. Verify the detail page copy action and the Markdown output.
@@ -37,15 +46,18 @@ adapter rather than a universal contract.
 
 - The registry is the single source of truth for palettes, parameter schema,
   camera preset id, cover image and lazy loader.
-- `detail` is required. A new effect without a detail entry must fail type
+- `detail` is required. A new scene without a detail entry must fail type
   checking, not silently render an empty detail page.
-- Keep `id` identical across the effect module, folder, registry entry and detail
+- Keep `id` identical across the scene module, folder, registry entry and detail
   key.
 - Cover images live in `public/assets/images/` and are included in the ZIP export.
+- Reference images used for contour extraction are build-time inputs under
+  `references/`, never under `public/`.
 
 ## Camera framing rules
 
-`SubjectFrame` is declared by the effect, not by the page layer. The camera:
+`SubjectFrame` is declared by the scene module (or overridden per camera preset),
+not by the page layer. The camera:
 
 - fits `halfWidth`/`halfHeight` against the current aspect;
 - uses the preset direction and a `contain` or `none` intent;
@@ -57,16 +69,16 @@ preset; do not shrink the bloom frame until the flower is unusable.
 
 ## Prompt rules
 
-- Use the existing `EffectPromptSpec` fields; do not add a parallel prompt type.
+- Use the existing `ScenePromptSpec` fields; do not add a parallel prompt type.
 - The detail page renders `prompt.sections` in order.
-- The copy action uses `formatEffectPrompt()` and must remain valid Markdown.
+- The copy action uses `formatScenePrompt()` and must remain valid Markdown.
 - Bump `prompt.version` when anatomy, silhouette, material identity, motion or
   constraints change.
 - The prompt must match the current registry counts and runtime parameters.
 
 ## Current peony pilot
 
-The peony effect is the reference for the current pilot:
+The peony scene is the reference implementation for the current pilot:
 
 - `src/subjects/flora/peony/morphology.ts` — flower and plant morphology
   (whorls, stamen counts, leaf nodes, side bud, bloom and plant frames); pure data;
@@ -81,7 +93,7 @@ The peony effect is the reference for the current pilot:
   subject frame;
 - `src/scenes/peony-glow/config.ts` — palettes, params, camera presets,
   including the full-plant preset;
-- `src/registry/effectDetails.ts` — peony statement and v2 prompt;
+- `src/registry/sceneDetails.ts` — peony statement and v2 prompt;
 - `docs/09-procedural-flower-quality-standard.md` — full visual quality checklist
   and current audit.
 
@@ -96,11 +108,11 @@ Implemented in this pass:
 - shared wind + leaf spring rig and independent flower-head lag;
 - full-plant camera preset with `CameraPreset.subjectFrame`;
 - prompt sections for anatomy, materials, physical motion and framing;
-- procedural ambient soundscape with a site-wide provider, `M` toggle and per-effect profiles.
+- procedural ambient soundscape with a site-wide provider, `M` toggle and per-scene profiles.
 
 Known next stage: true segmented stem bones, petal collision approximation and
-more per-effect sound design. Use the peony as the pilot before generalizing to
-other floral effects.
+more per-scene sound design. Use the peony as the pilot before generalizing to
+other floral scenes.
 
 ## Repository commands
 

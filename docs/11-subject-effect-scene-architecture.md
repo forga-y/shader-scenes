@@ -263,6 +263,36 @@ export class MoonlitGardenScene implements SceneModule {
 场景是**唯一**可以同时 import 物体与效果的地方。
 多物体场景（如“月下花园”：三株牡丹 + 蝶群 + 雾）就是这一层未来的主要增长点。
 
+### 6.4 运镜：场景声明的循环镜头
+
+镜头语言归场景所有，但相机本身归引擎所有。场景通过 `SceneModule.getCameraMove?(): CameraMove`
+声明一条**循环运镜**，`EngineHost` 在初始化时交给 `CameraController.setCameraMove()`；
+`src/engine/cameraMove.ts` 是主体无关的纯函数采样器（周期三次 Hermite + 整数周期呼吸）。
+
+```ts
+// src/scenes/peony-glow/cameraMove.ts
+export const PEONY_CAMERA_MOVE: CameraMove = {
+  keys: [
+    { at: 0.0, dolly: 1.14, orbit: -5, elevation: 4.5, zoom: 1.05, roll: 0, target: [0, 0, 0] },
+    { at: 0.5, dolly: 0.875, orbit: 18, elevation: -4, zoom: 0.955, roll: -1.5, target: [0, 0.04, 0] },
+    // ...
+    { at: 1.0, dolly: 1.14, orbit: -5, elevation: 4.5, zoom: 1.05, roll: 0, target: [0, 0, 0] },
+  ],
+  breathe: { cycles: 4, dolly: 0.005, orbit: 0.45, elevation: 0.3, roll: 0.1 },
+};
+```
+
+规则：
+
+1. **只写相对偏移**（`dolly` 距离倍率、`orbit` 方位角、`elevation` 俯仰、`zoom` FOV 倍率、`roll` 荷兰角、
+   `target` 注视点偏移），绝不写绝对机位——基准由 `CameraPreset` 解析，换预设不重写运镜。
+2. **按时间轴进度采样**：拖动进度条即拖动镜头，暂停即定格；不要用 `fract(time * speed)`，
+   否则循环与进度条不同步。
+3. **起幅 = 落幅**，并让插值在首尾 C1 连续；`breathe.cycles` 必须取整数，否则循环处会跳。
+4. 俯仰与距离由 `CameraController` 夹在极角与最小距离之内；荷兰角在 `controls.update()` 之后叠加。
+5. 用户拖拽 / 滚轮立即接管（`manualCamera`），重选预设或重新开启「自动运镜」时平滑滑回；
+   未声明 `getCameraMove()` 的场景沿用旧的轻微漂移，无需改动。
+
 ---
 
 ## 七、剩余迁移清单

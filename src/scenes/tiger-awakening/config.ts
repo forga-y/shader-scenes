@@ -1,93 +1,89 @@
-import type { CameraPreset, ScenePalette, SceneParamSchema } from '../../types/scene';
+import type { CameraPreset, SceneParamSchema } from '../../types/scene';
+import type { TigerPalette } from '../../subjects/fauna/tiger';
 
-export interface TigerPaletteSpec extends ScenePalette {
-  primaryParticle: number;
-  secondaryParticle: number;
-  eyeCoreColor: number;
-  ringColors: [number, number, number];
-  filamentColorA: number;
-  filamentColorB: number;
-  glowTint: number;
+/**
+ * 场景层的配色规格：继承物体的身份色（虎首自己声明的五个色素位），
+ * 再补上展示层需要的色板。依赖方向是场景 → 物体，绝不反向。
+ */
+export interface TigerPaletteSpec extends TigerPalette {
+  swatch: string;
+  secondarySwatch: string;
 }
 
 export const TIGER_PALETTES: TigerPaletteSpec[] = [
   {
-    id: 'ice-cyan-gold',
-    name: '冰青古金',
-    swatch: '#4ddbd3',
-    secondarySwatch: '#f0b96b',
-    primaryParticle: 0x4ddbd3,
-    secondaryParticle: 0xf4c474,
-    eyeCoreColor: 0xffd166,
-    ringColors: [0x4ddbd3, 0xb18cff, 0xf0b96b],
-    filamentColorA: 0xf0b96b,
-    filamentColorB: 0x7ef2e8,
-    glowTint: 0x1a5366,
+    // 默认配色：鎏金。暖金毛色 + 象牙白高光 + 深褐条纹，在冷蓝夜色里对比最强，
+    // 也是"光之觉醒"最直接的仪式感来源。
+    id: 'molten-gold',
+    name: '鎏金圣辉',
+    fur: '#e3a23c',
+    furLight: '#fff1d2',
+    stripe: '#3a1a07',
+    beam: '#ffe3ad',
+    eye: '#ffcf63',
+    swatch: '#e3a23c',
+    secondarySwatch: '#ffe3ad',
   },
   {
-    id: 'amber-crimson',
-    name: '赤金余烬',
-    swatch: '#f59e0b',
-    secondarySwatch: '#fb7185',
-    primaryParticle: 0xfb7185,
-    secondaryParticle: 0xfde047,
-    eyeCoreColor: 0xfff3b0,
-    ringColors: [0xf59e0b, 0xfb7185, 0xfde68a],
-    filamentColorA: 0xfde68a,
-    filamentColorB: 0xfb7185,
-    glowTint: 0x5c1d18,
+    id: 'ice-cyan-gold',
+    name: '寒蓝鎏金',
+    fur: '#5ab6e6',
+    furLight: '#eef8ff',
+    stripe: '#0a1f3c',
+    beam: '#cfeaff',
+    eye: '#ffd27a',
+    swatch: '#5ab6e6',
+    secondarySwatch: '#ffd27a',
   },
   {
     id: 'astral-violet',
     name: '星渊紫晶',
-    swatch: '#818cf8',
-    secondarySwatch: '#67e8f9',
-    primaryParticle: 0x818cf8,
-    secondaryParticle: 0x67e8f9,
-    eyeCoreColor: 0x67e8f9,
-    ringColors: [0x818cf8, 0x67e8f9, 0xe879f9],
-    filamentColorA: 0xe879f9,
-    filamentColorB: 0x67e8f9,
-    glowTint: 0x2d1b63,
+    fur: '#9a8cf9',
+    furLight: '#f0eeff',
+    stripe: '#1c1240',
+    beam: '#c4b5fd',
+    eye: '#7de3ff',
+    swatch: '#8b8cf9',
+    secondarySwatch: '#7de3ff',
   },
 ];
 
 export const TIGER_PARAMS: SceneParamSchema[] = [
   {
     type: 'range',
-    key: 'motionAmplitude',
-    label: '呼吸律动',
+    key: 'beamLevel',
+    label: '光束强度',
     min: 0,
-    max: 1.8,
+    max: 1.6,
     step: 0.05,
-    defaultValue: 0.72,
+    defaultValue: 1.0,
   },
   {
     type: 'range',
-    key: 'lightEnergy',
-    label: '粒子辉度',
-    min: 0.3,
-    max: 1.5,
+    key: 'sculptureEnergy',
+    label: '雕塑辉度',
+    min: 0.4,
+    max: 1.6,
     step: 0.05,
-    defaultValue: 0.84,
+    defaultValue: 1.0,
   },
   {
     type: 'range',
-    key: 'scatterSpread',
-    label: '涡流离散',
-    min: 0,
-    max: 0.9,
-    step: 0.02,
-    defaultValue: 0.03,
+    key: 'pointSize',
+    label: '粒子粒径',
+    min: 1.2,
+    max: 6.0,
+    step: 0.1,
+    defaultValue: 4.6,
   },
   {
     type: 'range',
     key: 'bloomStrength',
     label: '泛光强度',
     min: 0,
-    max: 1.1,
+    max: 1.2,
     step: 0.04,
-    defaultValue: 0.48,
+    defaultValue: 0.62,
   },
 ];
 
@@ -95,19 +91,22 @@ export const TIGER_CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'frontal',
     label: '正面凝视',
-    position: [0, 0.15, 10.6],
-    target: [0, 0, 0.35],
+    position: [0, 0.1, 9.2],
+    target: [0, 0.05, 0.3],
+    framing: 'contain',
   },
   {
     id: 'oblique',
     label: '侧颜浮雕',
-    position: [5.4, 1.0, 8.6],
+    position: [4.8, 0.9, 7.6],
     target: [0, 0.05, 0.4],
+    framing: 'contain',
   },
   {
     id: 'eye-detail',
     label: '双眸光核',
-    position: [-0.95, 0.42, 4.9],
-    target: [0, 0.2, 0.95],
+    position: [-1.15, 0.55, 4.4],
+    target: [0, 0.32, 1.0],
+    framing: 'none',
   },
 ];

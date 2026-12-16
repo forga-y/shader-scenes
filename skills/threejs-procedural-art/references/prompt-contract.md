@@ -3,21 +3,26 @@
 ## Purpose
 
 The prompt is an engineering artifact, not marketing copy. It must describe the
-same object, materials, motion and constraints that the effect actually builds.
+same object, materials, motion and constraints that the scene actually builds.
 If the code changes a count, curve or material, the prompt changes too.
 
 ## Contract
 
 ```ts
-interface EffectPromptSpec {
+interface ScenePromptSection {
+  label: string;
+  content: string;
+}
+
+interface ScenePromptSpec {
   version: string;
   summary: string;
-  sections: { label: string; content: string }[];
+  sections: ScenePromptSection[];
   constraints: string[];
 }
 ```
 
-The prompt lives in `src/registry/effectDetails.ts` and is rendered by the detail
+The prompt lives in `src/registry/sceneDetails.ts` and is rendered by the detail
 page. The copy action serializes it to Markdown.
 
 ## Required sections
@@ -86,7 +91,7 @@ Aim for 4–8 constraints. More is usually a sign the brief is unclear.
 
 ## Markdown output shape
 
-`src/utils/effectPrompt.ts` formats the prompt as:
+`formatScenePrompt(entry)` in `src/utils/scenePrompt.ts` formats the prompt as:
 
 ```md
 # <title> · 生成提示词

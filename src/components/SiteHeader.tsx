@@ -74,9 +74,9 @@ export function SiteHeader({ current, onDownloadZip, isExporting }: SiteHeaderPr
             <button
               type="button"
               onClick={onToggleAudio}
-              aria-label={audioEnabled ? '关闭环境声' : '开启环境声'}
+              aria-label={audioEnabled ? '关闭配乐' : '开启配乐'}
               aria-pressed={audioEnabled}
-              title={audioEnabled ? '关闭环境声' : '开启环境声'}
+              title={audioEnabled ? '关闭配乐' : '开启配乐'}
               className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
                 audioEnabled
                   ? 'border-rose-500/45 bg-rose-600/15 text-rose-100'
@@ -88,7 +88,7 @@ export function SiteHeader({ current, onDownloadZip, isExporting }: SiteHeaderPr
               ) : (
                 <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
               )}
-              <span className="hidden md:inline">环境声</span>
+              <span className="hidden md:inline">配乐</span>
             </button>
           )}
 

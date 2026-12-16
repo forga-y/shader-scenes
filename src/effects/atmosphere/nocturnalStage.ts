@@ -35,6 +35,8 @@ export interface NocturnalStageOptions {
   dustBaseSize: number;
   dustIntensity: number;
   dustCoolColor: string;
+  /** 对焦主体（世界坐标）：尘埃对焦距离每帧按相机到该点的距离计算，默认原点 */
+  focusTarget?: [number, number, number];
 
   /** 后处理：暗调古典的典型配方 */
   bloom: Partial<BloomConfig>;
@@ -68,6 +70,7 @@ export function createNocturnalStage(options: NocturnalStageOptions): NocturnalS
   let dust: BokehDustSystem | null = null;
 
   const keyView = new THREE.Vector3();
+  const focusPoint = new THREE.Vector3(...(options.focusTarget ?? [0, 0, 0]));
   // 尘埃亮度由场景的“主体光强”驱动：光浪上来时空气里的颗粒也跟着亮一下。
   // 默认 1 对应“主体处于基准辉度”，场景每帧用 setParam('dustLevel', v) 更新。
   let dustLevel = 1;
@@ -124,6 +127,8 @@ export function createNocturnalStage(options: NocturnalStageOptions): NocturnalS
       if (!ctx) return;
 
       dust?.update(state.elapsed, 0.75 + dustLevel * 0.35);
+      // 对焦平面跟随主体：相机因画幅/机位后退时，尘埃不会整场失焦成大圆斑
+      dust?.setFocus(ctx.camera.position.distanceTo(focusPoint));
 
       // 把主光方向投影到屏幕空间：背景与光幕是屏幕空间图层，
       // 但“光从哪边来”取决于相机；写死方向会在镜头转过去时出错。

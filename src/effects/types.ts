@@ -72,3 +72,37 @@ export interface Effect {
 
 /** 效果工厂：让场景声明“我要哪种效果、什么参数”，而不是自己搭细节 */
 export type EffectFactory<E extends Effect = Effect> = () => E;
+
+/**
+ * 图层效果（EffectLayer）：比 `Effect` 更轻的一类可复用效果。
+ *
+ * 两种形态的分工：
+ * - `Effect`（舞台类，如 `createNocturnalStage`）：自己 attach 到 scene、自己管后处理，
+ *   场景只需要声明参数并逐帧 update；
+ * - `EffectLayer`（图层类，如水面、倒影、光束、薄雾、飘落光粒）：
+ *   只产出一个 `THREE.Object3D` 和它的 update / 配色 / 清理方法，
+ *   **挂到哪一层由场景决定**（挂在会随主体轻微旋转的根节点下，还是直接挂到场景里）。
+ *
+ * 图层不认识任何具体作品：它只接收 `progress / elapsed / energy`，
+ * 不假设"这是什么树、镜头在哪、有几幕"。所以同一个水面层可以被牡丹、梅雨、
+ * 记忆之树以不同参数复用。
+ */
+export interface EffectLayerFrame {
+  /** 时间轴当前秒数（连续闪烁 / 漂移） */
+  elapsed: number;
+  /** 归一化进度 0..1（必须与循环 / seek 对齐的解析运动） */
+  progress: number;
+  /** 场景驱动的整体强度；省略视为 1 */
+  energy?: number;
+  /** 当前相机（需要始终面向相机的光晕层使用） */
+  camera?: THREE.Camera;
+}
+
+export interface EffectLayer<TObject extends THREE.Object3D = THREE.Object3D> {
+  /** 图层对象；由场景负责 add 到合适的父节点 */
+  readonly object: TObject;
+  update(frame: EffectLayerFrame): void;
+  /** 配色切换（数字十六进制或 CSS 颜色字符串） */
+  setColor?(color: number | string): void;
+  dispose(): void;
+}

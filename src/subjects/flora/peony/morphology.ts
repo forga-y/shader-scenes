@@ -310,7 +310,7 @@ export const PEONY_MORPHOLOGY: FlowerMorphology = {
     // 竖屏受横向限制：把花冠上移、让茎叶进入下半画面，
     // 而不是把花冠缩在正中、上下各留一大片空。
     portrait: {
-      target: [0, -0.5, 0],
+      target: [0, -0.25, 0],
       halfWidth: 2.4,
       halfHeight: 3.0,
       padding: 1.03,
@@ -320,9 +320,10 @@ export const PEONY_MORPHOLOGY: FlowerMorphology = {
   // 植株全景刻意让茎的下端出画：这是植物插画的常规处理，
   // 避免出现“切花悬在虚空里”的不完整感。
   plantFrame: {
-    target: [0, -0.5, 0],
-    halfWidth: 2.7,
-    halfHeight: 1.95,
+    // 花冠顶不可出画；茎的下端仍应出画（切花悬空是不完整感）
+    target: [0, -0.35, 0],
+    halfWidth: 2.6,
+    halfHeight: 2.3,
     padding: 1.03,
   },
 

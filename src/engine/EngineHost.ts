@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {
   BloomConfig,
   CameraPreset,
+  SceneCueKind,
   SceneModule,
   SceneParamValue,
   TimelineSnapshot,
@@ -27,6 +28,8 @@ export interface EngineHostOptions {
   onError?: (err: Error) => void;
   onContextLost?: () => void;
   onContextRestored?: () => void;
+  /** 场景发出的画面事件提示（露珠坠落 / 花瓣离枝），由上层决定交给谁发声 */
+  onCue?: (kind: SceneCueKind, strength: number) => void;
 }
 
 /**
@@ -112,6 +115,7 @@ export class EngineHost {
         renderer: this.rendererManager.renderer,
         isSoftwareGl: this.isSoftwareGl,
         reducedMotion: this.reducedMotion,
+        envMap: this.studioRig.envMap,
         disposables: {
           track: (res) => this.disposables.track(res),
           trackObject: (root) => this.disposables.trackObject(root),
@@ -136,6 +140,9 @@ export class EngineHost {
         },
         setLightingMood: (mood) => this.studioRig.setMood(mood),
         lighting: this.studioRig.getLights(),
+        emitCue: (kind, strength = 1) => {
+          options.onCue?.(kind, strength);
+        },
       });
 
       if (this.disposed) return;
@@ -160,6 +167,8 @@ export class EngineHost {
         presets.find((p) => p.id === options.initialPresetId) ?? presets[0];
       if (initialPreset) {
         this.cameraController.setSubjectFrame(this.effect.getSubjectFrame?.() ?? null);
+        // 运镜必须在首次落位前注册，首帧即处于进度 0 对应的镜头姿态
+        this.cameraController.setCameraMove(this.effect.getCameraMove?.() ?? null);
         this.cameraController.snapToPreset(initialPreset);
       }
 
@@ -267,7 +276,8 @@ export class EngineHost {
       const snap = this.timeline.getSnapshot();
 
       this.effect.update(snap.currentTime, timelineDelta, snap);
-      this.cameraController.update(snap.currentTime, rawDelta, snap.isPlaying);
+      // 运镜按时间轴进度采样：播放时推进，暂停 / 拖拽进度条时定格到对应镜头姿态
+      this.cameraController.update(snap.currentTime, rawDelta, snap.isPlaying, snap.progress);
       this.postProcessing.render(snap.currentTime);
 
       // 软件光栅环境下等待 GPU 同步栅栏完成再安排下一帧，避免阻塞主线程 UI

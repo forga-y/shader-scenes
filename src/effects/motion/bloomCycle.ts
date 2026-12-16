@@ -1,4 +1,4 @@
-import { easeInOutCubic, easeOutCubic, lerp, phaseBell } from '../../utils/math';
+import { easeInOutCubic, lerp, phaseBell } from '../../utils/math';
 import type { Effect, EffectFrameState } from '../types';
 
 export interface BloomCycleOptions {
@@ -14,13 +14,20 @@ export interface BloomCycleOptions {
   surgeWaveRange: [number, number];
   /** 光浪对透光辉度的额外增益 */
   surgeGain: number;
+  /**
+   * 含苞 / 归静时透光辉度相对目标值的下限（1 = 不压暗）。
+   * 光在初绽过程中由暗转亮，而不是全程等亮——这是「苏醒」的叙事。
+   */
+  glowLow?: number;
+  /** 辉度由 glowLow 升到 1 的进度区间；回敛段会按同样节奏降回 glowLow */
+  glowRamp?: [number, number];
 }
 
 /** 每帧由花期动效算出的、交给物体与材质的驱动量 */
 export interface BloomCycleOutput {
   /** 实际盛开度 = 目标盛开度 × 开合系数 */
   openness: number;
-  /** 实际透光辉度 = 目标辉度 × (1 + 光浪增益) */
+  /** 实际透光辉度 = 目标辉度 × 唤醒系数（glowLow→1）× (1 + 光浪增益) */
   glowIntensity: number;
   /** 沿花瓣纵向流动的光浪位置（0 为瓣基，1 为瓣尖） */
   surgeWave: number;
@@ -76,7 +83,8 @@ export function createBloomCycle(options: BloomCycleOptions): BloomCycleEffect {
       const [openStart, openEnd] = options.openRange;
       if (progress < openEnd) {
         const t = openEnd > openStart ? (progress - openStart) / (openEnd - openStart) : 1;
-        openScale = lerp(options.budScale, 1, easeOutCubic(Math.min(1, Math.max(0, t))));
+        // 初绽用 S 曲线：先试探、再舒展、末端收住，比 easeOut 的「猛地弹开」更像花
+        openScale = lerp(options.budScale, 1, easeInOutCubic(Math.min(1, Math.max(0, t))));
       } else if (options.closeRange) {
         const [closeStart, closeEnd] = options.closeRange;
         if (progress > closeStart) {
@@ -89,7 +97,23 @@ export function createBloomCycle(options: BloomCycleOptions): BloomCycleEffect {
 
       // 光浪：一个柔和的正弦包络 + 一段线性扫掠位置
       const surge = phaseBell(progress, options.surgeRange[0], options.surgeRange[1]);
-      output.glowIntensity = targetGlow * (1 + surge * options.surgeGain);
+
+      // 辉度唤醒：含苞时偏暗，随绽放升到目标值，回敛时重新暗下去
+      let glowScale = 1;
+      if (options.glowLow !== undefined && options.glowRamp) {
+        const [rampStart, rampEnd] = options.glowRamp;
+        const riseT =
+          rampEnd > rampStart ? (progress - rampStart) / (rampEnd - rampStart) : 1;
+        glowScale = lerp(options.glowLow, 1, easeInOutCubic(Math.min(1, Math.max(0, riseT))));
+        if (options.closeRange && progress > options.closeRange[0]) {
+          const [closeStart, closeEnd] = options.closeRange;
+          const closeT =
+            closeEnd > closeStart ? (progress - closeStart) / (closeEnd - closeStart) : 1;
+          glowScale = lerp(glowScale, options.glowLow, easeInOutCubic(Math.min(1, Math.max(0, closeT))));
+        }
+      }
+
+      output.glowIntensity = targetGlow * glowScale * (1 + surge * options.surgeGain);
 
       const [waveStart, waveEnd] = options.surgeWaveRange;
       output.surgeWave =

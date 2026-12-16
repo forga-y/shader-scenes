@@ -76,9 +76,12 @@ export function createPetalMaterial(
     roughness: ctx.roughness,
     metalness: 0.0,
     // 丝绒高光压低：sheen 过强会在整朵花上盖一层粉，抹掉色素层次
-    sheen: 0.14,
+    sheen: 0.08,
     sheenRoughness: 0.6,
     sheenColor: new THREE.Color('#fb7185'),
+    // 丝绒花瓣的镜面反射很弱：默认 specular 强度在强背光下会把
+    // 背光侧的花瓣打成灰粉色，失去色素饱和度
+    specularIntensity: 0.5,
     clearcoat: 0.03,
     clearcoatRoughness: 0.5,
     envMapIntensity: 0.12,
@@ -90,7 +93,7 @@ export function createPetalMaterial(
   });
 
   // 所有花瓣共用同一个着色器程序；每片花瓣的差异全部走 uniform
-  material.customProgramCacheKey = () => 'botanical-petal-sss-v6';
+  material.customProgramCacheKey = () => 'botanical-petal-sss-v8';
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -197,12 +200,21 @@ export function createPetalMaterial(
       float distFromHeart = length(heartVec);
       float innerBowl = exp(-distFromHeart * 2.4) * (1.0 - uLayerRatio * 0.6) * (0.3 + 0.7 * thickness);
 
-      // 2. 真实灯向的薄壁透光：主光与轮廓光都可能从背面穿过花瓣
-      float keyTrans = petalTranslucency(uKeyLightDir, worldNormal, worldViewDir, 0.45, 2.6);
-      float rimTrans = petalTranslucency(uRimLightDir, worldNormal, worldViewDir, 0.35, 2.2);
-      float thinMask = smoothstep(0.3, 0.96, thickness);
+      // 2. 真实灯向的薄壁透光：主光与轮廓光都可能从背面穿过花瓣。
+      //    透射必须由两部分相乘：
+      //    - backface：光确实打在花瓣背面（法线与灯向反向），否则没有可透的光；
+      //    - forward：透出的光朝观察者方向散射（视角相关的前向散射瓣）。
+      //    只用前向瓣时，灯在侧后方（不是正后方）就会得到接近 0 的结果，
+      //    逆光预设下花瓣永远亮不起来。系数不能太小：透射项还要乘被色素压暗的 tint。
+      float keyBack = clamp(dot(-worldNormal, uKeyLightDir), 0.0, 1.0);
+      float rimBack = clamp(dot(-worldNormal, uRimLightDir), 0.0, 1.0);
+      float keyForward = petalTranslucency(uKeyLightDir, worldNormal, worldViewDir, 0.45, 2.6);
+      float rimForward = petalTranslucency(uRimLightDir, worldNormal, worldViewDir, 0.35, 2.2);
+      float keyTrans = keyBack * (0.5 + 0.5 * keyForward);
+      float rimTrans = rimBack * (0.5 + 0.5 * rimForward);
+      float thinMask = smoothstep(0.25, 0.92, thickness);
       vec3 transmitted =
-        uKeyLightColor * keyTrans * 0.07 + uRimLightColor * rimTrans * 0.1;
+        uKeyLightColor * keyTrans * 0.55 + uRimLightColor * rimTrans * 0.5;
 
       // 3. 掠射角边缘透光
       float rimFresnel = pow(1.0 - clamp(abs(dot(worldNormal, worldViewDir)), 0.0, 1.0), 3.6);

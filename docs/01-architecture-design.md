@@ -50,7 +50,8 @@ src/
 │   ├── EngineHost.ts               # 引擎总控：异步 init 引导、delta<=0.05 钳制、ResizeObserver
 │   ├── TimelineController.ts       # 统一时间轴控制器：播放/暂停、重播、倍速、进度拖拽与多幕分镜
 │   ├── RendererManager.ts          # WebGLRenderer、DPR<=1.65 限幅、ACESFilmic、上下文丢失恢复
-│   ├── CameraController.ts         # 主体自适应取景、平滑阻尼预设切换、轻微环境漂移
+│   ├── CameraController.ts         # 主体自适应取景、平滑阻尼预设切换、循环运镜叠加（基准球坐标 + 偏移）与手动接管
+│   ├── cameraMove.ts               # 运镜纯采样器：周期三次 Hermite 关键帧 + 整数周期呼吸（不依赖 three.js）
 │   ├── StudioLighting.ts           # RoomEnvironment IBL 环境反射 + 多情绪三点布光隔离
 │   ├── PostProcessingPipeline.ts   # HalfFloat EffectComposer + UnrealBloomPass + OutputPass
 │   ├── DisposableRegistry.ts       # GPU 资源追踪 + LIFO 栈式 defer() 通用清理器
@@ -97,7 +98,7 @@ src/
 │   ├── ui/                         # 公共 UI：SelectMenu 下拉与统一滚动条
 │   └── viewport/                   # 全屏视口顶栏、场景选择与状态遮罩
 ├── hooks/                          # EngineHost 生命周期与视口快捷键封装
-├── audio/                          # 程序化环境声：音垫、风噪、钟声与卷积混响
+├── audio/                          # 程序化配乐：per-scene 谱面 + WebAudio 实时演奏引擎 + 事件音效
 └── utils/                          # 数学常量、确定性 PRNG、提示词格式化、ZIP 打包器
 ```
 

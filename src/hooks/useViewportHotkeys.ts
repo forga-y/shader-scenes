@@ -5,12 +5,14 @@ export interface ViewportHotkeyActions {
   onToggleHud: () => void;
   onToggleSettings: () => void;
   onToggleAudio: () => void;
+  /** F：进入 / 退出聚焦模式（全屏 + 隐藏 HUD + 电影黑边） */
+  onToggleFocus: () => void;
   onEscape: () => void;
 }
 
 /**
- * 全屏视口快捷键：Space 播放/暂停、H 纯净预览、S 参数面板、M 环境声、Esc 关闭浮层。
- * 输入框聚焦时不拦截按键，避免影响可访问性。
+ * 全屏视口快捷键：Space 播放/暂停、H 纯净预览、S 参数面板、M 配乐开关、
+ * F 聚焦模式、Esc 关闭浮层 / 退出聚焦。输入框聚焦时不拦截按键，避免影响可访问性。
  */
 export function useViewportHotkeys(actions: ViewportHotkeyActions): void {
   const actionsRef = useRef(actions);
@@ -19,19 +21,17 @@ export function useViewportHotkeys(actions: ViewportHotkeyActions): void {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const isInteractive =
-        target?.isContentEditable ||
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        target?.tagName === 'BUTTON' ||
-        target?.tagName === 'A';
-      if (isInteractive) {
-        return;
-      }
+      const tag = target?.tagName;
+      // 文本输入中不拦截任何按键
+      const isTextEntry =
+        target?.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (isTextEntry) return;
+      // 焦点在按钮 / 链接上时把空格让给它自己的点击行为，其余快捷键照常生效
+      const isButtonLike = tag === 'BUTTON' || tag === 'A';
 
       switch (event.code) {
         case 'Space':
+          if (isButtonLike) return;
           event.preventDefault();
           actionsRef.current.onTogglePlay();
           break;
@@ -45,6 +45,8 @@ export function useViewportHotkeys(actions: ViewportHotkeyActions): void {
             actionsRef.current.onToggleSettings();
           } else if (event.key === 'm' || event.key === 'M') {
             actionsRef.current.onToggleAudio();
+          } else if (event.key === 'f' || event.key === 'F') {
+            actionsRef.current.onToggleFocus();
           }
       }
     };

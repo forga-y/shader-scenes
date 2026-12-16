@@ -1,492 +1,261 @@
 import * as THREE from 'three';
-import { createPulseBeam, type PulseBeamHandle } from '../../rendering/beams/createBeam';
-import {
-  createParticleCloud,
-  type ParticleCloudHandle,
-} from '../../rendering/particles/createParticleCloud';
-import { createStarField } from '../../rendering/particles/createStarField';
-import { sampleImageToPoints } from '../../sources/image/sampleImageToPoints';
+import { createNocturnalStage } from '../../effects';
+import { createBeamSculpture, type BeamSculpture } from '../../effects/light/beamSculpture';
+import { createTigerSubject, type TigerPalette, type TigerSubject } from '../../subjects/fauna/tiger';
 import type {
+  CameraMove,
   SceneContext,
   SceneModule,
   SceneParamValue,
   SceneTimelineSpec,
+  SubjectFrame,
   TimelineSnapshot,
 } from '../../types/scene';
-import { TAU, easeInOutCubic, easeOutCubic, lerp, phaseBell } from '../../utils/math';
-import { createSeededRandom } from '../../utils/random';
+import { TAU, clamp, easeInOutCubic, easeOutCubic, phaseBell } from '../../utils/math';
+import { TIGER_CAMERA_MOVE } from './cameraMove';
 import { TIGER_CAMERA_PRESETS, TIGER_PALETTES, type TigerPaletteSpec } from './config';
-import { TIGER_ENGRAVING_DATA_URI } from './tigerEngravingSource';
 
 const TIGER_TIMELINE_SPEC: SceneTimelineSpec = {
   duration: 12,
   phases: [
-    { id: 'converge', label: '涡流聚合', start: 0.0, end: 0.26 },
-    { id: 'awaken', label: '双眸觉醒', start: 0.26, end: 0.68 },
-    { id: 'burst', label: '扫描爆发', start: 0.68, end: 0.86 },
-    { id: 'disperse', label: '余烬回流', start: 0.86, end: 1.0 },
+    { id: 'converge', label: '光束汇聚', start: 0.0, end: 0.2 },
+    { id: 'sculpt', label: '扫描成像', start: 0.2, end: 0.58 },
+    { id: 'awaken', label: '双眸觉醒', start: 0.58, end: 0.82 },
+    { id: 'dissolve', label: '余烬回流', start: 0.82, end: 1.0 },
   ],
 };
 
-interface EyeRig {
-  group: THREE.Group;
-  irisMat: THREE.MeshBasicMaterial;
-  haloUniforms: { uColor: { value: THREE.Color }; uOpacity: { value: number } };
-  streakUniforms: { uColor: { value: THREE.Color }; uOpacity: { value: number } };
-}
-
-const _nodeDummy = new THREE.Object3D();
+/** 头部单位 → 世界单位 */
+const HEAD_SCALE = 2.6;
+/** 表面点数：靠大量低亮度点的重叠把形体"叠"出来，而不是一颗颗亮点的撒盐 */
+const SURFACE_POINTS = 300_000;
 
 /**
- * 解剖学三维虎首深度投影器：
- * 将二维归一化图像坐标 (nx, ny ∈ [-1, 1]) 映射为拥有颅骨穹隆、突出鼻梁吻部、
- * 凹陷眼窝与后掠耳鬃的立体全息半身雕像（总纵深约 2.6 单位）。
- */
-function projectTigerReliefDepth(nx: number, ny: number, luminance: number): number {
-  const cranium = Math.max(0, 1 - (nx * nx * 1.65 + Math.pow(ny - 0.02, 2) * 1.25)) * 1.15;
-  const muzzle =
-    Math.exp(-(nx * nx) / 0.045 - Math.pow(ny + 0.16, 2) / 0.065) * 1.05;
-  const cheek =
-    Math.exp(-Math.pow(Math.abs(nx) - 0.36, 2) / 0.03) *
-    Math.exp(-Math.pow(ny + 0.04, 2) / 0.05) *
-    0.45;
-  const brow =
-    Math.exp(-Math.pow(Math.abs(nx) - 0.23, 2) / 0.025) *
-    Math.exp(-Math.pow(ny - 0.16, 2) / 0.015) *
-    0.32;
-  const eyeRecess =
-    Math.exp(-Math.pow(Math.abs(nx) - 0.2375, 2) / 0.008) *
-    Math.exp(-Math.pow(ny - 0.05625, 2) / 0.005) *
-    0.28;
-  const radial = Math.hypot(nx, ny);
-  const earSweep = Math.max(0, radial - 0.55) * 1.25;
-
-  return cranium + muzzle + cheek + brow - eyeRecess - earSweep + (luminance - 0.5) * 0.12 - 0.15;
-}
-
-/**
- * 光之觉醒（The Awakening · 3D 全息虎首雕塑）：
- * 将图像点云采样与三维解剖浮雕投影、螺旋涡流聚散着色器、双眸立体光核、
- * 三维倾角星象陀螺环以及 GLSL 行进光脉冲丝带融合，呈现电影级三维全息觉醒效果。
+ * 光之觉醒（The Awakening · 光束雕虎）。
+ *
+ * 场景层只做编排：**主体 + 效果 + 时间轴 + 相机**。
+ * 这里不构造任何几何——形体来自 `subjects/fauna/tiger`，
+ * "怎么被看见"来自 `effects/light/beamSculpture`。
+ *
+ * 旧版为什么坏、这一版为什么这么设计，见 `docs/13-tiger-awakening-redesign.md`。
  */
 export class TigerAwakeningEffect implements SceneModule {
   public readonly id = 'tiger-awakening';
 
   private context: SceneContext | null = null;
-  private group: THREE.Group | null = null;
-  private gyroGroup: THREE.Group | null = null;
-  private ringMeshes: THREE.Mesh[] = [];
-  private sentinelMesh: THREE.InstancedMesh | null = null;
-  private sentinelSpecs: { radius: number; tiltX: number; tiltY: number; phase: number; speed: number }[] = [];
-  private pulseBeams: PulseBeamHandle[] = [];
-  private auraUniforms = {
-    uColor: { value: new THREE.Color(TIGER_PALETTES[0].glowTint) },
-    uOpacity: { value: 0.45 },
-  };
-  private eyes: EyeRig[] = [];
-  private cloud: ParticleCloudHandle | null = null;
-  private ambientCloud: ParticleCloudHandle | null = null;
+  private subject: TigerSubject | null = null;
+  private sculpture: BeamSculpture | null = null;
+  private stage: ReturnType<typeof createNocturnalStage> | null = null;
+  private stageRoot: THREE.Group | null = null;
 
   private activePalette: TigerPaletteSpec = TIGER_PALETTES[0];
-  private motionAmplitude = 0.72;
-  private lightEnergy = 0.84;
-  private scatterSpread = 0.03;
+  private beamLevel = 1.0;
+  private sculptureEnergy = 1.0;
+  private pointSize = 4.6;
   private motionFactor = 1.0;
 
-  public async init(context: SceneContext): Promise<void> {
+  public init(context: SceneContext): void {
     this.context = context;
-    this.motionFactor = context.reducedMotion ? 0.25 : 1.0;
+    this.motionFactor = context.reducedMotion ? 0.3 : 1.0;
 
-    // 异步将雕版线稿采样并映射为拥有真实 Z 轴纵深的三维雕塑点云
-    const sampled = await sampleImageToPoints(TIGER_ENGRAVING_DATA_URI, {
-      width: 560,
-      height: 560,
-      step: 2,
-      threshold: 28,
-      scale: 8.2,
-      depthProjection: projectTigerReliefDepth,
+    const subject = createTigerSubject({
+      palette: this.activePalette,
+      scale: HEAD_SCALE,
+      count: SURFACE_POINTS,
+    });
+    this.subject = subject;
+
+    const stageRoot = new THREE.Group();
+    stageRoot.name = 'the-awakening-beam-tiger';
+    this.stageRoot = stageRoot;
+    stageRoot.add(subject.group);
+
+    const sculpture = createBeamSculpture({
+      surface: subject.surface,
+      focus: subject.frame.target,
+      radius: subject.frame.halfWidth,
+      colors: toSculptureColors(this.activePalette),
+      // 全息雕塑没有真实表面，摄影棚主光对它无意义；
+      // 它的"光"是作者指定的：左上前方打下来，让头部有受光面与背光面。
+      keyDirection: new THREE.Vector3(-0.5, 0.62, 0.6).normalize(),
+      pointSize: this.pointSize,
+      isSoftwareGl: context.isSoftwareGl,
+    });
+    this.sculpture = sculpture;
+    sculpture.attach({
+      scene: context.scene,
+      camera: context.camera,
+      renderer: context.renderer,
+      isSoftwareGl: context.isSoftwareGl,
+      keyDirection: context.lighting.keyDirection,
+      post: context,
+    });
+    // 效果自己把根节点挂到了 scene；这里把它改挂到舞台层级下，
+    // 这样主体与光束可以做整体变换（光束的平板照明在局部空间计算，会跟着一起转）。
+    context.scene.remove(sculpture.root);
+    stageRoot.add(sculpture.root);
+
+    context.scene.add(stageRoot);
+    context.disposables.trackObject(stageRoot);
+
+    // ---- 效果：夜景舞台 ----
+    // 纯黑虚空会让点云读成"贴在黑底上的噪点"：深靛蓝的背景光池把鎏金虎首
+    // 从黑暗里托出来（冷底衬暖金），空气中的薄雾给背景光柱一个"被看见"的介质，
+    // 景深尘埃让镜头前后有东西在飘。池色用低饱和靛蓝——不含绿，避免把金色
+    // 往黄绿方向带，换配色时也不会撞色。
+    const stage = createNocturnalStage({
+      poolColor: '#26356e',
+      outerColor: '#04040a',
+      topColor: '#0e1024',
+      // 光池压低一档：它正好位于头部正后方，透过半透明主体会把金毛染成紫灰
+      poolIntensity: 0.85,
+      poolRadius: 0.58,
+      keyWash: 0.55,
+      // 空气光幕是画在主体之上的全屏加法层：冷蓝光幕叠在鎏金毛色上会把
+      // 中间调染成紫灰（金 + 蓝 = 紫）。改成暖色薄雾、压低强度，
+      // 让"空气里的光"是金色的尘，而不是一层冷滤镜。
+      veilColor: '#ffd7a8',
+      veilIntensity: 0.035,
+      veilCone: 1.15,
+      hazeBand: 0.42,
+      hazeHeight: -0.42,
+      dustCount: 320,
+      dustRadius: [1.2, 5.8],
+      dustHeight: [-2.4, 3.2],
+      dustFocus: 8.2,
+      dustAperture: 1.45,
+      dustBaseSize: 4.2,
+      dustIntensity: 1.05,
+      dustCoolColor: '#ffd9a0',
+      focusTarget: [0, 0.1, 0.4],
+      bloom: { strength: 0.62, radius: 0.52, threshold: 0.68 },
+      exposure: 1.06,
+      fog: { color: '#05050d', density: 0.028 },
+      grade: {
+        vignette: 0.44,
+        grain: 0.04,
+        contrast: 0.24,
+        lift: 0.03,
+        saturation: 1.06,
+        // 暗部色调偏暖中性：靛蓝暗部会把鎏金毛色的条纹染成紫灰，
+        // 夜景的冷感由背景光池与尘埃提供，不靠把主体阴影刷蓝。
+        shadowTint: '#2e242a',
+        highlightTint: '#fff1da',
+      },
+    });
+    this.stage = stage;
+    stage.attach({
+      scene: context.scene,
+      camera: context.camera,
+      renderer: context.renderer,
+      isSoftwareGl: context.isSoftwareGl,
+      keyDirection: context.lighting.keyDirection,
+      post: context,
     });
 
-    const group = new THREE.Group();
-    group.name = 'the-awakening-hologram-tiger';
-    this.group = group;
-
-    group.add(createStarField(1250, 20, 14));
-
-    // 1. 立体全息虎首点云（含螺旋涡流、扫描光浪与双色纵深配色）
-    this.cloud = createParticleCloud(sampled.positions, sampled.colors, {
-      size: 2.15,
-      seed: 17,
-      energy: this.lightEnergy,
-      motion: this.motionAmplitude,
-      primaryTint: this.activePalette.primaryParticle,
-      secondaryTint: this.activePalette.secondaryParticle,
-      tintMix: 0.85,
-    });
-    group.add(this.cloud.points);
-
-    // 2. 嵌入式立体双眸光核（虹膜发光球 + 垂直猫科竖瞳 + 水平变形耀斑）
-    const eyePositions: [number, number, number][] = [
-      [-0.974, 0.231, 1.18],
-      [0.974, 0.231, 1.18],
-    ];
-    this.eyes = eyePositions.map(([ex, ey, ez]) => {
-      const eyeGroup = new THREE.Group();
-      eyeGroup.position.set(ex, ey, ez);
-
-      const irisMat = new THREE.MeshBasicMaterial({
-        color: this.activePalette.eyeCoreColor,
-        transparent: true,
-        opacity: 0.95,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), irisMat);
-      iris.scale.set(1.2, 0.82, 0.72);
-      eyeGroup.add(iris);
-
-      // 垂直猫科暗核竖瞳
-      const slitMat = new THREE.MeshBasicMaterial({ color: 0x050308 });
-      const slit = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.095, 4, 8), slitMat);
-      slit.position.z = 0.068;
-      eyeGroup.add(slit);
-
-      // 高斯柔光外晕（完全消除圆形边缘）
-      const haloUniforms = {
-        uColor: { value: new THREE.Color(this.activePalette.eyeCoreColor) },
-        uOpacity: { value: 0.45 },
-      };
-      const haloMat = new THREE.ShaderMaterial({
-        uniforms: haloUniforms,
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColor;
-          uniform float uOpacity;
-          varying vec2 vUv;
-          void main() {
-            float d = length(vUv - 0.5) * 2.0;
-            float glow = exp(-d * d * 5.8);
-            gl_FragColor = vec4(uColor * 1.08, glow * uOpacity);
-          }
-        `,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), haloMat);
-      halo.position.z = 0.04;
-      eyeGroup.add(halo);
-
-      // 水平光学变形耀斑（Anamorphic Flare）
-      const streakUniforms = {
-        uColor: { value: new THREE.Color(this.activePalette.eyeCoreColor) },
-        uOpacity: { value: 0.38 },
-      };
-      const streakMat = new THREE.ShaderMaterial({
-        uniforms: streakUniforms,
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColor;
-          uniform float uOpacity;
-          varying vec2 vUv;
-          void main() {
-            vec2 c = vUv - 0.5;
-            float horiz = exp(-abs(c.x) * 7.2);
-            float vert = exp(-c.y * c.y * 165.0);
-            gl_FragColor = vec4(uColor * 1.25, horiz * vert * uOpacity);
-          }
-        `,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const streak = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.16), streakMat);
-      streak.position.z = 0.05;
-      eyeGroup.add(streak);
-
-      group.add(eyeGroup);
-      return { group: eyeGroup, irisMat, haloUniforms, streakUniforms };
-    });
-
-    // 3. 三维倾角星象陀螺轨道环 + 24 颗实例化轨道哨兵节点
-    const gyroGroup = new THREE.Group();
-    gyroGroup.position.set(0, 0.05, -0.25);
-    this.gyroGroup = gyroGroup;
-    group.add(gyroGroup);
-
-    const ringConfigs = [
-      { radius: 4.15, tiltX: 0.28, tiltY: -0.22, tube: 0.013, opacity: 0.45 },
-      { radius: 4.55, tiltX: -0.38, tiltY: 0.31, tube: 0.009, opacity: 0.28 },
-      { radius: 4.95, tiltX: 0.52, tiltY: 0.18, tube: 0.007, opacity: 0.22 },
-    ];
-
-    this.ringMeshes = ringConfigs.map((cfg, idx) => {
-      const geo = new THREE.TorusGeometry(cfg.radius, cfg.tube, 8, 128);
-      const mat = new THREE.MeshBasicMaterial({
-        color: this.activePalette.ringColors[idx],
-        transparent: true,
-        opacity: cfg.opacity,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const ring = new THREE.Mesh(geo, mat);
-      ring.rotation.set(cfg.tiltX, cfg.tiltY, 0);
-      gyroGroup.add(ring);
-      return ring;
-    });
-
-    const sentinelCount = 24;
-    const sentinelGeo = new THREE.OctahedronGeometry(0.048, 0);
-    const sentinelMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const sentinelMesh = new THREE.InstancedMesh(sentinelGeo, sentinelMat, sentinelCount);
-    sentinelMesh.frustumCulled = false;
-    this.sentinelMesh = sentinelMesh;
-
-    const sRng = createSeededRandom(307);
-    this.sentinelSpecs = Array.from({ length: sentinelCount }, (_, i) => {
-      const cfg = ringConfigs[i % ringConfigs.length];
-      sentinelMesh.setColorAt(
-        i,
-        new THREE.Color(this.activePalette.ringColors[i % this.activePalette.ringColors.length]),
-      );
-      return {
-        radius: cfg.radius,
-        tiltX: cfg.tiltX,
-        tiltY: cfg.tiltY,
-        phase: (i / sentinelCount) * TAU + sRng() * 0.35,
-        speed: (i % 2 === 0 ? 1 : -1) * (0.65 + sRng() * 0.5),
-      };
-    });
-    if (sentinelMesh.instanceColor) sentinelMesh.instanceColor.needsUpdate = true;
-    gyroGroup.add(sentinelMesh);
-
-    // 4. 纵深环绕流光脉冲丝带（沿 3D 轮廓由前向后环抱）
-    const beamPaths = [
-      [
-        new THREE.Vector3(-4.7, -1.85, -0.8),
-        new THREE.Vector3(-3.75, -0.75, 0.35),
-        new THREE.Vector3(-3.45, 0.65, 0.55),
-        new THREE.Vector3(-4.05, 1.85, -0.45),
-      ],
-      [
-        new THREE.Vector3(4.7, -1.85, -0.8),
-        new THREE.Vector3(3.75, -0.75, 0.35),
-        new THREE.Vector3(3.45, 0.65, 0.55),
-        new THREE.Vector3(4.05, 1.85, -0.45),
-      ],
-      [
-        new THREE.Vector3(-3.55, 2.55, -0.7),
-        new THREE.Vector3(-1.95, 3.25, 0.15),
-        new THREE.Vector3(0, 3.4, 0.45),
-        new THREE.Vector3(1.95, 3.25, 0.15),
-        new THREE.Vector3(3.55, 2.55, -0.7),
-      ],
-      [
-        new THREE.Vector3(-2.6, -2.55, -0.3),
-        new THREE.Vector3(-1.2, -3.05, 0.45),
-        new THREE.Vector3(0, -3.18, 0.68),
-        new THREE.Vector3(1.2, -3.05, 0.45),
-        new THREE.Vector3(2.6, -2.55, -0.3),
-      ],
-    ];
-    this.pulseBeams = beamPaths.map((path, index) => {
-      const handle = createPulseBeam(path, {
-        color:
-          index % 2 === 1 ? this.activePalette.filamentColorB : this.activePalette.filamentColorA,
-        radius: 0.011,
-        opacity: 0.65,
-        segments: 76,
-        pulseSpeed: 0.32 + index * 0.06,
-        pulseWidth: 0.18,
-      });
-      group.add(handle.mesh);
-      return handle;
-    });
-
-    // 5. 高斯羽化背投影光晕着色器（无任何生硬圆形边缘）
-    const auraGeo = new THREE.PlaneGeometry(11.5, 11.5);
-    const auraMat = new THREE.ShaderMaterial({
-      uniforms: this.auraUniforms,
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uColor;
-        uniform float uOpacity;
-        varying vec2 vUv;
-        void main() {
-          float d = length(vUv - 0.5) * 2.0;
-          float glow = exp(-d * d * 4.8);
-          gl_FragColor = vec4(uColor * 0.85, glow * uOpacity);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const auraMesh = new THREE.Mesh(auraGeo, auraMat);
-    auraMesh.position.z = -1.35;
-    group.add(auraMesh);
-
-    // 6. 外围三维星尘云
-    const ambientRandom = createSeededRandom(81);
-    const ambientPositions = new Float32Array(1200 * 3);
-    const ambientColors = new Float32Array(1200 * 3);
-    for (let i = 0; i < 1200; i += 1) {
-      const angle = ambientRandom() * Math.PI * 2;
-      const radius = 3.5 + ambientRandom() * 3.6;
-      ambientPositions[i * 3] = Math.cos(angle) * radius;
-      ambientPositions[i * 3 + 1] = Math.sin(angle) * radius * 0.85;
-      ambientPositions[i * 3 + 2] = -1.2 + ambientRandom() * 2.6;
-      const warm = ambientRandom() > 0.72;
-      ambientColors[i * 3] = warm ? 1 : 0.35;
-      ambientColors[i * 3 + 1] = warm ? 0.72 : 0.82;
-      ambientColors[i * 3 + 2] = warm ? 0.38 : 0.92;
-    }
-    this.ambientCloud = createParticleCloud(ambientPositions, ambientColors, {
-      size: 1.55,
-      seed: 81,
-      primaryTint: this.activePalette.primaryParticle,
-      secondaryTint: this.activePalette.secondaryParticle,
-      tintMix: 0.7,
-    });
-    group.add(this.ambientCloud.points);
-
-    context.scene.add(group);
-    context.disposables.trackObject(group);
-
-    context.setBloom({
-      enabled: true,
-      strength: 0.48,
-      radius: 0.42,
-      threshold: 0.82,
-    });
-    context.setExposure(1.0);
+    context.setBackground('#03060b');
   }
 
   public getTimelineSpec(): SceneTimelineSpec {
     return TIGER_TIMELINE_SPEC;
   }
 
+  public getCameraMove(): CameraMove {
+    return TIGER_CAMERA_MOVE;
+  }
+
+  public getSubjectFrame(): SubjectFrame {
+    const frame = this.subject?.frame ?? {
+      target: [0, 0, 0] as [number, number, number],
+      halfWidth: 2.65,
+      halfHeight: 2.76,
+    };
+    return {
+      target: frame.target,
+      halfWidth: frame.halfWidth,
+      halfHeight: frame.halfHeight,
+      padding: 1.06,
+    };
+  }
+
   public update(elapsed: number, _delta: number, timeline?: TimelineSnapshot): void {
-    if (!this.group || !this.gyroGroup || !this.cloud || !this.ambientCloud) return;
+    if (!this.subject || !this.sculpture || !this.stageRoot) return;
 
     const progress = timeline ? timeline.progress : (elapsed % 12) / 12;
     const isLoop = timeline ? timeline.loop : true;
-    const m = this.motionAmplitude * this.motionFactor;
 
-    // 阶段 1：粒子呈 3D 螺旋涡流向虎首立体雕塑收敛；阶段 4（循环模式）：柔和散开回流
-    let gatherOffset = 0;
-    let energyEnvelope = 1.0;
-    let eyeIgnition = 1.0;
+    // 尾声：粒子向上飘散并逐颗熄灭（余烬回流），循环衔接
+    const dissolve = isLoop ? easeInOutCubic(clamp((progress - 0.84) / 0.16, 0, 1)) : 0;
 
-    if (progress < 0.26) {
-      const t = easeOutCubic(progress / 0.26);
-      gatherOffset = (1 - t) * 1.15;
-      energyEnvelope = lerp(0.28, 1.0, t);
-      eyeIgnition = lerp(0.08, 1.0, easeInOutCubic(Math.max(0, (progress - 0.1) / 0.16)));
-    } else if (isLoop && progress > 0.86) {
-      const t = easeInOutCubic((progress - 0.86) / 0.14);
-      gatherOffset = t * 1.15;
-      energyEnvelope = lerp(1.0, 0.28, t);
-      eyeIgnition = lerp(1.0, 0.08, t);
-    }
+    // 1) 光柱：开场亮起，全程保持，尾声收束
+    const shaftIn = easeOutCubic(clamp(progress / 0.14, 0, 1));
+    const shaftLevel = this.beamLevel * shaftIn * (1 - dissolve);
 
-    // 阶段 3：扫描爆发能量波（自下颌向上额扫掠）
-    const burst = phaseBell(progress, 0.68, 0.86);
-    const scanY =
-      progress >= 0.66 && progress <= 0.88
-        ? lerp(-3.8, 3.8, (progress - 0.66) / (0.88 - 0.66))
-        : -20.0;
+    // 2) 扫描显形：扫描线自上而下
+    const reveal = easeInOutCubic(clamp((progress - 0.14) / 0.42, 0, 1));
+    // 3) 扫描线强度：只在"还在成像"时存在。
+    //    旧版留了 0.22 的底噪，导致扫描结束后仍有一条横线飘在主体下方，
+    //    读起来像 UI 残留而不是光。这里改成随成像进度归零。
+    const scanning = phaseBell(progress, 0.14, 0.62);
+    const scanLevel = this.beamLevel * scanning * (1 - dissolve);
+
+    // 4) 双眸：主体成形之后才点亮
+    const eyeIgnition = easeInOutCubic(clamp((progress - 0.55) / 0.16, 0, 1)) * (1 - dissolve);
+    // 眼睛的存在感跟随扫描线：扫描线还没扫过眼部时不可见，
+    // 否则眼睛会先于主体出现在一片虚空中（旧版就是这样，只剩两个光球）。
+    // 点火前只保留极淡的虹膜底光，不能半亮不亮地糊成两块棕斑；
+    // 余烬回流时先于粒子熄灭，不让两只眼睛孤零零浮在飘散的尘里。
+    const eyeFade = 1 - easeInOutCubic(clamp((progress - 0.83) / 0.08, 0, 1));
+    const eyePresence = easeOutCubic(clamp((progress - 0.5) / 0.08, 0, 1)) * eyeFade;
 
     const breathe = 0.5 + 0.5 * Math.sin(progress * TAU * 2);
-    const cycleAngle = progress * TAU;
+    const energy = this.sculptureEnergy * (0.9 + 0.1 * breathe);
 
-    this.group.rotation.y = Math.sin(cycleAngle) * 0.085 * m;
-    this.group.rotation.x = Math.cos(cycleAngle) * 0.025 * m;
-    this.gyroGroup.rotation.z = cycleAngle * 0.25 * Math.max(0.2, m);
-
-    // 旋转三层倾角陀螺环并更新 24 颗轨道哨兵节点
-    this.ringMeshes.forEach((ring, idx) => {
-      ring.rotation.z = cycleAngle * (idx % 2 === 0 ? 0.35 : -0.25) * Math.max(0.2, m);
+    this.sculpture.setReveal(reveal);
+    this.sculpture.setDissolve(dissolve);
+    this.sculpture.setScanLevel(scanLevel);
+    this.sculpture.setShaftLevel(shaftLevel);
+    this.sculpture.setEnergy(energy);
+    this.sculpture.update({
+      elapsed,
+      delta: 0,
+      progress,
+      reducedMotion: this.motionFactor < 1,
     });
 
-    if (this.sentinelMesh) {
-      for (let i = 0; i < this.sentinelSpecs.length; i++) {
-        const s = this.sentinelSpecs[i];
-        const a = s.phase + cycleAngle * s.speed * Math.max(0.25, m);
-        const lx = Math.cos(a) * s.radius;
-        const ly = Math.sin(a) * s.radius;
-        _nodeDummy.position.set(lx, ly, 0);
-        _nodeDummy.rotation.set(s.tiltX, s.tiltY, 0);
-        // 用倾角欧拉旋转转换到陀螺环三维空间坐标
-        _nodeDummy.position.applyEuler(_nodeDummy.rotation);
-        _nodeDummy.rotation.set(a, a * 0.7, 0);
-        _nodeDummy.scale.setScalar((0.75 + 0.45 * Math.sin(cycleAngle * 3 + s.phase)) * (1 + burst * 0.45));
-        _nodeDummy.updateMatrix();
-        this.sentinelMesh.setMatrixAt(i, _nodeDummy.matrix);
-      }
-      this.sentinelMesh.instanceMatrix.needsUpdate = true;
-      this.sentinelMesh.computeBoundingSphere();
+    this.subject.eyes.setIgnition(eyeIgnition);
+    this.subject.eyes.setPresence(eyePresence);
+    this.subject.eyes.update(elapsed);
+
+    // 舞台：尘埃亮度跟随光束与双眸——光落下来时空气里的颗粒才被照亮
+    if (this.stage) {
+      this.stage.update({
+        elapsed,
+        delta: 0,
+        progress,
+        reducedMotion: this.motionFactor < 1,
+      });
+      this.stage.setParam('dustLevel', 0.5 + 0.5 * shaftLevel + 0.45 * eyeIgnition);
     }
 
-    const scatter = this.scatterSpread + gatherOffset + (breathe * 0.05 + burst * 0.04) * m;
-    const energy = this.lightEnergy * energyEnvelope * (1 + burst * 0.28);
-
-    this.cloud.update(elapsed, energy, m, scatter, scanY);
-    this.ambientCloud.update(
-      elapsed * 0.72,
-      energy * 0.7,
-      m,
-      0.06 + breathe * 0.12 + burst * 0.1,
-    );
-
-    // 双眸立体光核与变形光束脉冲
-    const eyeGlow = eyeIgnition * (0.8 + 0.18 * Math.sin(cycleAngle * 3) + burst * 0.45) * this.lightEnergy;
-    for (const eye of this.eyes) {
-      eye.irisMat.opacity = Math.min(0.95, 0.88 * eyeIgnition);
-      eye.haloUniforms.uOpacity.value = Math.min(0.65, 0.34 * eyeGlow);
-      eye.streakUniforms.uOpacity.value = Math.min(0.68, 0.38 * eyeGlow);
-      eye.group.scale.setScalar(0.92 + 0.12 * eyeIgnition + burst * 0.14);
-    }
-
-    this.pulseBeams.forEach((beam) => beam.update(elapsed, energy * 0.78));
-    this.auraUniforms.uOpacity.value = (0.14 + breathe * 0.06 + burst * 0.12) * energy;
+    // 整体轻微摆动：让"体积"在动起来时仍然读得出来
+    const sway = this.motionFactor;
+    this.stageRoot.rotation.y = Math.sin(progress * TAU) * 0.055 * sway;
+    this.stageRoot.rotation.x = Math.cos(progress * TAU) * 0.018 * sway;
   }
 
   public setParam(key: string, value: SceneParamValue): void {
     if (typeof value !== 'number') return;
     switch (key) {
-      case 'motionAmplitude':
-        this.motionAmplitude = value;
+      case 'beamLevel':
+        this.beamLevel = value;
         break;
-      case 'lightEnergy':
-        this.lightEnergy = value;
+      case 'sculptureEnergy':
+        this.sculptureEnergy = value;
         break;
-      case 'scatterSpread':
-        this.scatterSpread = value;
+      case 'pointSize':
+        this.pointSize = value;
+        this.sculpture?.setParam?.('pointSize', value);
         break;
       case 'bloomStrength':
         this.context?.setBloom({ strength: value });
@@ -498,31 +267,8 @@ export class TigerAwakeningEffect implements SceneModule {
     const found = TIGER_PALETTES.find((p) => p.id === paletteId);
     if (!found) return;
     this.activePalette = found;
-
-    this.cloud?.setPaletteTint(found.primaryParticle, found.secondaryParticle, 0.88);
-    this.ambientCloud?.setPaletteTint(found.primaryParticle, found.secondaryParticle, 0.75);
-
-    this.ringMeshes.forEach((mesh, idx) => {
-      (mesh.material as THREE.MeshBasicMaterial).color.setHex(found.ringColors[idx]);
-    });
-    if (this.sentinelMesh) {
-      this.sentinelSpecs.forEach((_, i) => {
-        this.sentinelMesh!.setColorAt(
-          i,
-          new THREE.Color(found.ringColors[i % found.ringColors.length]),
-        );
-      });
-      if (this.sentinelMesh.instanceColor) this.sentinelMesh.instanceColor.needsUpdate = true;
-    }
-    this.pulseBeams.forEach((beam, idx) => {
-      beam.setColor(idx % 2 === 1 ? found.filamentColorB : found.filamentColorA);
-    });
-    this.eyes.forEach((eye) => {
-      eye.irisMat.color.setHex(found.eyeCoreColor);
-      eye.haloUniforms.uColor.value.setHex(found.eyeCoreColor);
-      eye.streakUniforms.uColor.value.setHex(found.eyeCoreColor);
-    });
-    this.auraUniforms.uColor.value.setHex(found.glowTint);
+    this.subject?.applyPalette(found as TigerPalette);
+    this.sculpture?.setColors(toSculptureColors(found));
   }
 
   public getCameraPresets() {
@@ -530,20 +276,27 @@ export class TigerAwakeningEffect implements SceneModule {
   }
 
   public dispose(): void {
-    if (this.context && this.group) {
-      this.context.scene.remove(this.group);
+    if (this.context && this.stageRoot) {
+      this.context.scene.remove(this.stageRoot);
     }
-    this.group = null;
-    this.gyroGroup = null;
-    this.ringMeshes = [];
-    this.sentinelMesh = null;
-    this.sentinelSpecs = [];
-    this.pulseBeams = [];
-    this.eyes = [];
-    this.cloud = null;
-    this.ambientCloud = null;
+    this.stage?.dispose();
+    this.sculpture?.dispose();
+    this.subject?.dispose();
+    this.stage = null;
+    this.sculpture = null;
+    this.subject = null;
+    this.stageRoot = null;
     this.context = null;
   }
+}
+
+function toSculptureColors(palette: TigerPaletteSpec) {
+  return {
+    fur: palette.fur,
+    furLight: palette.furLight,
+    stripe: palette.stripe,
+    beam: palette.beam,
+  };
 }
 
 export function createTigerAwakeningEffect(): SceneModule {

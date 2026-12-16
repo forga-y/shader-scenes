@@ -4,6 +4,8 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  Maximize2,
+  Music,
   SlidersHorizontal,
   Volume2,
   VolumeX,
@@ -21,6 +23,7 @@ interface ViewportTopBarProps {
   onSelectEffect: (effectId: string) => void;
   onToggleSettings: () => void;
   onToggleHud: () => void;
+  onToggleFocus: () => void;
   onDownloadZip: () => void;
 }
 
@@ -33,10 +36,17 @@ export function ViewportTopBar({
   onSelectEffect,
   onToggleSettings,
   onToggleHud,
+  onToggleFocus,
   onDownloadZip,
 }: ViewportTopBarProps) {
-  const { enabled: audioEnabled, supported: audioSupported, toggle: onToggleAudio } =
-    useAmbientAudio();
+  const {
+    enabled: audioEnabled,
+    supported: audioSupported,
+    toggle: onToggleAudio,
+    track,
+    playlist,
+    nextTrack,
+  } = useAmbientAudio();
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-wrap items-center gap-2.5 px-4 py-3.5 lg:flex-nowrap lg:px-5">
       <div className="pointer-events-auto flex items-center gap-2.5">
@@ -55,6 +65,29 @@ export function ViewportTopBar({
         <div className="pointer-events-auto order-3 w-full lg:order-none lg:w-auto">
           <ScenePicker entry={entry} onSelectEffect={onSelectEffect} />
         </div>
+      )}
+
+      {/* 正在播放的配乐曲目：点击切到下一首，让背景音乐成为作品信息的一部分 */}
+      {!hudHidden && audioEnabled && track && (
+        <button
+          type="button"
+          onClick={nextTrack}
+          disabled={playlist.length <= 1}
+          title={
+            playlist.length > 1
+              ? `切换配乐：下一首（本作品 ${playlist.length} 首可选）`
+              : `正在播放：${track.title}`
+          }
+          aria-label={playlist.length > 1 ? '切换配乐，下一首' : '当前配乐曲目'}
+          className="pointer-events-auto hidden min-w-0 items-center gap-2 rounded-full border border-white/10 bg-[#0b0912]/70 px-3 py-1.5 transition-colors hover:border-rose-400/45 hover:bg-[#0b0912]/90 disabled:cursor-default xl:inline-flex"
+        >
+          <Music className="h-3 w-3 shrink-0 text-rose-300" />
+          <span className="truncate text-[11px] font-medium text-zinc-200">{track.title}</span>
+          <span className="shrink-0 font-mono text-[10px] text-zinc-500">{track.subtitle}</span>
+          {playlist.length > 1 && (
+            <span className="shrink-0 font-mono text-[10px] text-rose-300/80">↻ 换曲</span>
+          )}
+        </button>
       )}
 
       <div className="pointer-events-auto ml-auto flex items-center gap-2">
@@ -79,8 +112,12 @@ export function ViewportTopBar({
         {!hudHidden && audioSupported && (
           <button
             type="button"
-            title={audioEnabled ? '关闭环境声 (M)' : '开启环境声 (M)'}
-            aria-label={audioEnabled ? '关闭环境声' : '开启环境声'}
+            title={
+              audioEnabled
+                ? `关闭配乐 (M)${track ? ` · ${track.title}` : ''}`
+                : `开启配乐 (M)${track ? ` · ${track.title}` : ''}`
+            }
+            aria-label={audioEnabled ? '关闭配乐' : '开启配乐'}
             aria-pressed={audioEnabled}
             onClick={onToggleAudio}
             className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
@@ -94,7 +131,20 @@ export function ViewportTopBar({
             ) : (
               <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
             )}
-            <span className="hidden lg:inline">环境声</span>
+            <span className="hidden lg:inline">配乐</span>
+          </button>
+        )}
+
+        {!hudHidden && (
+          <button
+            type="button"
+            title="进入聚焦模式：全屏 + 隐藏界面 + 电影黑边 (F)"
+            aria-label="进入聚焦模式"
+            onClick={onToggleFocus}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/12 bg-[#0b0912]/92 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-rose-400/50 hover:text-white"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">聚焦</span>
           </button>
         )}
 

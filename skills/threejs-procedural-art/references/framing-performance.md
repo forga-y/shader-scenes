@@ -20,7 +20,7 @@ interface SubjectFrame {
   portrait?: Omit<SubjectFrame, 'portrait'>;
 }
 
-interface EffectModule {
+interface SceneModule {
   getSubjectFrame?(): SubjectFrame;
 }
 ```
@@ -89,12 +89,74 @@ Do not let the hero flower sit under the bottom playback dock.
 
 A flower head and a whole plant need different frames. Options:
 
-- add a per-preset `subjectFrame` override;
+- add a per-preset `CameraPreset.subjectFrame` override;
 - add a `portrait` variant to the frame;
-- pass a preset id to `getSubjectFrame(presetId)`;
-- expose a separate "plant portrait" effect or preset.
+- expose a separate "plant portrait" scene preset.
+
+`getSubjectFrame()` has no preset argument in the current contract. If per-preset
+lookup is genuinely needed, change `src/types/scene.ts` deliberately instead of
+documenting a non-existent API.
 
 Do not shrink the whole plant frame until the flower head is unusably small.
+
+## Camera choreography (运镜)
+
+A scene with moving petals and a frozen camera still reads as a still life.
+If everything in frame moves except the lens, the piece has no cinematography.
+Declare a looping camera move as **offsets relative to the resolved preset pose**:
+
+```ts
+interface CameraMoveKey {
+  at: number;            // 0..1 timeline progress
+  dolly?: number;        // distance multiplier, default 1
+  orbit?: number;        // azimuth offset, degrees
+  elevation?: number;    // pitch offset, degrees
+  zoom?: number;         // FOV multiplier, default 1 (a smaller value narrows the lens)
+  roll?: number;         // Dutch angle, degrees
+  target?: [number, number, number]; // look-at offset
+}
+
+interface CameraMove {
+  keys: CameraMoveKey[];          // start key should equal end key
+  breathe?: {                     // integer-cycle micro motion on top
+    cycles?: number; phase?: number;
+    dolly?: number; orbit?: number; elevation?: number; roll?: number;
+  };
+}
+
+interface SceneModule {
+  getCameraMove?(): CameraMove | null;
+}
+```
+
+`src/engine/cameraMove.ts` samples this with periodic cubic Hermite
+(Catmull-Rom tangents, wrap-around) by **timeline progress**, and
+`CameraController` adds the offsets to the preset's cached spherical pose.
+Rules that keep it cinematic instead of nauseating:
+
+- **Relative only.** Never write absolute positions. The preset decides *where
+  to look*; the move decides *how to approach, circle and rise*. One move then
+  works on every preset (hero, macro, mandala, calyx, plant).
+- **Progress, not wall time.** Scrub the timeline = scrub the lens; pause =
+  freeze the frame. `fract(time * speed)` desynchronises the loop from the UI.
+- **Start key = end key, C1 at the seam.** `breathe.cycles` must be an integer.
+- **One long take with an arc.** Establish far → push in while arcing right →
+  glide low and lateral → crane up to a top-down → pull back to the opening.
+  Change direction (e.g. orbit +25° then back to −5°) and height (low → high)
+  so the move has a beginning, turn and release.
+- **Match angles to the story beat.** Low angles only when the subject's
+  silhouette is at its best; top-down only when the interior is fully open.
+- **Small doses.** Dutch roll ≤ ~1.5°, FOV zoom within ±10%, orbit rarely past
+  ~30° from the base pose. The move should feel like a dolly, not a spin.
+- **Clamp in the engine.** Distance stays above the camera minimum, elevation
+  stays inside the polar limits, FOV inside [18°, 78°]. Macro presets are the
+  test: a dolly of 0.82 must not put the lens inside the subject.
+- **Roll after `controls.update()`.** OrbitControls calls `lookAt` every frame;
+  `camera.rotateZ(roll)` must run after it.
+- **Yield to the user.** Any drag or wheel sets `manualCamera`, which disables
+  the move until a preset is re-selected or the auto-move toggle is turned on
+  again (glide back with damping, never snap). Scenes without a move keep the
+  legacy gentle drift.
 
 ## Performance budgets
 
@@ -144,3 +206,7 @@ Check:
 - Ignoring the HUD safe area.
 - Refitting the camera while the user is orbiting.
 - Using bloom to hide weak material/lighting work.
+- Everything in the frame moving while the camera sits still.
+- Absolute camera keyframes hard-coded in a scene instead of offsets over the preset.
+- Camera motion driven by wall-clock time so it ignores pause and timeline scrub.
+- Large Dutch angles, FOV whips or full orbits in a quiet, contemplative piece.

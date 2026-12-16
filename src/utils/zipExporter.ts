@@ -10,13 +10,15 @@ import gitignoreSource from '../../.gitignore?raw';
  * 构建期通过 `?raw` 内联源码文本，运行时按需生成 ZIP。
  * 该模块仅在用户点击“导出源码”时动态加载，不会进入首屏包。
  */
+// Relative patterns avoid Vite treating Windows drive paths as root-relative
+// during production builds on this repository.
 const sourceFiles = {
-  ...import.meta.glob('/src/**/*.{ts,tsx,css,md}', {
+  ...import.meta.glob('../**/*.{ts,tsx,css,md}', {
     query: '?raw',
     import: 'default',
     eager: true,
   }),
-  ...import.meta.glob('/docs/**/*.md', {
+  ...import.meta.glob('../../docs/**/*.md', {
     query: '?raw',
     import: 'default',
     eager: true,
@@ -33,7 +35,7 @@ const rootFiles: Record<string, string> = {
 };
 
 function normalizePath(path: string): string {
-  return path.replace(/^\/+/, '');
+  return path.replace(/^\/+/, '').replace(/^(?:\.\.\/)+/, '');
 }
 
 /**

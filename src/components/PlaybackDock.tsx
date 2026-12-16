@@ -13,7 +13,9 @@ import { clamp } from '../utils/math';
 
 interface PlaybackDockProps {
   host: EngineHost | null;
-  onFallbackPurePreview: () => void;
+  /** 是否处于聚焦模式（全屏 + 隐藏 HUD + 电影黑边） */
+  focusMode: boolean;
+  onToggleFocus: () => void;
 }
 
 const PLAYBACK_RATES = [0.5, 1, 1.5, 2] as const;
@@ -23,7 +25,7 @@ const PLAYBACK_RATES = [0.5, 1, 1.5, 2] as const;
  * 与右上角“参数设置面板”彻底解耦，仅保留时间轴进度条与圆形媒体播放控制组，
  * 高频进度更新通过 DOM Ref 直写，保证 60fps 渲染与零 React 抖动。
  */
-export function PlaybackDock({ host, onFallbackPurePreview }: PlaybackDockProps) {
+export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockProps) {
   const [isPlaying, setIsPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -31,7 +33,6 @@ export function PlaybackDock({ host, onFallbackPurePreview }: PlaybackDockProps)
   const [phases, setPhases] = useState<TimelinePhase[]>([]);
   const [activePhaseId, setActivePhaseId] = useState('');
   const [activePhaseLabel, setActivePhaseLabel] = useState('主态演化');
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
@@ -63,14 +64,6 @@ export function PlaybackDock({ host, onFallbackPurePreview }: PlaybackDockProps)
       setPhases((prev) => (prev === snap.phases ? prev : snap.phases));
     });
   }, [host]);
-
-  useEffect(() => {
-    const syncFullscreen = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
-  }, []);
 
   const seekAtClientX = (clientX: number) => {
     if (!trackRef.current || !hostRef.current) return;
@@ -110,21 +103,6 @@ export function PlaybackDock({ host, onFallbackPurePreview }: PlaybackDockProps)
     const idx = PLAYBACK_RATES.indexOf(playbackRate as (typeof PLAYBACK_RATES)[number]);
     const nextRate = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
     host.setPlaybackRate(nextRate);
-  };
-
-  const handleToggleFullscreen = async () => {
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      } else if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        onFallbackPurePreview();
-      }
-    } catch {
-      // iFrame 权限受限时优雅降级为纯净无 HUD 预览
-      onFallbackPurePreview();
-    }
   };
 
   const circularBtnBase =
@@ -267,12 +245,15 @@ export function PlaybackDock({ host, onFallbackPurePreview }: PlaybackDockProps)
 
           <button
             type="button"
-            title={isFullscreen ? '退出全屏' : '进入全屏视口'}
-            aria-label={isFullscreen ? '退出全屏' : '全屏'}
-            onClick={() => void handleToggleFullscreen()}
-            className={`${circularBtnBase} h-8 w-8 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.15),rgba(22,25,33,0.92))] hover:border-white/30 hover:scale-105`}
+            title={focusMode ? '退出聚焦模式 (F / Esc)' : '进入聚焦模式：全屏 + 隐藏界面 + 电影黑边 (F)'}
+            aria-label={focusMode ? '退出聚焦模式' : '进入聚焦模式'}
+            aria-pressed={focusMode}
+            onClick={onToggleFocus}
+            className={`${circularBtnBase} h-8 w-8 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.15),rgba(22,25,33,0.92))] hover:border-white/30 hover:scale-105 ${
+              focusMode ? 'border-rose-400/55 text-rose-200' : ''
+            }`}
           >
-            {isFullscreen ? (
+            {focusMode ? (
               <Minimize2 className="h-3.5 w-3.5" />
             ) : (
               <Maximize2 className="h-3.5 w-3.5" />

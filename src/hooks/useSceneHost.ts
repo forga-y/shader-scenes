@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { EngineHost } from '../engine/EngineHost';
 import type {
   CameraPreset,
+  SceneCueKind,
   SceneParamValue,
   SceneRegistryEntry,
 } from '../types/scene';
@@ -23,9 +24,13 @@ export interface SceneHostState {
 export function useSceneHost(
   entry: SceneRegistryEntry,
   initialParams: Record<string, SceneParamValue>,
+  onCue?: (kind: SceneCueKind, strength: number) => void,
 ): SceneHostState {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<EngineHost | null>(null);
+  // 回调放进 ref：音频层重渲染不应重建 WebGL 上下文
+  const onCueRef = useRef(onCue);
+  onCueRef.current = onCue;
 
   const [host, setHost] = useState<EngineHost | null>(null);
   const [cameraPresets, setCameraPresets] = useState<CameraPreset[]>([]);
@@ -74,6 +79,9 @@ export function useSceneHost(
           },
           onContextRestored: () => {
             if (!cancelled) setContextLost(false);
+          },
+          onCue: (kind, strength) => {
+            if (!cancelled) onCueRef.current?.(kind, strength);
           },
         });
 

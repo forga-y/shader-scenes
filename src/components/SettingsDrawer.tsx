@@ -26,7 +26,7 @@ interface SettingsDrawerProps {
 
 /**
  * 右上角展开式「参数与镜头设置」抽屉：
- * 专注于相机机位、微漂移开关、光影配色与实时着色器参数调节，
+ * 专注于相机机位、自动运镜开关、光影配色与实时着色器参数调节，
  * 避免与底部时间轴播放条混淆，保持画布主体开阔通透。
  */
 export function SettingsDrawer({
@@ -51,6 +51,9 @@ export function SettingsDrawer({
     volume,
     setVolume,
     toggle: toggleAudio,
+    track,
+    playlist,
+    selectTrack,
   } = useAmbientAudio();
 
   if (!open) return null;
@@ -92,11 +95,11 @@ export function SettingsDrawer({
       </div>
 
       <div className="divide-y divide-white/8 px-4">
-        {/* 0. 全站环境声：电平开关与音量 */}
+        {/* 0. 全站配乐：曲目信息、开关与音量 */}
         {audioSupported && (
           <section className="space-y-2.5 py-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-zinc-400">环境声</span>
+              <span className="text-[11px] font-medium text-zinc-400">背景音乐</span>
               <button
                 type="button"
                 aria-pressed={audioEnabled}
@@ -107,9 +110,45 @@ export function SettingsDrawer({
                     : 'border-white/10 bg-white/5 text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                {audioEnabled ? '声音开启' : '已静音'}
+                {audioEnabled ? '配乐开启' : '已静音'}
               </button>
             </div>
+
+            {playlist.length > 0 && (
+              <div className="space-y-1.5" role="radiogroup" aria-label="配乐曲目">
+                {playlist.map((item) => {
+                  const active = track?.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => selectTrack(item.id)}
+                      title={`播放《${item.title}》`}
+                      className={`flex w-full items-baseline justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'border-rose-500/55 bg-rose-500/12 text-zinc-100'
+                          : 'border-white/8 bg-white/4 text-zinc-300 hover:border-white/20 hover:bg-white/8'
+                      }`}
+                    >
+                      <span className="truncate text-[11px] font-medium">
+                        {active ? '♪' : '·'} {item.title}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-zinc-500">
+                        {item.subtitle}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <p className="text-[10px] leading-relaxed text-zinc-500">
+              {playlist.length > 1
+                ? `本作品有 ${playlist.length} 首配乐可选，每首的调式、速度与乐器不同；点选即切换并开启配乐。`
+                : '每首曲子的调式、速度与乐器各不相同。'}
+            </p>
 
             <label className="block space-y-1.5">
               <div className="flex items-center justify-between text-xs">
@@ -125,14 +164,14 @@ export function SettingsDrawer({
                 step={0.01}
                 value={volume}
                 onChange={(event) => setVolume(parseFloat(event.target.value))}
-                aria-label="环境声音量"
+                aria-label="背景音乐音量"
                 className="studio-slider w-full"
               />
             </label>
           </section>
         )}
 
-        {/* 1. 镜头机位与自动微漂移 */}
+        {/* 1. 镜头机位与自动运镜 */}
         <section className="py-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-zinc-400">镜头视角</span>
@@ -147,7 +186,7 @@ export function SettingsDrawer({
               }`}
             >
               <Compass className="h-3 w-3" />
-              <span>微漂移</span>
+              <span>自动运镜</span>
             </button>
           </div>
 

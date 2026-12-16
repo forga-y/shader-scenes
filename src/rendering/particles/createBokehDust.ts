@@ -26,6 +26,14 @@ export interface BokehDustOptions {
 export interface BokehDustSystem {
   points: THREE.Points;
   setColor: (hex: string) => void;
+  /**
+   * 设置对焦距离（世界单位）。
+   *
+   * 对焦平面必须落在主体上，而主体的相机距离会随画幅比例 / 机位变化
+   * （竖屏时相机后退很多）。写死对焦距离会让整个尘埃场在竖屏下全部失焦，
+   * 变成铺满画面的大圆斑。每帧用相机到主体的距离调用本方法。
+   */
+  setFocus: (distance: number) => void;
   update: (elapsed: number, intensity?: number) => void;
   dispose: () => void;
 }
@@ -121,14 +129,16 @@ export function createBokehDust(options: BokehDustOptions = {}): BokehDustSystem
 
         // 弥散圆：偏离对焦平面越远越虚
         float coc = abs(1.0 / uFocus - 1.0 / dist) * uAperture;
-        float size = (uBaseSize * aScale + coc * 260.0) * uPixelRatio;
-        gl_PointSize = clamp(size, 1.5, 180.0);
+        float size = (uBaseSize * aScale + coc * 185.0) * uPixelRatio;
+        // 上限压低：过大的圆斑会读成“平铺的圆圈图案”，而不是空气中的尘埃
+        gl_PointSize = clamp(size, 1.5, 128.0);
         gl_Position = projectionMatrix * mvPosition;
 
         // 能量守恒：圆斑越大越暗，否则大圆斑会变成一堆发光的气球
         float energy = (uBaseSize * aScale * uPixelRatio) / max(size, 1.0);
         float twinkle = 0.55 + 0.45 * sin(uCycle * 3.0 + aPhase * 3.0);
-        vAlpha = clamp(energy * energy * 1.35, 0.0, 1.0) * twinkle;
+        // 上限压到 0.6：焦内微粒在长焦机位下会全部落进焦平面，满亮度会读成雪点
+        vAlpha = min(energy * energy * 1.35, 0.45) * twinkle;
         vSoft = clamp(coc * 5.0, 0.0, 1.0);
         vTint = aTint;
       }
@@ -153,7 +163,8 @@ export function createBokehDust(options: BokehDustOptions = {}): BokehDustSystem
         float bokeh = disc * (0.5 + 0.5 * rim);
 
         float shape = mix(sharp, bokeh, vSoft);
-        vec3 tint = mix(uColor, uCoolColor, smoothstep(0.62, 1.0, vTint) * 0.7);
+        // 少数颗粒偏暖（被主光直接照亮的尘埃），其余偏冷，避免整片圆斑同一色调
+        vec3 tint = mix(uColor, uCoolColor, smoothstep(0.45, 1.0, vTint) * 0.82);
 
         gl_FragColor = vec4(tint * uIntensity, shape * vAlpha);
       }
@@ -171,6 +182,9 @@ export function createBokehDust(options: BokehDustOptions = {}): BokehDustSystem
     points,
     setColor: (hex: string) => {
       material.uniforms.uColor.value.set(hex);
+    },
+    setFocus: (distance: number) => {
+      material.uniforms.uFocus.value = Math.max(0.5, distance);
     },
     update: (elapsed: number, nextIntensity = 1) => {
       material.uniforms.uCycle.value = (elapsed / duration) * Math.PI * 2;

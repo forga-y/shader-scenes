@@ -109,7 +109,7 @@ export const PROJECT_TREE = `luminaria-studio/
     │   ├── EngineHost.ts              # 异步引导、背景/雾效隔离、ResizeObserver
     │   ├── TimelineController.ts      # 播放/暂停、倍速、Seek 与多幕编排
     │   ├── RendererManager.ts         # ACESFilmic、WebGL 上下文丢失恢复
-    │   ├── CameraController.ts        # 主体自适应取景、预设过渡、微漂移
+    │   ├── CameraController.ts        # 主体自适应取景、预设过渡、循环运镜
     │   ├── StudioLighting.ts          # RoomEnvironment IBL + 多情绪三点布光
     │   ├── PostProcessingPipeline.ts  # HalfFloat EffectComposer + UnrealBloom
     │   ├── DisposableRegistry.ts      # GPU 资源回收 + LIFO defer() 清理栈
@@ -145,7 +145,7 @@ export const PROJECT_TREE = `luminaria-studio/
     │   ├── PlaybackDock.tsx           # 底部时间轴播放控制
     │   └── SettingsDrawer.tsx         # 右侧参数与镜头抽屉
     ├── hooks/useSceneHost.ts         # EngineHost 生命周期与加载状态封装
-    ├── audio/                         # 程序化环境声：音垫、风噪、钟声与卷积混响
+    ├── audio/                         # 程序化配乐：per-scene 谱面 + WebAudio 实时演奏引擎 + 事件音效
     ├── experiments/                   # 独立原型沙盒（不耦合生产注册表）
     ├── scenes/                        # 场景（作品）：物体 + 效果 + 时间轴 + 相机 + 布光 + 调色
     └── utils/                         # 数学、确定性 PRNG、提示词格式化与 ZIP 打包器`;

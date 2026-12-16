@@ -53,6 +53,18 @@ point to a screenshot, measurement, command output or code path.
 - [ ] Selecting a preset restores auto-framing.
 - [ ] No horizontal page overflow.
 
+## 5b. Camera choreography (when the scene declares `getCameraMove()`)
+
+- [ ] Keys are offsets relative to the preset; the move works on every preset
+      (hero, macro, mandala, calyx, plant) without clipping or entering the subject.
+- [ ] Start key equals end key; sampling at 0.9999 and 0.0 agrees; no NaN.
+- [ ] Scrubbing the timeline scrubs the camera; pausing freezes the pose.
+- [ ] Screenshots at ~6 progress stops read as one continuous shot with a clear
+      arc (establish → approach → close → crane → release), not random angles.
+- [ ] Roll stays subtle (≤ ~1.5°) and FOV zoom stays within ±10%.
+- [ ] Drag/wheel takes over immediately and does not snap back; re-selecting a
+      preset or re-enabling the auto-move toggle glides back smoothly.
+
 ## 6. Performance
 
 - [ ] Draw calls are within the agreed budget.

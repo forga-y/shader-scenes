@@ -1,17 +1,37 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { CameraPreset, SubjectFrame } from '../types/scene';
+import type { CameraMove, CameraPreset, SubjectFrame } from '../types/scene';
+import {
+  createCameraMoveSample,
+  createCameraMoveSampler,
+  type CameraMoveSample,
+  type CameraMoveSampler,
+} from './cameraMove';
 
 const _goalPos = new THREE.Vector3();
 const _goalTarget = new THREE.Vector3();
+const _posePos = new THREE.Vector3();
+const _poseTarget = new THREE.Vector3();
 const DEFAULT_MAX_DISTANCE = 16;
+const DEFAULT_FOV = 42;
+/** 推近时允许的最小机位距离：需要容纳微距预设 + 运镜 dolly 0.82 */
+const MIN_DISTANCE = 1.8;
 
 /**
- * Manages PerspectiveCamera, OrbitControls, gentle ambient camera breathing,
+ * Manages PerspectiveCamera, OrbitControls, cinematic camera choreography,
  * damped preset transitions, and subject-aware responsive framing.
+ *
+ * 三层运动，逐层叠加：
+ * 1. **基准机位**：预设（经典 / 微距 / 俯视 / 剪影 / 植株）按画布比例解析出的构图；
+ * 2. **导演运镜**：场景通过 `getCameraMove()` 声明的循环关键帧（推拉 / 环绕 / 升降 /
+ *    变焦 / 荷兰角 / 注视点偏移），以相对基准的偏移量叠加，随播放进度推进；
+ * 3. **次级呼吸**：运镜自带的整数周期微动，以及未声明运镜的场景沿用的轻微正弦漂移。
  *
  * 关键原则：画布比例变化时调整相机距离，而不是缩放在世界中的物体。
  * 这样光照、景深、Bloom 与交互尺度都保持稳定。
+ *
+ * 用户一旦拖拽或滚轮缩放，运镜立即让位给手动控制（`manualCamera`），
+ * 直到用户重新选择机位预设才恢复；暂停时运镜冻结在当前进度对应的姿态，便于检视。
  */
 export class CameraController {
   public readonly camera: THREE.PerspectiveCamera;
@@ -24,34 +44,50 @@ export class CameraController {
   private manualCamera = false;
   private subjectFrame: SubjectFrame | null = null;
   private activePreset: CameraPreset | null = null;
-  private baseCameraPos = new THREE.Vector3(0, 3.6, 7.6);
+
+  // 基准机位（预设解析结果）的球坐标缓存：运镜在它之上叠加偏移
+  private readonly basePos = new THREE.Vector3(0, 3.6, 7.6);
+  private readonly baseTarget = new THREE.Vector3(0, 0.35, 0);
+  private baseDistance = 8;
+  private baseAzimuth = 0;
+  private baseElevation = 0.3;
+  private baseFov = DEFAULT_FOV;
+
+  // 运镜
+  private moveSampler: CameraMoveSampler | null = null;
+  private readonly moveSample: CameraMoveSample = createCameraMoveSample();
+  private roll = 0;
+  private lastAppliedFov = DEFAULT_FOV;
+  /** 上一帧采样到的镜头编号；变化即一次分镜硬切（-1 表示尚未进入运镜） */
+  private lastShotIndex = -1;
+
   private readonly onControlStart: () => void;
   private readonly onControlEnd: () => void;
 
   constructor(domElement: HTMLElement, aspect: number, isSoftwareGl: boolean) {
     this.isSoftwareGl = isSoftwareGl;
-    this.camera = new THREE.PerspectiveCamera(42, Math.max(0.1, aspect), 0.1, 100);
-    this.camera.position.copy(this.baseCameraPos);
+    this.camera = new THREE.PerspectiveCamera(DEFAULT_FOV, Math.max(0.1, aspect), 0.1, 100);
+    this.camera.position.copy(this.basePos);
 
     this.controls = new OrbitControls(this.camera, domElement);
     this.controls.enableDamping = !isSoftwareGl;
     this.controls.dampingFactor = 0.055;
     this.controls.enablePan = false;
-    this.controls.minDistance = 2.6;
+    this.controls.minDistance = MIN_DISTANCE;
     this.controls.maxDistance = DEFAULT_MAX_DISTANCE;
     this.controls.maxPolarAngle = Math.PI * 0.72;
     this.controls.minPolarAngle = 0.15;
     this.controls.target.set(0, 0.35, 0);
 
-    // 用户开始拖拽或滚轮缩放时，立即中止预设镜头动画，并停止自动重新取景
+    // 用户开始拖拽或滚轮缩放时，立即中止预设镜头动画，并停止自动运镜与重新取景
     this.onControlStart = () => {
       this.isTransitioning = false;
       this.userInteracting = true;
       this.manualCamera = true;
+      this.lastShotIndex = -1;
     };
     this.onControlEnd = () => {
       this.userInteracting = false;
-      this.baseCameraPos.copy(this.camera.position);
     };
 
     this.controls.addEventListener('start', this.onControlStart);
@@ -64,66 +100,146 @@ export class CameraController {
     this.subjectFrame = frame;
   }
 
+  /** 由效果声明循环运镜；传 null 恢复原有的轻微呼吸漂移 */
+  public setCameraMove(move: CameraMove | null): void {
+    const hasKeys = Boolean(move && ((move.shots && move.shots.length > 0) || (move.keys && move.keys.length > 0)));
+    this.moveSampler = hasKeys && move ? createCameraMoveSampler(move) : null;
+    this.roll = 0;
+    this.isTransitioning = false;
+    this.lastShotIndex = -1;
+  }
+
   public setAutoDrift(enabled: boolean): void {
+    if (this.autoDrift === enabled) return;
     this.autoDrift = enabled;
-    if (enabled) {
-      this.baseCameraPos.copy(this.camera.position);
+    // 重新开启运镜时从当前位置平滑滑回运镜轨迹，而不是瞬移。
+    // 重置镜头编号：恢复运镜的第一帧不按"硬切"处理，交给阻尼过渡。
+    this.lastShotIndex = -1;
+    if (enabled && this.moveSampler && !this.manualCamera) {
+      this.isTransitioning = true;
+    } else if (!enabled) {
+      this.isTransitioning = false;
     }
   }
 
   public snapToPreset(preset: CameraPreset): void {
-    const framed = this.resolvePreset(preset);
+    this.activePreset = preset;
+    this.refreshBase();
     this.isTransitioning = false;
     this.manualCamera = false;
-    this.activePreset = preset;
-    this.camera.position.copy(framed.position);
-    this.controls.target.copy(framed.target);
-    this.baseCameraPos.copy(framed.position);
+    this.camera.position.copy(this.basePos);
+    this.controls.target.copy(this.baseTarget);
+    this.applyFov(this.baseFov);
+    this.roll = 0;
+    this.lastShotIndex = -1;
     this.controls.update();
   }
 
   public transitionToPreset(preset: CameraPreset): void {
-    const framed = this.resolvePreset(preset);
-    _goalPos.copy(framed.position);
-    _goalTarget.copy(framed.target);
-    this.baseCameraPos.copy(_goalPos);
     this.activePreset = preset;
+    this.refreshBase();
     this.manualCamera = false;
     this.isTransitioning = true;
+    this.lastShotIndex = -1;
   }
 
-  public update(elapsed: number, delta: number, isPlaying = true): void {
+  /**
+   * 每帧推进相机。
+   * @param elapsed 时间轴秒数（未声明运镜时的旧漂移使用）
+   * @param delta 帧间隔
+   * @param isPlaying 时间轴是否在播放
+   * @param progress 时间轴归一化进度 0..1；运镜按进度采样，拖拽进度条即拖拽镜头
+   */
+  public update(elapsed: number, delta: number, isPlaying = true, progress = 0): void {
+    const choreographyActive =
+      this.moveSampler !== null && this.autoDrift && !this.manualCamera && this.activePreset !== null;
+    if (!choreographyActive) {
+      // 离开自动运镜（手动接管 / 关闭运镜 / 尚未就绪）后重新进入时，不把第一帧当硬切
+      this.lastShotIndex = -1;
+    }
+
+    let poseFov = this.baseFov;
+    let poseRoll = 0;
+    if (choreographyActive && this.moveSampler) {
+      const sample = this.moveSampler(progress, this.moveSample);
+      // 分镜硬切：镜头编号变化时不做阻尼，直接落位。
+      // 阻尼会把一次干净的剪辑切换抹成一段不可控的滑行（穿墙、扫过水面）。
+      if (this.lastShotIndex >= 0 && sample.shotIndex !== this.lastShotIndex) {
+        this.isTransitioning = false;
+      }
+      this.lastShotIndex = sample.shotIndex;
+      this.samplePose(sample, _posePos, _poseTarget);
+      poseFov = THREE.MathUtils.clamp(this.baseFov * sample.zoom, 18, 78);
+      poseRoll = THREE.MathUtils.degToRad(sample.roll);
+    }
+
     if (this.isTransitioning) {
-      // 帧率无关的指数阻尼插值，使镜头切换丝滑自然
+      // 帧率无关的指数阻尼插值，使镜头切换丝滑自然；目标是「当前进度下的运镜姿态」
       const factor = 1 - Math.exp(-4.5 * delta);
+      if (choreographyActive) {
+        _goalPos.copy(_posePos);
+        _goalTarget.copy(_poseTarget);
+      } else {
+        _goalPos.copy(this.basePos);
+        _goalTarget.copy(this.baseTarget);
+      }
       this.camera.position.lerp(_goalPos, factor);
       this.controls.target.lerp(_goalTarget, factor);
+      this.applyFov(THREE.MathUtils.lerp(this.camera.fov, poseFov, factor));
+      this.roll = THREE.MathUtils.lerp(this.roll, poseRoll, factor);
 
       if (
         this.camera.position.distanceToSquared(_goalPos) < 0.0004 &&
-        this.controls.target.distanceToSquared(_goalTarget) < 0.0004
+        this.controls.target.distanceToSquared(_goalTarget) < 0.0004 &&
+        Math.abs(this.camera.fov - poseFov) < 0.02
       ) {
         this.camera.position.copy(_goalPos);
         this.controls.target.copy(_goalTarget);
+        this.applyFov(poseFov);
+        this.roll = poseRoll;
         this.isTransitioning = false;
       }
-    } else if (isPlaying && this.autoDrift && !this.userInteracting && !this.isSoftwareGl) {
-      // 播放状态下施加轻微正弦呼吸漂移；暂停时保持镜头静止便于拖拽检视细节
+    } else if (choreographyActive) {
+      // 运镜是进度的连续函数：直接落位即可（暂停时进度不变，镜头随之定格）
+      this.camera.position.copy(_posePos);
+      this.controls.target.copy(_poseTarget);
+      this.applyFov(poseFov);
+      this.roll = poseRoll;
+    } else if (this.moveSampler && !this.autoDrift && !this.manualCamera && !this.userInteracting) {
+      // 用户关闭运镜：平滑回到预设基准机位
+      const factor = 1 - Math.exp(-3.2 * delta);
+      this.camera.position.lerp(this.basePos, factor);
+      this.controls.target.lerp(this.baseTarget, factor);
+      this.applyFov(THREE.MathUtils.lerp(this.camera.fov, this.baseFov, factor));
+      this.roll = THREE.MathUtils.lerp(this.roll, 0, factor);
+    } else if (
+      !this.moveSampler &&
+      isPlaying &&
+      this.autoDrift &&
+      !this.userInteracting &&
+      !this.manualCamera &&
+      !this.isSoftwareGl
+    ) {
+      // 未声明运镜的场景：保留原有的轻微正弦呼吸漂移
       const driftX = Math.sin(elapsed * 0.24) * 0.14;
       const driftY = Math.cos(elapsed * 0.19) * 0.08;
       this.camera.position.x = THREE.MathUtils.lerp(
         this.camera.position.x,
-        this.baseCameraPos.x + driftX,
+        this.basePos.x + driftX,
         0.04,
       );
       this.camera.position.y = THREE.MathUtils.lerp(
         this.camera.position.y,
-        this.baseCameraPos.y + driftY,
+        this.basePos.y + driftY,
         0.04,
       );
     }
 
     this.controls.update();
+    // 荷兰角：OrbitControls.update() 每帧会 lookAt 重置朝向，所以旋转必须在其后叠加
+    if (Math.abs(this.roll) > 1e-5) {
+      this.camera.rotateZ(this.roll);
+    }
   }
 
   /**
@@ -136,19 +252,74 @@ export class CameraController {
 
     if (!this.subjectFrame || !this.activePreset || this.manualCamera) return;
 
-    const framed = this.resolvePreset(this.activePreset);
+    this.refreshBase();
 
-    if (this.isTransitioning) {
-      _goalPos.copy(framed.position);
-      _goalTarget.copy(framed.target);
-      this.baseCameraPos.copy(_goalPos);
+    if (this.isTransitioning) return;
+    if (this.moveSampler && this.autoDrift) {
+      // 运镜激活时由下一帧 update 按新基准重新落位
       return;
     }
 
-    this.camera.position.copy(framed.position);
-    this.controls.target.copy(framed.target);
-    this.baseCameraPos.copy(framed.position);
+    this.camera.position.copy(this.basePos);
+    this.controls.target.copy(this.baseTarget);
+    this.applyFov(this.baseFov);
     this.controls.update();
+  }
+
+  // ---- 内部：基准机位与运镜姿态 ----
+
+  /** 把当前进度采样的运镜偏移叠加到基准球坐标上，得到最终机位与注视点 */
+  private samplePose(sample: CameraMoveSample, outPos: THREE.Vector3, outTarget: THREE.Vector3): void {
+    const maxDistance = Math.max(DEFAULT_MAX_DISTANCE, this.controls.maxDistance);
+    const distance = THREE.MathUtils.clamp(
+      this.baseDistance * sample.dolly,
+      this.controls.minDistance,
+      maxDistance,
+    );
+    // 极角限制（OrbitControls 用极角约束）：俯仰偏移不能把机位翻到地下或越过天顶
+    const minElevation = Math.PI / 2 - this.controls.maxPolarAngle;
+    const maxElevation = Math.PI / 2 - this.controls.minPolarAngle;
+    const elevation = THREE.MathUtils.clamp(
+      this.baseElevation + THREE.MathUtils.degToRad(sample.elevation),
+      minElevation,
+      maxElevation,
+    );
+    const azimuth = this.baseAzimuth + THREE.MathUtils.degToRad(sample.orbit);
+
+    outTarget.set(
+      this.baseTarget.x + sample.targetX,
+      this.baseTarget.y + sample.targetY,
+      this.baseTarget.z + sample.targetZ,
+    );
+    const cosElevation = Math.cos(elevation);
+    outPos.set(
+      outTarget.x + Math.sin(azimuth) * cosElevation * distance,
+      outTarget.y + Math.sin(elevation) * distance,
+      outTarget.z + Math.cos(azimuth) * cosElevation * distance,
+    );
+  }
+
+  private applyFov(fov: number): void {
+    if (Math.abs(fov - this.lastAppliedFov) < 0.0005) return;
+    this.camera.fov = fov;
+    this.lastAppliedFov = fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** 重新解析当前预设，刷新基准机位与球坐标缓存 */
+  private refreshBase(): void {
+    if (!this.activePreset) return;
+    const framed = this.resolvePreset(this.activePreset);
+    this.basePos.copy(framed.position);
+    this.baseTarget.copy(framed.target);
+    this.baseFov = DEFAULT_FOV;
+    const direction = this.basePos.clone().sub(this.baseTarget);
+    const distance = direction.length();
+    if (distance > 1e-5) {
+      this.baseDistance = distance;
+      this.baseElevation = Math.asin(THREE.MathUtils.clamp(direction.y / distance, -1, 1));
+      this.baseAzimuth = Math.atan2(direction.x, direction.z);
+    }
   }
 
   private resolvePreset(preset: CameraPreset): {
@@ -198,9 +369,9 @@ export class CameraController {
     return this.camera.aspect < 1 && frame.portrait ? frame.portrait : frame;
   }
 
-  /** 以主体横纵半宽在对应 FOV 中计算相机距离，取更保守的一侧 */
+  /** 以主体横纵半宽在对应 FOV 中计算相机距离，取更保守的一侧（始终按基准 FOV 计算） */
   private computeFitDistance(frame: SubjectFrame): number {
-    const verticalFov = THREE.MathUtils.degToRad(this.camera.fov);
+    const verticalFov = THREE.MathUtils.degToRad(DEFAULT_FOV);
     const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * this.camera.aspect);
     const padding = Math.max(1, frame.padding ?? 1.04);
     const halfHeight = frame.halfHeight ?? frame.halfWidth;

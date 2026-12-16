@@ -77,6 +77,40 @@ Add:
 - an exposure/bloom calibration pass; bloom threshold should only catch the
   core, anthers and thin petal edges.
 
+### three.js r175 traps (verified by probe, not theory)
+
+1. **`material.envMapIntensity` is ignored when the environment comes from
+   `scene.environment`.** The renderer overwrites the uniform with
+   `scene.environmentIntensity` (`material.envMap === null && scene.environment !== null`).
+   Per-material reflection control (dew, glass) requires assigning
+   `material.envMap = envTexture` explicitly — only then is the material's own
+   `envMapIntensity` respected.
+2. **`RoomEnvironment` PMREM is HDR and very bright.** At
+   `scene.environmentIntensity = 1` it is an omnidirectional flood that supplies
+   most of a lit subject's brightness and erases key/rim modelling. Probe it:
+   null the environment for one frame and compare. Dark scenes need a
+   mood-level `scene.environmentIntensity` around 0.10–0.16, with directional
+   intensities raised into proper physical units (key ≈ 3–5).
+3. **A mood is light geometry + colour + intensity + environment level**, not
+   just colours. If every mood shares one key position, a "backlit" mood is
+   still front-lit. Positions belong in the mood preset, and the light-direction
+   snapshot shared with shaders must be mutated in place (uniforms hold the
+   same Vector3/Color references).
+4. **Translucency needs a backface term.** The usual forward-scatter lobe
+   `pow(dot(V, -normalize(L + N*distortion)), p)` collapses to ~0 when the light
+   is 50° off the view axis. Multiply it by `saturate(dot(-N, L))` so light has
+   to actually hit the back of the petal, and keep the strength high enough that
+   `transmitted × pigment` still reads (0.07 × pigment is invisible).
+5. **Cool fill on deep red petals desaturates to grey-peach.** The green/blue
+   content of a violet fill plus broad specular lifts a dark red albedo toward
+   neutral. Keep the cool fill low (≈ 0.15–0.2) and let translucency carry the
+   shadow side; reduce `specularIntensity` on velvet petals rather than sheen alone.
+6. **Depth-of-field bokeh focus must follow the camera.** A hard-coded focus
+   distance turns the whole dust field into giant discs whenever the camera
+   pulls back (narrow aspect, portrait framing). Recompute
+   `camera.position.distanceTo(subject)` each frame, and cap the in-focus
+   particle alpha so far framings do not read as snow.
+
 ## Procedural texture rules
 
 - Generate textures at 512 or 1024; share them across all petals/leaflets.

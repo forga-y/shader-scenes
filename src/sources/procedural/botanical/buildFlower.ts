@@ -206,13 +206,22 @@ export function buildFlower(options: BuildFlowerOptions): FlowerAssembly {
     const progress = THREE.MathUtils.clamp(openness / opennessMax, 0, 1);
     const staggerAmount = THREE.MathUtils.clamp(stagger, 0, 1);
 
+    // 含苞收拢系数：形态里的 baseTilt 描述的是**盛开时**花瓣的外倾角
+    // （外层 0.52–0.66 rad），只靠 openTiltBoost 的增量无法把花收回花苞。
+    // 因此开放度低时把 baseTilt 整体压到 0.3 倍（花瓣近直立成杯），
+    // 在开放度 0.62 处平滑回到 1 —— 默认盛开度（0.78）及更高时系数恰为 1，
+    // 盛开形态与既有拟合结果完全一致，只是「含苞」终于成立。
+    const openT = THREE.MathUtils.clamp(progress / 0.62, 0, 1);
+    const budTiltFactor = 0.3 + 0.7 * openT * openT * (3 - 2 * openT);
+
     for (const rec of petalRecords) {
       const delay = rec.openDelay * staggerAmount;
       const localProgress =
         delay >= 0.999 ? 1 : THREE.MathUtils.clamp((progress - delay) / (1 - delay), 0, 1);
       const localOpenness = localProgress * opennessMax;
-      rec.mesh.rotation.x = rec.baseTilt + localOpenness * rec.openTiltBoost;
-      rec.mesh.position.z = rec.baseRadius + localOpenness * 0.14 * rec.layerRatio;
+      rec.mesh.rotation.x = rec.baseTilt * budTiltFactor + localOpenness * rec.openTiltBoost;
+      rec.mesh.position.z =
+        rec.baseRadius * (0.8 + 0.2 * budTiltFactor) + localOpenness * 0.14 * rec.layerRatio;
     }
     root.updateMatrixWorld(true);
   };

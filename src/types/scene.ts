@@ -109,6 +109,103 @@ export type LightingMood =
   | 'abyssal-minimal'
   | 'velvet-nocturnal';
 
+/**
+ * 运镜关键帧：所有通道都是相对「预设基准机位」的偏移量，而不是绝对坐标。
+ *
+ * 这样同一个运镜可以叠加到任意机位预设上（经典视角 / 微距 / 俯视 / 剪影 / 植株），
+ * 每个预设保留自己的取景与构图，只是多了专业摄影机的运动：
+ * 推拉（dolly）、环绕（orbit）、升降（elevation）、变焦（zoom）、荷兰角（roll）、
+ * 以及注视点偏移（target）。
+ *
+ * 约定：`keys` 按 `at` 升序；循环运镜应在 0 与 1 处给出相同通道值，
+ * 插值器用周期三次 Hermite（Catmull-Rom 切线），首尾位置与速度都连续。
+ */
+export interface CameraMoveKey {
+  /** 归一化时间轴进度 0..1 */
+  at: number;
+  /** 推拉：机位距离倍率（<1 推近，>1 拉远；同时改变透视与视差） */
+  dolly?: number;
+  /** 环绕：方位角偏移（度；正值绕主体向右转） */
+  orbit?: number;
+  /** 升降：俯仰角偏移（度；正值抬高机位、更俯视） */
+  elevation?: number;
+  /** 注视点偏移（世界单位，相对预设注视点） */
+  target?: [number, number, number];
+  /** 变焦：视场角倍率（<1 长焦收窄、背景压缩，>1 广角） */
+  zoom?: number;
+  /** 荷兰角：画面绕视轴旋转（度；±1–2° 的轻微倾斜） */
+  roll?: number;
+}
+
+/**
+ * 次级呼吸运动：整数周期的正弦叠加在关键帧之上，让画面始终有「手持稳定器」的微动，
+ * 不会在关键帧附近出现完全静止的死区。`cycles` 必须为整数，循环才无缝。
+ */
+export interface CameraMoveBreathe {
+  cycles?: number;
+  phase?: number;
+  /** 相对 dolly 的振幅（如 0.006 = ±0.6% 距离） */
+  dolly?: number;
+  /** 方位角振幅（度） */
+  orbit?: number;
+  /** 俯仰角振幅（度） */
+  elevation?: number;
+  /** 画面旋转振幅（度） */
+  roll?: number;
+}
+
+/**
+ * 镜头内时间缓动：在关键帧样条采样之前重映射镜头局部时间。
+ * 样条两端切线已为零（镜头起停自然减速），缓动只用来改变镜头内部的节奏：
+ * - linear 匀速推进；in 慢起快收（蓄力）；out 快起慢收（滑行）；inOut 更柔的起停。
+ */
+export type CameraShotEase = 'linear' | 'in' | 'out' | 'inOut';
+
+/**
+ * 一个镜头（分镜）：在归一化区间 [from, to) 内使用自己的一组关键帧。
+ *
+ * 与连续运镜（`CameraMove.keys`）的区别：
+ * - 关键帧 `at` 是**镜头内局部进度** 0..1，而不是全片进度；
+ * - 相邻镜头在边界处**硬切**（相机直接落位，不做阻尼），像剪辑台上的镜头切换；
+ * - 每个镜头可以有自己的缓动与呼吸，因此可以在一段 30 秒的片子里组合
+ *   大远景推近、微距滑轨、跟拍升降、环绕、俯视、变焦（推拉变焦）等不同镜头语言。
+ */
+export interface CameraShot {
+  /** 镜头标识（调试 / 文档用） */
+  id?: string;
+  /** 归一化起点（含） */
+  from: number;
+  /** 归一化终点（不含；最后一个镜头含终点） */
+  to: number;
+  /** 镜头内关键帧，按 `at` 升序；缺 0 / 1 时由引擎用首尾帧补齐 */
+  keys: CameraMoveKey[];
+  /** 镜头内时间缓动，默认 linear（样条自身已含起停缓动） */
+  ease?: CameraShotEase;
+  /** 镜头专属呼吸；省略时沿用 CameraMove.breathe，传 null 关闭 */
+  breathe?: CameraMoveBreathe | null;
+}
+
+/**
+ * 一段循环运镜（导演的镜头设计）。
+ *
+ * 两种写法二选一：
+ * - `keys`：一条连续的循环样条（周期三次 Hermite，首尾位置与速度连续）；
+ * - `shots`：一组硬切的分镜镜头，每个镜头内部是一条起停柔和的样条。
+ * 两者都存在时以 `shots` 为准。`breathe` 是叠加在所有镜头之上的手持稳定器微动。
+ */
+export interface CameraMove {
+  keys?: CameraMoveKey[];
+  shots?: CameraShot[];
+  breathe?: CameraMoveBreathe;
+}
+
+/**
+ * 画面事件向声音层发出的抽象提示。
+ * 场景只描述「发生了什么」（露珠坠落 / 花瓣离枝 / 清音），
+ * 由引擎宿主转交给音频层决定怎么发声——场景不 import 任何音频模块。
+ */
+export type SceneCueKind = 'dew' | 'petal' | 'chime';
+
 /** 引擎注入给单个效果模块的隔离上下文，封装场景、相机、无障碍降噪与显存托管能力 */
 export interface SceneContext {
   scene: THREE.Scene;
@@ -116,6 +213,14 @@ export interface SceneContext {
   renderer: THREE.WebGLRenderer;
   /** 是否处于无硬件加速的软件光栅环境（如 SwiftShader），用于决定是否关闭多通道开销 */
   isSoftwareGl: boolean;
+  /**
+   * 共享环境贴图（PMREM）。
+   *
+   * 注意 three.js 的规则：材质只写 `envMapIntensity`、不设 `material.envMap` 时，
+   * 该值会被 `scene.environmentIntensity` 覆盖。需要独立控制反射强度的材质
+   * （如水珠）必须显式拿到这张贴图并赋给 `material.envMap`。
+   */
+  envMap: THREE.Texture;
   /** 系统是否开启减弱动态效果偏好，效果模块应据此收束呼吸/旋转幅度 */
   reducedMotion: boolean;
   /** 显存与通用资源托管器：支持自动追踪 Object3D 与任意自定义 defer 清理栈 */
@@ -134,6 +239,8 @@ export interface SceneContext {
   setFog(color: number | string | null, density?: number): void;
   /** 切换共享三点布光情绪基调，避免暖粉补光染色冷色调粒子特效 */
   setLightingMood(mood: LightingMood): void;
+  /** 向声音层发出画面事件提示（露珠坠落、花瓣离枝等）；未接入音频时为空操作 */
+  emitCue(kind: SceneCueKind, strength?: number): void;
   /**
    * 共享三点布光的只读快照。
    * 次表面散射、透光与边缘光需要真实的光向与光色；写死方向会在相机转动时失效。
@@ -157,6 +264,8 @@ export interface SceneModule {
   getTimelineSpec?(): SceneTimelineSpec;
   /** 声明主体取景框（可选）；返回后由共享相机按画布比例自动取景 */
   getSubjectFrame?(): SubjectFrame;
+  /** 声明本作品的循环运镜（可选）；省略时保持原有的轻微呼吸漂移 */
+  getCameraMove?(): CameraMove | null;
   /** 每帧渲染回调（elapsed 为时间轴当前秒数，delta 为步进间隔，timeline 提供阶段与归一化进度） */
   update(elapsed: number, delta: number, timeline?: TimelineSnapshot): void;
   /** 响应底部控制栏的实时参数变更 */

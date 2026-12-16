@@ -1,6 +1,6 @@
 ---
 name: Three.js Procedural Art
-description: Author and review real-time Three.js / WebGL procedural artworks, including botanical or object anatomy, PBR and subsurface materials, physically inspired motion, subject-aware camera framing, performance budgets, and structured generation prompts. Use when creating or refactoring a Luminaria-style 3D scene, improving realism, or writing the matching EffectDetail prompt.
+description: Author and review real-time Three.js / WebGL procedural artworks, including botanical or object anatomy, PBR and subsurface materials, physically inspired motion, subject-aware camera framing, performance budgets, and structured generation prompts. Use when creating or refactoring a Luminaria-style 3D scene, improving realism, or writing the matching SceneDetail prompt.
 ---
 
 # Three.js Procedural Art
@@ -11,24 +11,24 @@ same object that the code actually builds.
 
 ## What this skill is for
 
-- Building or extending a Three.js effect under `src/scenes/<id>/`.
+- Building or extending a Three.js scene under `src/scenes/<id>/`.
 - Making a procedural subject feel anatomically or structurally complete.
 - Improving material, lighting and motion realism without adding external assets.
 - Adding subject-aware responsive framing.
-- Writing or reviewing a structured generation prompt for an effect.
-- Auditing an existing effect for the "only the hero part is finished" problem.
+- Writing or reviewing a structured generation prompt for a scene.
+- Auditing an existing scene for the "only the hero part is finished" problem.
 
 ## What this skill is not for
 
 - Generating arbitrary 3D models from text at runtime.
 - Full rigid-body or fluid simulation.
-- Replacing the project's `EffectModule`, `effectsRegistry`, `EffectDetail`, or
+- Replacing the project's `SceneModule`, `scenesRegistry`, `SceneDetail`, or
   `SubjectFrame` contracts.
 - Writing marketing copy disconnected from implementation.
 
 ## The four layers
 
-Treat every effect as four separate concerns. Do not collapse them into one
+Treat every scene as four separate concerns. Do not collapse them into one
 "make it look better" pass.
 
 | Layer | Question | Owner |
@@ -39,6 +39,21 @@ Treat every effect as four separate concerns. Do not collapse them into one
 | Framing | How is the subject seen at every viewport? | camera / SubjectFrame |
 
 A prompt is derived from the same four layers, not invented afterwards.
+
+## First decision: physical subject or field subject
+
+Before using any of the four layers, classify the artwork:
+
+- **Physical subject** (tiger, peony, oak): the goal is a believable object.
+  Anatomy, PBR/subsurface, textures and real lighting are mandatory. A contour
+  is a fitting target for SDF or anatomy.
+- **Field subject** (memory-tree, beams, particle clouds): the goal is a
+  distribution of light. The contour is a mask/envelope/density field;
+  particle topology, additive emission and timeline energy are the craft.
+  Bark grain, Lambert shading and literal roots are the wrong toolkit here.
+
+Do not mix the two. If the scene is a field subject, skip the anatomy and
+material-realism steps below and read `src/scenes/memory-tree/` instead.
 
 ## Workflow
 
@@ -79,12 +94,19 @@ shared wind field over a physics engine. Define:
 - dew adhesion and optional runoff;
 - reduced-motion and software-GL fallbacks.
 
-### 5. Add subject-aware framing
+### 5. Add subject-aware framing and a camera move
 
 Read `references/framing-performance.md`. Declare a `SubjectFrame` when the
 composition should adapt to portrait, square or ultrawide viewports. Move the
 camera; never scale the world object to fake responsiveness. Presets may opt out
 of containment for intentional macro crops.
+
+If everything in the frame moves except the lens, the piece is a still life.
+Declare `getCameraMove()` as keyframed **offsets relative to the preset pose**
+(dolly, orbit, elevation, zoom, roll, target) so the lens has an arc: establish,
+approach, glide, crane, release. Keep the start key equal to the end key, sample
+by timeline progress (scrub = scrub, pause = freeze), keep roll ≤ ~1.5°, and
+yield to the user on any drag.
 
 ### 6. Generate the prompt from the brief
 
@@ -102,6 +124,7 @@ Use `references/qa-checklist.md`. Capture at least:
 
 - a landscape screenshot and a portrait screenshot;
 - a close-up of the hero part and a wider view of the whole subject;
+- ~6 progress stops of the camera move when the scene declares one;
 - a performance sanity check;
 - the final prompt Markdown;
 - `npm run typecheck` and `npm run build` when this repository is involved.
@@ -128,7 +151,7 @@ Use `references/qa-checklist.md`. Capture at least:
 | `references/object-anatomy.md` | Defining or auditing parts and their hierarchy |
 | `references/materials-lighting.md` | Choosing materials, textures and lighting |
 | `references/physical-motion.md` | Adding wind, springs, collisions or dew motion |
-| `references/framing-performance.md` | Adding responsive framing or checking budgets |
+| `references/framing-performance.md` | Adding responsive framing, a camera move, or checking budgets |
 | `references/prompt-contract.md` | Writing or reviewing the structured prompt |
 | `references/visual-quality-standard.md` | Auditing form, materials, optics, motion and art direction |
 | `references/luminaria-integration.md` | Working inside this repository's contracts |
@@ -141,11 +164,19 @@ Templates:
 
 ## Luminaria quick map
 
-- Effect contract: `src/types/effect.ts`
-- Registry: `src/registry/effectsRegistry.ts`
-- Detail and prompt data: `src/registry/effectDetails.ts`
-- Camera framing: `src/engine/CameraController.ts`
-- Peony case study: `src/scenes/peony-glow/`
-- Prompt formatter: `src/utils/effectPrompt.ts`
+Current architecture is three layers with one-way dependency:
+`src/subjects/` (what a thing is) → `src/effects/` (how it is seen) →
+`src/scenes/` (this artwork). Subjects must not import effects or scenes.
 
-Read `references/luminaria-integration.md` before changing a registered effect.
+- Scene contract (SceneModule / SceneDetail / SubjectFrame): `src/types/scene.ts`
+- Registry: `src/registry/scenesRegistry.ts` (`SCENES_REGISTRY`)
+- Detail and prompt data: `src/registry/sceneDetails.ts` (`SCENE_DETAILS`)
+- Camera framing: `src/engine/CameraController.ts`
+- Prompt formatter: `src/utils/scenePrompt.ts`
+- Case studies: `src/scenes/peony-glow/`, `src/scenes/memory-tree/`
+- Subject library: `src/subjects/` (`flora/`, `fauna/`, `_shared/`)
+
+For a subject whose form comes from a reference image, also read the
+`contour-driven-subject` skill.
+
+Read `references/luminaria-integration.md` before changing a registered scene.

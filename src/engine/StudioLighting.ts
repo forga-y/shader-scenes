@@ -35,6 +35,24 @@ interface MoodPalette {
   rimIntensity: number;
   underColor: number;
   underIntensity: number;
+  /**
+   * 环境贴图（RoomEnvironment PMREM）的整体强度。
+   *
+   * RoomEnvironment 是高动态摄影棚环境，辐照度远高于方向光在物理单位下的贡献。
+   * 强度为 1 时它是**全向平光**，会把主体的受光面/背光面抹平——对需要方向感的
+   * 暗调作品尤其致命。省略时为 1，旧 mood 行为不变。
+   */
+  envIntensity?: number;
+  /**
+   * 灯位属于 mood 的一部分，而不是全局常量。
+   *
+   * 只改颜色和强度、灯位固定，等于所有 mood 共用同一个布光几何：
+   * 主光若落在相机轴附近，主体就是平光——再多的调色也救不回来。
+   * 省略时回落到 `STUDIO_LIGHT_POSITIONS`，旧 mood 无需改动。
+   */
+  keyPosition?: [number, number, number];
+  rimPosition?: [number, number, number];
+  underPosition?: [number, number, number];
 }
 
 const MOOD_PRESETS: Record<LightingMood, MoodPalette> = {
@@ -84,19 +102,33 @@ const MOOD_PRESETS: Record<LightingMood, MoodPalette> = {
   },
   /**
    * 丝绒暗夜：为暗调暖色花卉（牡丹/玫瑰）设计。
-   * 主光强度压低，让花瓣中段保留细节；轮廓光与底光使用暖色，
-   * 让暗面从背景中分离出来，避免“贴黑纸”的廉价感。
+   *
+   * 不是「主光打亮半边脸」的棚拍，而是逆光花卉的经典布光：
+   * - 暖色主光在主体右后方，对经典机位与侧逆光机位都是**背光**，
+   *   负责勾出亮边、并在薄瓣上透出暖色透射光；
+   * - 冷色轮廓光放在左前方，只给暗面与叶片一点冷调补光。
+   *   强度必须压得很低：冷光里的绿/蓝分量打在深红花瓣上会迅速去饱和，
+   *   把背光侧打成灰粉色——暗面的层次应该交给透射光，而不是补光。
+   *
+   * 环境贴图压到 0.13：RoomEnvironment 辐照度极高，保持 1 时它是全向平光，
+   * 方向光再怎么调也建立不起明暗。方向光强度按物理单位给足。
    */
   'velvet-nocturnal': {
     sky: 0x7a8fc4,
     ground: 0x15070f,
-    hemiIntensity: 0.28,
-    keyColor: 0xfff4eb,
-    keyIntensity: 1.45,
-    rimColor: 0x9db4ff,
-    rimIntensity: 1.55,
+    hemiIntensity: 0.36,
+    keyColor: 0xffe0bd,
+    keyIntensity: 5.0,
+    rimColor: 0xa89bff,
+    rimIntensity: 0.18,
     underColor: 0xff9d6e,
-    underIntensity: 0.28,
+    underIntensity: 0.32,
+    envIntensity: 0.13,
+    // 主光压得较低（仰角约 21°）：逆光才能水平穿过花瓣，
+    // 让薄瓣透出暖色，而不是只照亮花瓣的上表面
+    keyPosition: [4.6, 2.6, -4.8],
+    rimPosition: [-4.8, 3.2, 3.8],
+    underPosition: [1.2, -4.0, 2.8],
   },
 };
 
@@ -174,6 +206,7 @@ export function setupStudioLighting(
 
   const setMood = (mood: LightingMood) => {
     const spec = MOOD_PRESETS[mood];
+    scene.environmentIntensity = spec.envIntensity ?? 1;
     hemiLight.color.setHex(spec.sky);
     hemiLight.groundColor.setHex(spec.ground);
     hemiLight.intensity = spec.hemiIntensity;
@@ -183,6 +216,28 @@ export function setupStudioLighting(
     rimLight.intensity = spec.rimIntensity;
     underLight.color.setHex(spec.underColor);
     underLight.intensity = spec.underIntensity;
+
+    // 灯位随 mood 切换；方向快照原地更新，材质 uniform 持有的是同一份引用
+    if (spec.keyPosition) {
+      keyLight.position.set(...spec.keyPosition);
+      snapshot.keyDirection.copy(keyLight.position).normalize();
+    } else {
+      keyLight.position.copy(STUDIO_LIGHT_POSITIONS.key);
+      snapshot.keyDirection.copy(STUDIO_LIGHT_DIRECTIONS.key);
+    }
+    if (spec.rimPosition) {
+      rimLight.position.set(...spec.rimPosition);
+      snapshot.rimDirection.copy(rimLight.position).normalize();
+    } else {
+      rimLight.position.copy(STUDIO_LIGHT_POSITIONS.rim);
+      snapshot.rimDirection.copy(STUDIO_LIGHT_DIRECTIONS.rim);
+    }
+    if (spec.underPosition) {
+      underLight.position.set(...spec.underPosition);
+    } else {
+      underLight.position.copy(STUDIO_LIGHT_POSITIONS.under);
+    }
+
     snapshot.keyColor.copy(keyLight.color);
     snapshot.rimColor.copy(rimLight.color);
   };

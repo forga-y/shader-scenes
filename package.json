@@ -7,6 +7,8 @@
     "dev": "vite --port=3009",
     "build": "tsc && vite build",
     "typecheck": "tsc --noEmit",
+    "fit": "node scripts/fit-subject.mjs --subject tiger",
+    "extract": "node scripts/extract-contour.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
