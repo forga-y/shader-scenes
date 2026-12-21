@@ -1,6 +1,8 @@
 # Gaussian-Splat-Lite 研究笔记
 
 > 参考仓库：<https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite>
+> 在线示例：<https://gaussian-splat-lite.vercel.app/examples/#basic-viewer> · 文档：<https://gaussian-splat-lite.vercel.app/docs/> · 转换器：<https://gaussian-splat-lite.vercel.app/converter/>
+> 示例清单与地址索引：见 [`README.md`](README.md)（参考研究清单）
 > 本地位置：`research/Gaussian-Splat-Lite`（`git clone --depth 1`，`is-shallow-repository = true`）
 > 版本 / 提交：`v1.11.1`（npm `gaussian-splat-lite`）/ `36731fd`（2026-11-28，`chore(release): 1.11.1`）
 > 许可：Apache-2.0（`LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES.md`；含 Spark / SuperSplat 的 MIT 衍生部分）
@@ -277,7 +279,7 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 
 ## 14. 全局源码审查：可复用的效果、技巧与工程规范（2026-12-22）
 
-把上游 `main`（提交 `f2e9f70`，发布版 2.0.0）完整检出到 `D:/tmp/gsl-main` 后，逐个审查了 21 个示例（`examples/examples/*`）与核心库（`src/{rendering,loaders,data,runtime,...}`）。结论分三档：**A = 算法可直接移植且本项目已有对应插槽；B = 思路值得借但要按本项目管道重写；C = 必须依赖 GSL/WebGPU，只能作为设计参考**。所有 A/B 项都**不需要**升级 three 或引入 3DGS 渲染器。
+把上游 `main`（提交 `f2e9f70`，发布版 2.0.0）完整检出到 `D:/tmp/gsl-main` 后，逐个审查了 20 个示例（`examples/examples/*`，另有一个 `shared/` 公共目录）与核心库（`src/{rendering,loaders,data,runtime,...}`）。结论分三档：**A = 算法可直接移植且本项目已有对应插槽；B = 思路值得借但要按本项目管道重写；C = 必须依赖 GSL/WebGPU，只能作为设计参考**。所有 A/B 项都**不需要**升级 three 或引入 3DGS 渲染器。
 
 ### 14.1 A 档：可直接移植到现有 `effects/` / `subjects/`
 
