@@ -331,7 +331,7 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 
 1. **先做 A 档的噪声贴图与地形图**：这两个是其它效果的地基。放在 `subjects/flora/shared/`，不引入依赖，测试方式是复用 `npm run typecheck` + 现有场景同帧对照。
 2. **再把 wakeField 与草叶弧线接到 wind-maple**：这是最有可见收益的一项（指针拨草 + 更真实的倒伏）。wakeField 已完成落地，见 14.6；草叶弧线仍待做。
-3. **薄膜干涉色 + rollOff 加到玻璃瓶/露珠**：改动小、视觉明确，可以复用 `particle-fountain` 的星瓶与 `mud-and-skylight` 的露珠。
+3. **薄膜干涉色 + rollOff**：已在 `particle-fountain` 星瓶玻璃上落地，见 14.7；露珠仍保持光学水珠，不叠彩虹膜。
 4. **可逆光轨只在新场景需要时才做**：`createParticleRibbonTrails.ts` 现有实现未必需要重写，先确认缺口。
 5. **规范项直接并入 `AGENTS.md` 的"Editing discipline"**：只吸收 1、2、5、6 四条，避免文档膨胀。
 
@@ -349,5 +349,12 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 4. 细线草叶在远景里占像素很少，只压暗草色几乎读不出轨迹。地面材质复用同一组 wake uniforms 做一档轻压暗后，慢速悬停笔画的尾迹区相对对照区为 −21/−22/−11 RGB，对照区仅 +1；快速掠过仍会很淡，这是弹簧本来就会回落的正常结果。
 
 **验证**：`npm run typecheck`、`npm run build`、`wm-loopdiff.mjs`（mean 0 / changedPct 0）、悬停笔画前后截图与区域取色均通过；调试探针与全局调试导出已移除，验证脚本留在 `D:/tmp/`。
+
+### 14.7 草叶弧线、高光滚降与薄膜色落地（2026-12-22）
+
+- **草叶弧线弯曲**：`src/subjects/flora/meadow/index.ts` 的 `BLADE_VERTEX` 改成按叶高弧长积分曲率，取参考 `createGrassModifier()` 的 `angle / straight / slide / rise` 四项；根部固定，切向旋转到 1.46 rad 后继续直行，wake 仍投影到 `windDir / sideDir` 坐标系。同帧截图确认草层完整、姿态更连续，没有出现整片同角度倒伏。
+- **`rollOff`**：直接落在 `src/subjects/objects/starBottle/index.ts` 的 `GLASS_FRAGMENT`，`over = max(c-0.85,0)`、`min(c,0.85)+over/(over/0.15+1)`；没有新建 `display.ts` helper，因为目前只有一个真实消费者。
+- **薄膜干涉色**：同在星瓶前壁，移植 `thinFilm()` 的厚度递减、双正弦涡旋、`n=1.33` 掠射角修正；`uProgress` 作为膜厚相位，闭环 p=0/p=1 仍相等。只在 `uBack=0` 的掠射边叠 0.1 强度，露珠不叠彩虹膜——水珠的光学结构不该被肥皂膜色污染。
+- **结构与编码习惯**：上游的「工厂返回显式 `dispose()` 句柄」「模块入口只导出公共工厂与类型」「不为测试加专用导出」「捕获/数据纹理显式写清 UV 与色彩契约」「交互变化显式请求一帧」已经补进根级 `AGENTS.md` 的 `Lifecycle and boundary conventions`。格式化规则（双引号、字典序导入）没有照搬：本项目跟随现有 formatter，避免无收益的大量 diff。
 
 审查基线：上游 `main` = `f2e9f70`（v2.0.0），本地研究仓库 checkout = `36731fd`（v1.11.1）。A/B 项的源码路径以 `D:/tmp/gsl-main` worktree 为准；该 worktree 与 `research/` 一样是本地参考，不入库。

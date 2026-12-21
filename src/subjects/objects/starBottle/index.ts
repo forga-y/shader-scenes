@@ -175,11 +175,32 @@ const GLASS_FRAGMENT = /* glsl */ `
   uniform float uLevelY;
   uniform float uPressure;
   uniform float uEcho;
+  uniform float uProgress;
   uniform float uBack;
 
   varying vec3 vNormalW;
   varying vec3 vViewDirW;
   varying vec3 vLocal;
+
+  const float WM_PI = 3.14159265;
+
+  // water-simulation/display.js rollOff：亮部软滚降，不硬截断
+  vec3 wmRollOff(vec3 c) {
+    vec3 over = max(c - 0.85, 0.0);
+    return min(c, 0.85) + over / (over / 0.15 + 1.0);
+  }
+
+  // bubble-portals/bubble/filmColor.js thinFilm：
+  // 膜厚向顶端减薄，双正弦涡旋携带色带；折射角用 n=1.33 修正。
+  vec3 wmThinFilm(vec3 n, float facing, float age) {
+    float swirl = sin(dot(n, vec3(2.1, 3.3, -1.7)) * 2.4 + age * 0.6) * 0.6
+                + sin(dot(n, vec3(-3.1, 1.2, 2.6)) * 3.1 - age * 0.8) * 0.4;
+    float thickness = n.y * -0.17 + 0.43 + swirl * 0.07;
+    float cosine = sqrt(max(0.0, 1.0 - (1.0 - facing * facing) / 1.769));
+    float path = thickness * cosine * 2.66;
+    vec3 wave = sin(vec3(path) / vec3(0.65, 0.53, 0.45) * WM_PI);
+    return wave * wave;
+  }
 
   void main() {
     vec3 n = normalize(vNormalW);
@@ -208,6 +229,12 @@ const GLASS_FRAGMENT = /* glsl */ `
     col += uRim * streak * 0.06 * (1.0 - uBack);
     col += uSea * below * (0.04 + 0.16 * uPressure) * (0.3 + 0.7 * fres);
     col += uRim * lip * (0.05 + 0.12 * uPressure + 0.25 * uEcho);
+
+    // 只在前壁掠射边保留一层极淡的皂膜色；后壁不叠，避免把瓶身染成彩虹
+    // 10π：*0.6 走 3 圈、*0.8 走 4 圈，p=0/p=1 逐项相等
+    vec3 film = wmThinFilm(n, ndv, uProgress * 31.4159265);
+    col += uRimColor * film * fres * (1.0 - uBack) * 0.1;
+    col = wmRollOff(col);
 
     float a = clamp(
       0.025 + fres * mix(0.28, 0.16, uBack)

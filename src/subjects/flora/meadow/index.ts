@@ -320,8 +320,8 @@ const BLADE_VERTEX = /* glsl */ `
 
     float drive;
     vec2 bend = wmGrassBend(aRoot.xz, uPhase, uWind, drive);
-    // 指针尾迹：把地面弹簧位移叠加到草叶倒伏方向，根部固定。
-    // 系数 9.4 与参考 storm-meadow/wind.js 的 pressed.mul(9.4) 对齐；
+    // 指针尾迹：把地面弹簧位移叠加到草叶曲率，根部固定。
+    // 9.4 对齐参考 storm-meadow/wind.js 的 pressed.mul(9.4)；
     // 被压住的草同时失去原有风摆，避免尾迹被全局风淹没。
     vec2 wakeUv = (aRoot.xz - uWakeOrigin) / uWakeSpan;
     vec2 wake = vec2(0.0);
@@ -329,28 +329,25 @@ const BLADE_VERTEX = /* glsl */ `
       wake = (texture2D(uWakeMap, wakeUv).rg - vec2(128.0 / 255.0)) * (255.0 / 127.0);
     }
     float wakeFlat = min(length(wake) * 3.0, 1.0);
-    bend *= 1.0 - wakeFlat * 0.92;
-    // 绕垂直风向的水平轴倒伏，再绕风向轴轻微侧扭。
-    // wake 场存世界 x/z，先投影到风向/侧风坐标系再叠加。
+    // wake 场存世界 x/z，先投影到风向/侧风坐标系再叠加曲率。
     vec2 windDir = normalize(vec2(0.978, 0.21));
     vec2 sideDir = vec2(-windDir.y, windDir.x);
-    float wakeAlong = dot(wake, windDir);
-    float wakeAcross = dot(wake, sideDir);
-    float angle = clamp(bend.x + wakeAlong * 9.4 * t, -1.46, 1.46);
-    float crossA = clamp(bend.y + wakeAcross * 9.4 * t, -1.2, 1.2);
-    float aAlong = dot(local.xz, windDir);
-    float aAcross = dot(local.xz, sideDir);
-    float ca = cos(angle), sa = sin(angle);
-    float aAlong2 = aAlong * ca + local.y * sa;
-    float h2 = local.y * ca - aAlong * sa;
-    float cb = cos(crossA), sb = sin(crossA);
-    float aAcross2 = aAcross * cb + h2 * sb;
-    float h3 = h2 * cb - aAcross * sb;
-    vec3 world = aRoot + vec3(
-      aAlong2 * windDir.x + aAcross2 * sideDir.x,
-      h3,
-      aAlong2 * windDir.y + aAcross2 * sideDir.y
-    );
+    vec2 curveXZ = windDir * (bend.x + dot(wake, windDir) * 9.4)
+                 + sideDir * (bend.y + dot(wake, sideDir) * 9.4);
+    curveXZ *= 1.0 - wakeFlat * 0.92;
+
+    // 参考 createGrassModifier：沿叶高的弧长积分，而不是整根刚性旋转。
+    // 切向旋转到 1.46rad 后继续直行，叶根保持固定、叶长不由平移凭空拉长。
+    float curveLength = length(curveXZ);
+    float curvature = curveLength * 2.2;
+    vec2 way = curveXZ / max(curveLength, 1e-4);
+    float arc = aHeight * t;
+    float angle = min(curvature * arc, 1.46);
+    float invCurvature = 1.0 / max(curvature, 1e-4);
+    float straight = max(0.0, arc - angle * invCurvature);
+    float slide = (1.0 - cos(angle)) * invCurvature + straight * sin(angle);
+    float rise = sin(angle) * invCurvature + straight * cos(angle);
+    vec3 world = aRoot + local + vec3(way.x * slide, rise - arc, way.y * slide);
 
     vT = t;
     vAlong = angle;

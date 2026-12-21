@@ -86,6 +86,29 @@ it.
 3. Will a second scene or subject actually import it with different parameters?
    If not, keep it private to its scene.
 
+### Lifecycle and boundary conventions
+
+Borrowed from the reference project's module discipline; these are contracts,
+not style preferences:
+
+- Every factory returns a small handle: public fields/actions plus an explicit
+  `dispose()`. Resources created inside the factory (geometries, materials,
+  textures, event listeners, render targets) are owned by that handle and
+  released there. Do not rely on GC or on the scene to clean them up.
+- Module entry files export the factory and its public types. Helpers, shader
+  strings and generated tables stay private to the module. Never add a
+  test-only export; validation scripts live in `D:/tmp/`.
+- Interactive state changes request a frame explicitly instead of being polled
+  every frame. A disabled cue, pointer effect or post layer must not be
+  evaluated in `update()`.
+- Data textures and captured textures document their coordinate and colour
+  contract at creation: UV origin/flip, byte alignment, colour space and
+  decoding formula. A default that happens to work on one backend is not a
+  contract.
+- Keep shader strings next to the uniforms they feed. Promote a GLSL helper to
+  a shared file only when a second real consumer exists; until then it stays
+  in the material that uses it.
+
 ## Two subject tracks — decide before modelling
 
 Never apply one track's toolkit to the other.
