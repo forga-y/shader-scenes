@@ -12,6 +12,7 @@
 | 2026-12-22 | `tileNoise` 接 `mistBank` **暂不做** | 会让 memory-tree / plum-rain / wind-maple 三个已完成场景的雾同时变样，需三份同帧对照；收益（更细腻、更省）当前不紧迫 |
 | 2026-12-22 | 四通道地形图暂不接 `wind-maple` | `floorY` 太平缓：太阳 15°–75° 下 G 恒为 1、B 0.92–1、A≈1，接上无可见收益；等有真实高差的场景再消费 |
 | 2026-12-22 | 参考研究清单放 `docs/research/README.md` | 根目录 `research/` 被 `.gitignore` 排除不入库，清单必须入库才能跨会话保留 |
+| 2026-12-22 | 参考项目**只借效果、不搬场景**；新作品一律先写创作母本再实现 | 参考示例是技术演示（第一人称穿泡、实验台浮鸭、给点云涂色），题材不合画廊气质；本项目标准是 30s 八幕因果闭环，母本是唯一事实来源 |
 
 ## 待办：参考示例复用（Gaussian-Splat-Lite → Luminaria）
 
@@ -32,6 +33,24 @@
 | — | `tileNoise` → `mistBank` | 已落地模块 `tileNoise.ts` | 逐片元 fbm 换成 mipmap 噪声贴图，三场景共用 | `effects/atmosphere/mistBank.ts` | 搁置（见决策记录） |
 
 **不做 / 仅参考**：`basic-viewer`、`rad`、`lcc2`、`streaming-sog`、`3d-tiles`（点云查看器与 GIS 流式，与程序化画廊无关）；`blind-data`、`clipping`、`neural-denoising`、`chromatic-trip`、`depth-of-field`、`interactive-deform`（仅 TSL 效果参考或完全不适用）；`bubble-portals` 的传送门漫游（薄膜色已落地）。
+
+## 待办：新作品构思（脚本先行）
+
+原则：**先定题材与故事，再决定用哪些效果**；效果从已落地模块和上面「参考示例复用」表里挑，脚本 §4 效果规格逐项标注「复用已落地 / 移植参考 / 新写」。不从效果反推题材硬凑。
+
+流程（复用现有 `skills/scene-script/`，不新造）：
+
+1. **候选概念**：每个方向先写一句话「拍什么关系/变化」+ 内核 + 可复用效果清单，一次出 2–3 个比稿，选定后再展开。
+2. **母本**：`skills/scene-script`（`--brief`）生成 `docs/creative/<scene-id>.md`（故事 / 寓意 / 因果链 / 效果规格 / 八幕 / 逐帧表 / 帧精确锚点 / 验收清单），跑 `check_script.py` 通过。
+3. **技术文档与实现**：母本定稿后才写 `docs/scenes/<scene-id>/` 与代码，改画面同步 registry / sceneDetails / 母本三处。
+
+| 候选效果簇 | 可复用效果 | 题材方向 | 状态 |
+| :--- | :--- | :--- | :--- |
+| 风暴草甸簇 | 体积风暴云与云隙光、波谱海面、草浪与草叶受光、`wakeField`、`tileNoise`、地形图 | 待构思（需有真实高差才能喂饱地形图） | 待构思 |
+| 可逆光轨簇 | `reveal` 按弧长播种光轨 + 三层辉光；已落地 `wakeField`、镜面捕获 | 待构思 | 待构思 |
+| 浅水与浮物簇 | `water-simulation` 浅水求解器、折射吸收、`rollOff`、`planarMirror` | 待构思 | 待构思 |
+| 玻璃与折射簇 | `glass-refraction` 背景捕获 + 透射；已落地薄膜色、`rollOff` | 待构思 | 待构思 |
+| 粒子形态转换簇 | `particle-morph` 配对纹理 + 剥离 + 收缩成尘 | 待构思 | 待构思 |
 
 ## 待办：作品与工程
 
