@@ -69,6 +69,7 @@ export * from './atmosphere/waterMist';
 export * from './light/tyndallShafts';
 export * from './particles/beamDust';
 export * from './atmosphere/mirrorPool';
+export * from './atmosphere/planarMirror';
 export * from './particles/rainStreaks';
 export * from './atmosphere/overcastNightSky';
 export * from './particles/lightPlume';

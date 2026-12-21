@@ -272,6 +272,11 @@ export interface SceneModule {
   getCameraMove?(): CameraMove | null;
   /** 每帧渲染回调（elapsed 为时间轴当前秒数，delta 为步进间隔，timeline 提供阶段与归一化进度） */
   update(elapsed: number, delta: number, timeline?: TimelineSnapshot): void;
+  /**
+   * 相机更新后、主渲染前的可选钩子。用于离轴镜像捕获等需要「本帧最终机位」的
+   * 离屏渲染；禁止在这里改时间轴或场景结构。
+   */
+  beforeRender?(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void;
   /** 响应底部控制栏的实时参数变更 */
   setParam(key: string, value: SceneParamValue): void;
   /** 响应光影配色方案切换（可选） */

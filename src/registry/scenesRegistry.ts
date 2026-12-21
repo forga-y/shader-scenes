@@ -284,7 +284,13 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     category: 'botanical',
     categoryLabel: '东方意境粒子',
     year: '2026',
-    techStack: ['Three.js', 'Instanced Blossoms', 'GLSL Mirror Water', 'Analytic Ripples'],
+    techStack: [
+      'Three.js',
+      'Instanced Blossoms',
+      'Off-axis Planar Reflection',
+      'GLSL Mirror Water',
+      'Analytic Ripples',
+    ],
     coverImage: '/assets/images/effect_plum_rain_cover.jpg',
     cursor: 'ripple',
     description:
@@ -292,8 +298,8 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     highlights: [
       '108 朵实例化五瓣梅：薄瓣双面透光、淡绯瓣缘、暖金花蕊，整朵翻转离枝、落水后一直漂浮并从水面归位',
       '落点与星位分离：花落在枝位正下方的水面并随水流漂散，星亮在按当前机位算出的镜像落点，108 颗星自然排成枝形',
-      'GLSL 镜面水池 + 18 槽位解析涟漪：落花涟漪从真实落点撕碎倒影，雨点雨纹小如溅点并随距离淡出，点击 / 轻拂水面惊澜',
-      '可复用氛围层（镜面水池 / 雨丝 / 阴夜天幕）与四套配色（藏青夜梅 / 青瓷霜雪 / 朱砂墨韵 / 月白素影）',
+      '离轴平面镜捕获 + GLSL 镜面水池：镜面矩形作为反射相机近平面，倒影按水面世界坐标贴合物体；18 槽位解析涟漪从真实落点撕碎倒影，雨纹小如溅点并随距离淡出',
+      '可复用氛围层（离轴平面镜 / 镜面水池 / 雨丝 / 阴夜天幕）与四套配色（藏青夜梅 / 青瓷霜雪 / 朱砂墨韵 / 月白素影）',
     ],
     detail: SCENE_DETAILS['plum-rain'],
     palettes: PLUM_PALETTES,

@@ -53,6 +53,12 @@ export interface MirrorPoolOptions extends MirrorPoolPalette {
   size?: number;
   /** 时间轴总时长（秒），用于把涟漪寿命换算成进度 */
   duration?: number;
+  /** 可选：planarMirror 捕获的离轴反射纹理（线性空间，镜面局部 UV） */
+  reflection?: THREE.Texture;
+  /** (centerX, centerZ, width, height)，默认 [0, 0, size, size] */
+  reflectionRect?: readonly [number, number, number, number];
+  /** 反射混入强度；无 reflection 时自动为 0 */
+  reflectionStrength?: number;
   name?: string;
 }
 
@@ -122,6 +128,9 @@ const FRAGMENT = (slots: number) => /* glsl */ `
   uniform float uStability;
   uniform float uHalfSize;
   uniform float uWaterY;
+  uniform sampler2D uReflection;
+  uniform float uReflectionStrength;
+  uniform vec4 uReflectionRect;
   uniform vec4 uRipples[${slots}];
   varying vec3 vWorld;
 
@@ -164,6 +173,22 @@ const FRAGMENT = (slots: number) => /* glsl */ `
     vec3 col = mix(uDeep, uFar, clamp(smoothstep(1.2, 12.0, radial) * 0.8 + grazing * 0.3, 0.0, 1.0));
     col = mix(col, uSky, grazing * 0.4);
     col *= 1.0 + wob * (0.14 + 0.3 * (1.0 - uStability));
+
+    // 离轴反射：把水面世界坐标映射回镜面局部 UV，涟漪只轻微扰动 UV。
+    // u 取反对应参考实现的 repeat.x = -1；v 沿世界 -z 增大，与捕获相机 up 一致。
+    if (uReflectionStrength > 0.001) {
+      vec2 reflUv = vec2(
+        (p.x - uReflectionRect.x) / uReflectionRect.z + 0.5,
+        (uReflectionRect.y - p.y) / uReflectionRect.w + 0.5
+      );
+      reflUv.x = 1.0 - reflUv.x;
+      vec2 reflWob = vec2(wob, poolFbm(p * 1.7 + vec2(cos(ph), sin(ph)) * 0.12) - 0.5);
+      reflUv += reflWob * (0.004 + 0.018 * (1.0 - uStability));
+      float inside = step(0.0, reflUv.x) * step(reflUv.x, 1.0)
+                   * step(0.0, reflUv.y) * step(reflUv.y, 1.0);
+      vec3 reflection = texture2D(uReflection, clamp(reflUv, vec2(0.001), vec2(0.999))).rgb;
+      col = mix(col, reflection, uReflectionStrength * inside * (0.28 + 0.72 * grazing) * uClarity);
+    }
 
     // ---- 解析涟漪：落花涟漪（0–11）+ 互动涟漪（12–17）----
     // 细而碎的银线：环很窄、带一点周向断续，多圈相遇直接相加
@@ -257,6 +282,9 @@ export function createMirrorPool(options: MirrorPoolOptions): MirrorPoolLayer {
     throw new Error(`mirrorPool requires ${MIRROR_POOL_RIPPLES} ripple slots, got ${slots.length}`);
   }
 
+  const neutralReflection = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  neutralReflection.needsUpdate = true;
+  const reflectionRect = options.reflectionRect ?? [0, 0, size, size];
   const uniforms = {
     uDeep: { value: new THREE.Color(options.deepColor) },
     uFar: { value: new THREE.Color(options.farColor) },
@@ -270,6 +298,18 @@ export function createMirrorPool(options: MirrorPoolOptions): MirrorPoolLayer {
     uStability: { value: 0.86 },
     uHalfSize: { value: size * 0.5 },
     uWaterY: { value: waterY },
+    uReflection: { value: options.reflection ?? neutralReflection },
+    uReflectionStrength: {
+      value: options.reflection ? (options.reflectionStrength ?? 0.32) : 0,
+    },
+    uReflectionRect: {
+      value: new THREE.Vector4(
+        reflectionRect[0],
+        reflectionRect[1],
+        reflectionRect[2],
+        reflectionRect[3],
+      ),
+    },
     uRipples: options.ripples,
   };
 
@@ -401,6 +441,7 @@ export function createMirrorPool(options: MirrorPoolOptions): MirrorPoolLayer {
   const dispose = (): void => {
     geometry.dispose();
     material.dispose();
+    neutralReflection.dispose();
   };
 
   return {

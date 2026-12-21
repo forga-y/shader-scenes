@@ -3,9 +3,11 @@ import {
   createMirrorPool,
   createMistBank,
   createOvercastNightSky,
+  createPlanarMirror,
   createRainStreaks,
   type EffectLayer,
   type MirrorPoolLayer,
+  type PlanarMirror,
   type OvercastNightSkyLayer,
   type RainStreaksLayer,
 } from '../../effects';
@@ -130,6 +132,8 @@ export class PlumRainEffect implements SceneModule {
   private arrangement: PlumArrangement | null = null;
   private stars: PlumStars | null = null;
   private pool: MirrorPoolLayer | null = null;
+  private planarMirror: PlanarMirror | null = null;
+  private reflectionHidden: THREE.Object3D[] = [];
   private rain: RainStreaksLayer | null = null;
   private sky: OvercastNightSkyLayer | null = null;
   private mist: EffectLayer<THREE.Mesh> | null = null;
@@ -198,6 +202,16 @@ export class PlumRainEffect implements SceneModule {
     context.disposables.trackObject(sky.object);
     context.disposables.defer(() => sky.dispose());
 
+    // ---- 效果：离轴平面镜捕获（水面反射的基底，不替换现有镜像克隆） ----
+    const planar = createPlanarMirror({
+      waterY: 0,
+      width: 46,
+      height: 46,
+      resolution: context.isSoftwareGl ? 512 : 1024,
+    });
+    this.planarMirror = planar;
+    context.disposables.defer(() => planar.dispose());
+
     // ---- 效果：墨色镜池（水面 + 解析涟漪 + 雨纹） ----
     // 落花涟漪落在花瓣自己的水面落点（花位正下方、让开瓶与岸石），不随镜头移动
     const landing = new THREE.Vector3();
@@ -219,11 +233,16 @@ export class PlumRainEffect implements SceneModule {
       farColor: palette.waterFar,
       skyColor: palette.waterSky,
       rippleColor: palette.ripple,
+      reflection: planar.texture,
+      reflectionRect: planar.rect,
+      reflectionStrength: 0.22,
     });
     this.pool = pool;
     context.scene.add(pool.object);
     context.disposables.trackObject(pool.object);
     context.disposables.defer(() => pool.dispose());
+    // 捕获时排除水面自身和旧的镜像克隆，避免递归 / 双重倒影
+    this.reflectionHidden = [pool.object, arrangement.mirrorRoot];
 
     // ---- 效果：夜雨雨丝（细、密、短、淡：近处只是一两道虚影，远处融进夜色） ----
     const rain = createRainStreaks({
@@ -421,6 +440,15 @@ export class PlumRainEffect implements SceneModule {
     context.setGrade({ vignette: vignetteFor(progress) });
   }
 
+  public beforeRender(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+  ): void {
+    if (!this.planarMirror || this.reflectionHidden.length === 0) return;
+    this.planarMirror.capture(renderer, scene, camera, this.reflectionHidden);
+  }
+
   public setParam(key: string, value: SceneParamValue): void {
     if (typeof value !== 'number') return;
     switch (key) {
@@ -483,6 +511,8 @@ export class PlumRainEffect implements SceneModule {
     this.arrangement = null;
     this.stars = null;
     this.pool = null;
+    this.planarMirror = null;
+    this.reflectionHidden = [];
     this.rain = null;
     this.sky = null;
     this.mist = null;

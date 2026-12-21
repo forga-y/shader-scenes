@@ -22,7 +22,7 @@
 | :--- | :--- | :--- |
 | — | [`creative/README.md`](creative/README.md) | 创作流程：故事 → 母本脚本 → 技术文档 → 实现 → 验收，以及新作品的脚本模板 |
 | — | [`creative/mud-and-skylight.md`](creative/mud-and-skylight.md) | 《淤泥与天光》故事与逐帧效果脚本 v2（当前创作事实来源） |
-| — | [`creative/plum-rain.md`](creative/plum-rain.md) | 《夜梅微雨 · 落花星雨》故事与逐帧效果脚本 v2（30s 八幕：借与还） |
+| — | [`creative/plum-rain.md`](creative/plum-rain.md) | 《夜梅微雨 · 落花星雨》故事与逐帧效果脚本 v2.3（30s 八幕：借与还；离轴平面镜倒影） |
 | — | [`creative/particle-fountain.md`](creative/particle-fountain.md) | 《星屑琉璃瓶 · 倒出一片星海》故事与逐帧效果脚本 v2（30s 八幕：倒出与收回） |
 | — | [`creative/butterfly-starmap.md`](creative/butterfly-starmap.md) | 《霜蝶 · 翅上的星图》故事与逐帧效果脚本 v1（30s 八幕：翅纹变成路，路再把翅纹还回来） |
 | — | [`creative/fire-silver-bloom.md`](creative/fire-silver-bloom.md) | 《火树银花 · 灰烬里的春》故事与逐帧效果脚本 v1（30s 八幕：火把春天烧进疤里） |
@@ -63,7 +63,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的 A/B/C 档复用清单、wakeField / 草叶弧线 / rollOff / 薄膜色落地记录、生命周期与模块规范 |
+| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的 A/B/C 档复用清单、wakeField / 草叶弧线 / rollOff / 薄膜色 / 离轴平面镜落地记录、生命周期与模块规范 |
 
 ### scenes — 单作品记录
 
@@ -109,7 +109,7 @@
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
 | 04 | [`04-plum-rain-review-and-design.md`](scenes/plum-rain/04-plum-rain-review-and-design.md) | 评审吸收与三维重构（旧版 12s 四幕，历史记录） |
-| 35 | [`35-plum-rain-v2-starry-branch.md`](scenes/plum-rain/35-plum-rain-v2-starry-branch.md) | v2 重构：30s 八幕「借与还」、108 朵实例化梅、星枝与镜面水池（按创作母本 v2.0） |
+| 35 | [`35-plum-rain-v2-starry-branch.md`](scenes/plum-rain/35-plum-rain-v2-starry-branch.md) | v2 重构：30s 八幕「借与还」、108 朵实例化梅、星枝与镜面水池；v2.3 增补离轴平面镜捕获（按创作母本 v2.3） |
 
 **particle-fountain · 星屑琉璃瓶**
 

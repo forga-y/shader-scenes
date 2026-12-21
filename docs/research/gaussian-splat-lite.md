@@ -286,9 +286,10 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 | 数值稳定的无缝噪声贴图 | `examples/storm-meadow/noiseMap.js` `bakeNoise()` | `src/subjects/flora/shared/windField.ts` 旁新增 `tileNoise.ts` | 比现在的 LCG+双线性更强的 quintic fade、四独立通道、多倍频权重、RGBA8 + mipmap；`cellsPer(length)` 把「一格多少米」统一成常量。风场、云、雾、波可共用一张图，避免每个场景重建噪声函数 |
 | 烘焙地形四通道图（高度/日照/天空开阔度/向阳） | `storm-meadow/terrain.js` `bakeTerrain()` | `src/subjects/flora/shared/terrain.ts` 增加 `bakeTerrainMap()` | 一次 CPU 烘焙，shader 与场景放置共用同一张半浮点图；日照沿光线做宽半影步进（不是硬阴影）。本项目 `mud-and-skylight` / `wind-maple` 的解析地面阴影可升级为此 |
 | 阻尼耦合弹簧「尾迹场」 | `storm-meadow/wake.js` | `src/effects/atmosphere/` 新增 `wakeField.ts` | 只在被触碰矩形内更新、静止单元归零退出、RG8 纹理；比逐帧全图更新便宜得多。适合 pointer 扰动草浪/水面/落叶落点，是现有 `pointerRipples` 的通用化版本 |
-| 保持根固定与长度不变的草叶弧线弯曲 | `storm-meadow/wind.js` `createGrassModifier()` | `src/subjects/flora/meadow/index.ts` 的叶片 shader | 参考用「沿轴弧长积分 → 旋转切线 + 法线」，而不是简单平移顶点；附带远处最小像素宽度（抗锯齿）与按视线遮挡剔草。这是 wind-maple 草浪最直接的升级点 |
+| 保持根固定与长度不变的草叶弧线弯曲 | `storm-meadow/wind.js` `createGrassModifier()` | `src/subjects/flora/meadow/index.ts` 的叶片 shader | 参考用「沿轴弧长积分 → 旋转切线 + 法线」，而不是简单平移顶点；附带远处最小像素宽度（抗锯齿）与按视线遮挡剔草。已在 wind-maple 草浪落地 |
+| 离轴平面镜捕获 | `mirror/planarMirror.js` | `src/effects/atmosphere/planarMirror.ts` + `mirrorPool.ts` 反射 UV 采样 | 镜面矩形就是反射相机近平面：相机固定沿法线看，`setViewOffset()` 按视线落点偏移视锥；比「翻转主相机方向再渲染」更省像素且倒影贴合镜面。已在 plum-rain 落地 |
 | 波谱打包（高度+曲率，斜率单独一张） | `storm-meadow/waves.js` `bakeWaves()` | `src/effects/atmosphere/inkWater.ts` / `mirrorPool.ts` | 256 个高斯波包、周期边界、两张 RGBA8 表；片元按 `dFdx/dFdy` 算 LOD，两层波段叠加。比现在单层水波更有层次，且 CPU/GPU 同表 |
-| 线性→显示的软滚降 `rollOff` | `water-simulation/display.js` | `src/subjects/flora/shared/display.ts` 增补 | `min(c,0.85) + over/(over/0.15+1)` 再 `pow(1/2.2)`；比硬 clamp 更接近胶片高光，且和现有 `wmDisplay()` 的逆 ACES 互补（一个管光照反解，一个管最终亮部压缩） |
+| 线性→显示的软滚降 `rollOff` | `water-simulation/display.js` | 直接落在 `src/subjects/objects/starBottle/index.ts` 的 `GLASS_FRAGMENT` | `min(c,0.85) + over/(over/0.15+1)`；比硬 clamp 更接近胶片高光，且和现有 `wmDisplay()` 的逆 ACES 互补（一个管光照反解，一个管最终亮部压缩） |
 | 薄膜干涉色 | `bubble-portals/bubble/filmColor.js` `thinFilm()` | `src/rendering/materials/createGlassVesselMaterial.ts` 或新 `thinFilm.ts` | 厚度随高度变薄 + 双正弦涡旋 + 折射角修正 `sqrt(facing²-1/1.769)`；可以做出真实肥皂泡/油膜边缘色，比彩虹渐变可靠 |
 | 按弧长分数播种的可逆光轨粒子 | `reveal/lightTrails.js` `emitSpecks()` + `trailModifier.js` | `src/rendering/trails/createParticleRibbonTrails.ts` 或新 `lightTrail.ts` | 出生时刻用 `curve.getPointAt(birth)`（弧长参数）而不是时间参数，正向/倒放采样同一批粒子；三层 core/inner/outer 辉光 + 头部光斑。闭环时间轴（Home/End 严格同帧）正好需要这种可逆播种 |
 | 手写指针笔刷采样节奏 | `paint/brushInput.js`、`storm-meadow/hand.js` | `src/components/viewport/SceneCursor.tsx` 的交互通道 | 3px 起笔阈值、按距离 6px 插值、指针捕获、屏幕→地面射线步进采样；现有 pointer 契约可以复用这套节奏而不新增全局监听 |
@@ -330,7 +331,7 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 ### 14.5 落地建议（按性价比排序）
 
 1. **先做 A 档的噪声贴图与地形图**：这两个是其它效果的地基。放在 `subjects/flora/shared/`，不引入依赖，测试方式是复用 `npm run typecheck` + 现有场景同帧对照。
-2. **再把 wakeField 与草叶弧线接到 wind-maple**：这是最有可见收益的一项（指针拨草 + 更真实的倒伏）。wakeField 已完成落地，见 14.6；草叶弧线仍待做。
+2. **再把 wakeField 与草叶弧线接到 wind-maple**：这是最有可见收益的一项（指针拨草 + 更真实的倒伏）。两项都已完成落地，见 14.6 / 14.7。
 3. **薄膜干涉色 + rollOff**：已在 `particle-fountain` 星瓶玻璃上落地，见 14.7；露珠仍保持光学水珠，不叠彩虹膜。
 4. **可逆光轨只在新场景需要时才做**：`createParticleRibbonTrails.ts` 现有实现未必需要重写，先确认缺口。
 5. **规范项直接并入 `AGENTS.md` 的"Editing discipline"**：只吸收 1、2、5、6 四条，避免文档膨胀。
@@ -356,5 +357,13 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 - **`rollOff`**：直接落在 `src/subjects/objects/starBottle/index.ts` 的 `GLASS_FRAGMENT`，`over = max(c-0.85,0)`、`min(c,0.85)+over/(over/0.15+1)`；没有新建 `display.ts` helper，因为目前只有一个真实消费者。
 - **薄膜干涉色**：同在星瓶前壁，移植 `thinFilm()` 的厚度递减、双正弦涡旋、`n=1.33` 掠射角修正；`uProgress` 作为膜厚相位，闭环 p=0/p=1 仍相等。只在 `uBack=0` 的掠射边叠 0.1 强度，露珠不叠彩虹膜——水珠的光学结构不该被肥皂膜色污染。
 - **结构与编码习惯**：上游的「工厂返回显式 `dispose()` 句柄」「模块入口只导出公共工厂与类型」「不为测试加专用导出」「捕获/数据纹理显式写清 UV 与色彩契约」「交互变化显式请求一帧」已经补进根级 `AGENTS.md` 的 `Lifecycle and boundary conventions`。格式化规则（双引号、字典序导入）没有照搬：本项目跟随现有 formatter，避免无收益的大量 diff。
+
+### 14.8 离轴平面镜捕获落地（2026-12-22）
+
+- **边界**：`src/effects/atmosphere/planarMirror.ts` 只拥有反射相机与 `WebGLRenderTarget`，导出 `{texture, rect, capture(), dispose()}`；`mirrorPool.ts` 只消费纹理与 rect，按水面世界坐标算镜面 UV；`plum-rain` 场景负责隐藏水面自身和旧镜像克隆，并在 `beforeRender()` 里捕获。`SceneModule` 新增可选 `beforeRender`，由 `EngineHost` 在 `cameraController.update()` 之后、主渲染之前调用——捕获必须用本帧最终机位，放 `update()` 里会拿到上一帧相机。
+- **算法纠正**：第一版把主相机方向取反后 `lookAt()`，这是错的。参考实现是 `camera.quaternion = group.quaternion; rotateY(PI)`：反射相机**始终沿镜面法线看**，靠 `setViewOffset(width, height, localX, localY, width, height)` 偏移视锥。水平面（绕 x 轴 −90°）对应 `localX = worldX − centerX`、`localY = centerZ − worldZ`、`near = eyeY − waterY`、`fov = 2·atan(height / 2·near)`；相机 up 为世界 −z。
+- **UV 契约**：参考面片用 `repeat.x = -1 / offset.x = 1` 修正左右镜像；本项目是自定义 `sampler2D`，repeat/offset 不会自动生效，所以在片元里显式写 `u = 1 − ((worldX − centerX)/width + 0.5)`、`v = (centerZ − worldZ)/height + 0.5`。纹理保持 `NoColorSpace`（线性），由 `mirrorPool` 混进墨色基底后再走统一显示映射；镜外由 `inside` 门限归零，不拉伸边缘。
+- **取舍**：低强度（0.22）混入，不替换旧镜像克隆——旧克隆仍承担星枝的帧精确因果与锚点；捕获时隐藏它以免双重倒影。水面浮花 intentionally 不隐藏：它们本来就贴在水面，关闭反射后仍在，不是二次镜像。
+- **验证**：`npm run typecheck` / `npm run build` 通过；`plum-loopdiff.mjs` 的 `p0_vs_p1`、`p0999_vs_p1`、`p0_vs_p0` 均为 mean/max/changedPct = 0。同帧 1440×1080 截图：开场 0.05 反射贴合瓶与枝；高潮 0.767 反射开/关 mean 2.918、changed 6.79%，放大后未见浮花重复；与错误投影版相比 mean 5.261、changed 8.7%。调试探针与临时参数改动均已移除。
 
 审查基线：上游 `main` = `f2e9f70`（v2.0.0），本地研究仓库 checkout = `36731fd`（v1.11.1）。A/B 项的源码路径以 `D:/tmp/gsl-main` worktree 为准；该 worktree 与 `research/` 一样是本地参考，不入库。

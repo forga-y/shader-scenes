@@ -278,6 +278,11 @@ export class EngineHost {
       this.effect.update(snap.currentTime, timelineDelta, snap);
       // 运镜按时间轴进度采样：播放时推进，暂停 / 拖拽进度条时定格到对应镜头姿态
       this.cameraController.update(snap.currentTime, rawDelta, snap.isPlaying, snap.progress);
+      this.effect.beforeRender?.(
+        this.rendererManager.renderer,
+        this.scene,
+        this.cameraController.camera,
+      );
       this.postProcessing.render(snap.currentTime);
 
       // 软件光栅环境下等待 GPU 同步栅栏完成再安排下一帧，避免阻塞主线程 UI

@@ -1,6 +1,6 @@
 # 35 · 《夜梅微雨 · 落花星雨》v2 重构：30 秒八幕「借与还」与星枝
 
-> 依据创作母本 `docs/creative/plum-rain.md`（v2.2：故事 / 因果链 / 效果规格 / 每 0.5s 逐帧表 / 帧精确锚点 / 发散指令 / 验收清单）。
+> 依据创作母本 `docs/creative/plum-rain.md`（v2.3：故事 / 因果链 / 效果规格 / 每 0.5s 逐帧表 / 帧精确锚点 / 发散指令 / 验收清单）。
 > 整体替换旧版 12s 四幕实现（`objects/PlumVaseAndBranches.ts`、`PlumRainSystem.ts`、`WaterRippleSurface.ts` 已删除，
 > `src/scenes/plum-rain/objects/` 目录已移除）。旧版评审结论保留在 `docs/scenes/plum-rain/04-plum-rain-review-and-design.md`。
 > 场景 id 仍为 `plum-rain`，注册表、详情、配乐、封面脚本同步迁移。
@@ -24,14 +24,16 @@
 | 主体 | `src/subjects/flora/plum/materials.ts` | 共享 uniforms（主光 / 轮廓光 / 环境光 / 湿润 / 星枝 / 涟漪 / 镜像）、4 个主体材质（含镜像宏 `uMirror`）、星枝加法材质、`GLSL_NOISE / GLSL_RIPPLE_DISPLACE / GLSL_MIRROR_LIGHT` |
 | 主体 | `src/subjects/flora/plum/arrangement.ts` | `createPlumArrangement`：108 朵 `InstancedMesh` + 共享同一份 `instanceMatrix` 的镜像根、星枝网格、每帧 `update(progress, timings, fallSpeed, env)`；生命周期 attached → falling → floating（一直浮到归枝，随水流漂散）→ rising → attached |
 | 主体 | `src/subjects/flora/plum/stars.ts` | `computeStarRest`（倒影落点）、`createPlumStars`：108 点 `Points`，按落水 / 离水时刻显隐、星枝期增亮 |
-| 效果 | `src/effects/atmosphere/mirrorPool.ts` | 半透墨色水面：把 18 槽位解析涟漪写进共享 `uRipples`（12 落花 + 6 互动，落花涟漪写在花的真实落点）+ 程序化小雨纹（中心溅点、随距离淡出）+ 倒影扰动 |
+| 效果 | `src/effects/atmosphere/planarMirror.ts` | v2.3：离轴平面镜捕获，镜面矩形作反射相机近平面、`setViewOffset()` 对准当前机位；导出线性纹理与 `{centerX, centerZ, width, height}` rect，`dispose()` 释放 RT |
+| 效果 | `src/effects/atmosphere/mirrorPool.ts` | 半透墨色水面：按世界坐标把反射纹理映射回镜面 UV 后低强度混入；18 槽位解析涟漪写进共享 `uRipples`（12 落花 + 6 互动，落花涟漪写在花的真实落点）+ 程序化小雨纹（中心溅点、随距离淡出）+ 倒影扰动 |
 | 效果 | `src/effects/particles/rainStreaks.ts` | 1040 根实例化细短雨丝（长 0.06–0.17、宽 0.0016–0.0034、斜度 0.15、头尾渐隐、深度衰减），整数倍频下落，按 `amount` 门控 |
 | 效果 | `src/effects/atmosphere/overcastNightSky.ts` | 阴夜圆筒天幕：墨蓝→灰蓝渐变、云后月晕、低频云絮、远星 |
 | 效果 | `src/effects/atmosphere/mistBank.ts` | 复用：贴水薄雾带 |
-| 场景 | `src/scenes/plum-rain/` | `config.ts`（配色 / 参数 / 机位）/ `choreography.ts`（8 条包络）/ `schedule.ts`（落花时间表）/ `cameraMove.ts`（8 镜）/ `index.ts`（编排） |
+| 场景 | `src/scenes/plum-rain/` | `config.ts`（配色 / 参数 / 机位）/ `choreography.ts`（8 条包络）/ `schedule.ts`（落花时间表）/ `cameraMove.ts`（8 镜）/ `index.ts`（编排；`beforeRender()` 在相机更新后捕获离轴反射，隐藏水面自身与旧镜像克隆） |
 
 依赖单向：`subjects/flora/plum/` 不 import `effects/` 或 `scenes/`。涟漪数组 `uRipples` 由场景创建，
 作为参数传给 `createPlumArrangement` 与 `createMirrorPool`——是数据契约，不是跨层 import。
+离轴反射同理：场景把 `planarMirror.texture` 与 `rect` 交给 `mirrorPool`，`mirrorPool` 不反向持有捕获相机。
 
 ## 3. 时间轴与因果联动
 
