@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { TAU } from '../../../utils/math';
 
 /**
@@ -103,6 +104,155 @@ export function createLcg(initial: number): Lcg {
     },
     set seed(next: number) {
       rng = next | 0;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 四通道地形图：高度 / 日照 / 天空开阔度 / 向阳程度
+// ---------------------------------------------------------------------------
+
+/**
+ * 一次烘焙、CPU 与 GPU 共用的地形图（移植 `storm-meadow/terrain.js` 的
+ * bakeTerrain，高度源换成本项目 `floorY`）。
+ *
+ * 通道是线性数据、不是颜色：R = 高度（米，与 floorY 同源）；G = 沿太阳方向的
+ * 宽半影日照 0..1；B = 八方向天空开阔度 0..1；A = 地形法线向阳程度 0..1。
+ * `sample(x, z, channel)` 是格点双线性；`texture` 是 flipY=false 的 RGBA
+ * 半浮点 DataTexture（NoColorSpace），第 j 行对应 v≈0 即世界 z0 一侧，
+ * 着色器取 `uv = (worldXZ - origin + cell / 2) / (size * cell)` 正好落在格点中心。
+ *
+ * 当前 `floorY` 起伏太平缓（风过枫林 15°–75° 太阳下 G 恒为 1、B 0.92–1、
+ * A ≈ 1），接入草地着色看不出差别，所以先作为共享地基留给有真实高差的场景。
+ */
+export interface TerrainMap {
+  readonly data: Float32Array;
+  readonly width: number;
+  readonly depth: number;
+  readonly x0: number;
+  readonly z0: number;
+  readonly cell: number;
+  readonly origin: readonly [number, number];
+  readonly span: readonly [number, number];
+  readonly texture: THREE.DataTexture;
+  /** 双线性采样；通道 0..3 对应 R/G/B/A */
+  sample(x: number, z: number, channel?: number): number;
+  /** 太阳角度改变时只重算 G/A，不动高度与开阔度 */
+  setSun(sun: readonly [number, number, number]): void;
+  dispose(): void;
+}
+
+export interface BakeTerrainMapOptions {
+  /** 世界范围 [x0, z0, x1, z1] */
+  bounds: readonly [number, number, number, number];
+  /** 采样间距（米） */
+  cell: number;
+  /** 由地面指向太阳的单位方向 */
+  sun: readonly [number, number, number];
+}
+
+/** 移植 `storm-meadow/terrain.js` 的 bakeTerrain / sampler，高度源改用本项目 floorY */
+export function bakeTerrainMap(options: BakeTerrainMapOptions): TerrainMap {
+  const [x0, z0, x1, z1] = options.bounds;
+  const width = max(2, Math.round((x1 - x0) / options.cell) + 1);
+  const depth = max(2, Math.round((z1 - z0) / options.cell) + 1);
+  const data = new Float32Array(width * depth * 4);
+  const stride = width * 4;
+
+  const sample = (x: number, z: number, channel = 0): number => {
+    const u = min(width - 1.001, max(0, (x - x0) / options.cell));
+    const v = min(depth - 1.001, max(0, (z - z0) / options.cell));
+    const i = floor(u);
+    const j = floor(v);
+    const k = 4 * (i + j * width) + channel;
+    const a = data[k] + (data[k + 4] - data[k]) * (u - i);
+    const b = data[k + stride] + (data[k + stride + 4] - data[k + stride]) * (u - i);
+    return a + (b - a) * (v - j);
+  };
+
+  for (let j = 0; j < depth; j += 1) {
+    for (let i = 0; i < width; i += 1) {
+      data[4 * (i + j * width)] = floorY(x0 + i * options.cell, z0 + j * options.cell);
+    }
+  }
+
+  // 天空开阔度只由地形决定，与太阳角度无关。
+  for (let j = 0; j < depth; j += 1) {
+    for (let i = 0; i < width; i += 1) {
+      const x = x0 + i * options.cell;
+      const z = z0 + j * options.cell;
+      const y = data[4 * (i + j * width)];
+      let open = 0;
+      for (let a = 0; a < 8; a += 1) {
+        const ax = Math.cos(a * 0.7853981634);
+        const az = Math.sin(a * 0.7853981634);
+        let rise = 0;
+        for (const t of [2, 5, 11, 24]) {
+          rise = max(rise, (sample(x + ax * t, z + az * t) - y) / t);
+        }
+        open += 1 - min(1, rise * 1.6);
+      }
+      data[4 * (i + j * width) + 2] = open / 8;
+    }
+  }
+
+  const fillSun = (sun: readonly [number, number, number]): void => {
+    for (let j = 0; j < depth; j += 1) {
+      for (let i = 0; i < width; i += 1) {
+        const x = x0 + i * options.cell;
+        const z = z0 + j * options.cell;
+        const k = 4 * (i + j * width);
+        const y = data[k];
+        const dx = (sample(x + options.cell, z) - sample(x - options.cell, z)) / (2 * options.cell);
+        const dz = (sample(x, z + options.cell) - sample(x, z - options.cell)) / (2 * options.cell);
+        const facing = (sun[1] - dx * sun[0] - dz * sun[2]) / sqrt(1 + dx * dx + dz * dz);
+        data[k + 3] = sat((facing + 0.05) / 0.6);
+
+        // 宽半影：太阳是云缝，不是点光源。
+        let lit = 1;
+        for (let t = 1.5; t < 110 && lit > 0; t *= 1.16) {
+          const gap = y + 0.5 + sun[1] * t - sample(x + sun[0] * t, z + sun[2] * t);
+          lit = min(lit, gap / (0.11 * t));
+        }
+        data[k + 1] = max(0, lit);
+      }
+    }
+  };
+  fillSun(options.sun);
+
+  // 参考 light.js 用半浮点上传：WebGL2 核心只保证 RGBA16F 可线性过滤，
+  // RGBA32F 在部分驱动/软件 GL 上会退回最近邻。data 保留未量化的 Float32 源。
+  const pixels = new Uint16Array(data.length);
+  const texture = new THREE.DataTexture(pixels, width, depth, THREE.RGBAFormat, THREE.HalfFloatType);
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = THREE.NoColorSpace;
+  const upload = (): void => {
+    for (let i = 0; i < data.length; i += 1) pixels[i] = THREE.DataUtils.toHalfFloat(data[i]);
+    texture.needsUpdate = true;
+  };
+  upload();
+
+  return {
+    data,
+    width,
+    depth,
+    x0,
+    z0,
+    cell: options.cell,
+    origin: [x0, z0] as const,
+    span: [x1 - x0, z1 - z0] as const,
+    texture,
+    sample,
+    setSun(sun) {
+      fillSun(sun);
+      upload();
+    },
+    dispose() {
+      texture.dispose();
     },
   };
 }

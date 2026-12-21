@@ -63,7 +63,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的 A/B/C 档复用清单、wakeField / 草叶弧线 / rollOff / 薄膜色 / 离轴平面镜 / 指针笔刷采样落地记录、生命周期与模块规范 |
+| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的 A/B/C 档复用清单、wakeField / 草叶弧线 / rollOff / 薄膜色 / 离轴平面镜 / 指针笔刷采样 / 噪声贴图 / 四通道地形图落地记录、生命周期与模块规范 |
 
 ### scenes — 单作品记录
 

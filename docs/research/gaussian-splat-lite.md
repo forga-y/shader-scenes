@@ -283,8 +283,8 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 
 | 项 | 参考文件 | 移植到本项目 | 为什么值 |
 | :--- | :--- | :--- | :--- |
-| 数值稳定的无缝噪声贴图 | `examples/storm-meadow/noiseMap.js` `bakeNoise()` | `src/subjects/flora/shared/windField.ts` 旁新增 `tileNoise.ts` | 比现在的 LCG+双线性更强的 quintic fade、四独立通道、多倍频权重、RGBA8 + mipmap；`cellsPer(length)` 把「一格多少米」统一成常量。风场、云、雾、波可共用一张图，避免每个场景重建噪声函数 |
-| 烘焙地形四通道图（高度/日照/天空开阔度/向阳） | `storm-meadow/terrain.js` `bakeTerrain()` | `src/subjects/flora/shared/terrain.ts` 增加 `bakeTerrainMap()` | 一次 CPU 烘焙，shader 与场景放置共用同一张半浮点图；日照沿光线做宽半影步进（不是硬阴影）。本项目 `mud-and-skylight` / `wind-maple` 的解析地面阴影可升级为此 |
+| 数值稳定的无缝噪声贴图 | `examples/storm-meadow/noiseMap.js` `bakeNoise()` | `src/subjects/flora/shared/windField.ts` 旁新增 `tileNoise.ts`（已落地，见 14.10） | 比现在的 LCG+双线性更强的 quintic fade、四独立通道、多倍频权重、RGBA8 + mipmap；`cellsPer(length)` 把「一格多少米」统一成常量。风场、云、雾、波可共用一张图，避免每个场景重建噪声函数 |
+| 烘焙地形四通道图（高度/日照/天空开阔度/向阳） | `storm-meadow/terrain.js` `bakeTerrain()` | `src/subjects/flora/shared/terrain.ts` 增加 `bakeTerrainMap()`（已落地，见 14.10） | 一次 CPU 烘焙，shader 与场景放置共用同一张半浮点图；日照沿光线做宽半影步进（不是硬阴影）。本项目 `mud-and-skylight` / `wind-maple` 的解析地面阴影可升级为此 |
 | 阻尼耦合弹簧「尾迹场」 | `storm-meadow/wake.js` | `src/effects/atmosphere/` 新增 `wakeField.ts` | 只在被触碰矩形内更新、静止单元归零退出、RG8 纹理；比逐帧全图更新便宜得多。适合 pointer 扰动草浪/水面/落叶落点，是现有 `pointerRipples` 的通用化版本 |
 | 保持根固定与长度不变的草叶弧线弯曲 | `storm-meadow/wind.js` `createGrassModifier()` | `src/subjects/flora/meadow/index.ts` 的叶片 shader | 参考用「沿轴弧长积分 → 旋转切线 + 法线」，而不是简单平移顶点；附带远处最小像素宽度（抗锯齿）与按视线遮挡剔草。已在 wind-maple 草浪落地 |
 | 离轴平面镜捕获 | `mirror/planarMirror.js` | `src/effects/atmosphere/planarMirror.ts` + `mirrorPool.ts` 反射 UV 采样 | 镜面矩形就是反射相机近平面：相机固定沿法线看，`setViewOffset()` 按视线落点偏移视锥；比「翻转主相机方向再渲染」更省像素且倒影贴合镜面。已在 plum-rain 落地 |
@@ -372,5 +372,13 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 - **采样公式**：逐行取 `storm-meadow/hand.js` 的节奏，`du/dv` 为上一点到当前点的归一化屏幕位移，`travel = hypot(du * camera.aspect, dv)`，`speed = 1000*travel / max(4, min(80, dt))`，`firm = 0.34 + 0.66*min(1, speed/0.85)`，再按 `steps = ceil(travel/0.018)` 插值；每一段都重新做屏幕→地面射线求交，再交给 `wake.comb()`。
 - **未照搬部分**：`paint/brushInput.js` 的 3px 起笔阈值、指针捕获与拖拽状态属于「按住绘制」；本项目尾迹只订阅悬停 `pointermove`，主键拖拽归 `CameraController`，所以不抢指针、不存 `dragging`。
 - **验证**：`npm run typecheck` / `npm run build` 通过；`wm-loopdiff.mjs` 的 `p0_vs_p1`、`p0999_vs_p1` changedPct 均 0（max 0.3 来自真实时钟呼吸，不是时间轴漂移）。1440×1080 快速掠过 A/B（10 段 × 105px，间隔 8ms）在草面笔画带形成连续亮差带，笔画带相对对照区 +4/+3/+2 RGB；逐段 raycast 后快速笔画不再因单次命中间距过大而断笔。
+
+### 14.10 噪声贴图与四通道地形图落地（2026-12-22）
+
+- **边界**：`src/subjects/flora/shared/tileNoise.ts` 导出 `TILE_NOISE_CELLS` / `bakeTileNoise` / `createTileNoiseTexture` / `cellsPer`；`terrain.ts` 增加 `bakeTerrainMap()`，返回 `TerrainMap` 句柄（`data` / `texture` / `sample` / `setSun` / `dispose`）。两者都是纯数据地基，不引入依赖，也还没有场景消费者。
+- **`tileNoise`**：逐行移植 `bakeNoise()` 的 LCG（种子 90217）、quintic fade、四独立通道与倍频权重；与参考在 (256,32,1) / (512,8,6) / (256,4,3) 三组参数下逐字节一致（diff = 0）。耗时 256²/32 格约 18ms、512²/8 格 6 倍频约 93ms。接缝跨边相邻差与内部相邻差同量级（1.0–1.2 对 1.2–1.5），四通道相关系数 |r| ≤ 0.04。贴图为 RGBA8、Repeat、LinearMipmapLinear + `generateMipmaps`、NoColorSpace；DataTexture 默认 `flipY = false`、`unpackAlignment = 1`（RGBA8 每行天然 4 字节对齐）。`cellsPer(length, cells = 32)` 保留参考的 32 格默认，`cells` 必须整除 `size` 且 `size` 为 2 的幂。
+- **`bakeTerrainMap`**：高度源换成 `floorY`，一次烘焙 R 高度 / G 沿太阳宽半影 / B 八方向开阔度 / A 法线向阳；`setSun()` 只重算 G/A 并重新上传。纹理按参考 `light.js` 用 **RGBA16F**（`DataUtils.toHalfFloat`）而不是 RGBA32F：WebGL2 核心只保证半浮点可线性过滤，软件 GL 下 32F 可能退回最近邻；`data` 仍是未量化 Float32 源（半浮点往返最大误差 0.00096m）。UV 契约：flipY=false，第 j 行对应 v≈0（世界 z0 一侧），着色器取 `uv = (worldXZ - origin + cell / 2) / (size * cell)` 落在格点中心。
+- **为什么没接进风过枫林**：用真实 `floorY` 在 [-32, 32]²、0.5m 格距烘焙后探测：太阳 15° / 25° / 42.5° / 75° 下 G 全图恒为 1（地形太平缓，没有山丘能挡光），B 0.92–1、A ≈ 1。接进草地着色只有成本没有可见收益，所以暂不接；树冠影仍走解析椭圆（地形图本来也不含树）。等有真实高差的场景再消费。
+- **验证**：`npm run typecheck`、`npm run build` 通过；本轮只新增共享导出，没有场景运行时路径改动，画面与上一提交同帧一致。
 
 审查基线：上游 `main` = `f2e9f70`（v2.0.0），本地研究仓库 checkout = `36731fd`（v1.11.1）。A/B 项的源码路径以 `D:/tmp/gsl-main` worktree 为准；该 worktree 与 `research/` 一样是本地参考，不入库。
