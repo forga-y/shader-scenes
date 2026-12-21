@@ -63,7 +63,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite（v1.11.1）3DGS 渲染库研究：渲染管线、排序、格式、流式 LOD、WASM 层、可借鉴设计、wind-maple 预览分支与接入评估 |
+| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的全局源码审查与 A/B/C 档复用清单、编码规范 |
 
 ### scenes — 单作品记录
 

@@ -23,6 +23,69 @@ primitives. Do not invent a parallel architecture.
 - A scene module owns orchestration: subjects + effects + timeline + cameras.
   Anatomy, form and material facts belong in subjects/effects.
 
+## Module boundaries, file size and naming
+
+Code layout is part of the contract. A new file must have an obvious owner and
+one sentence explaining why it exists; if neither can be stated, do not create
+it.
+
+### File size — split by responsibility, not by line count
+
+- Soft limit **400 lines**, hard limit **600 lines** of logic per file. A file
+  past the hard limit is technical debt: split it at the next change that
+  touches it, not in a separate cleanup pass.
+- Split along *reasons to change*: form/geometry, shaders, material identity,
+  sampled data, timeline/choreography, public factory. Two unrelated reasons
+  in one file justify a split even below 400 lines.
+- **Generated data is exempt**: `<name>-contour.ts`, `<name>-branches.ts`,
+  `<name>-envelope.ts`, music/camera tables. These are build outputs with a
+  "generated, do not hand-edit" header; never split or hand-tune them.
+- Do not split into one function per file. A tightly coupled algorithm of a
+  few hundred lines reads better whole than scattered across five files.
+
+### Canonical shapes by layer
+
+| Location | Files | Rule |
+| :--- | :--- | :--- |
+| `src/subjects/<kingdom>/<thing>/` | `geometry.ts`, `shaders.ts`, `index.ts` | `index.ts` = public factory + palette/state types + lifecycle. Move form data and GLSL out as soon as they dominate the file. |
+| `src/effects/<kind>/` | one file per reusable effect | An effect with two independent behaviours becomes two files, re-exported from the layer barrel. |
+| `src/scenes/<id>/` | `config.ts`, `choreography.ts`, `cameraMove.ts`, `index.ts` | Scene-only logic stays here. It does not migrate into subjects/effects merely to be reusable. |
+| `src/subjects/*/shared/`, `src/subjects/_shared/` | one concern per file | Only for code with two or more real consumers. A single-user helper stays next to its user. |
+
+- Library-root barrels (`src/subjects/index.ts`, `src/effects/index.ts`,
+  `src/subjects/flora/index.ts`) export only. Module `index.ts` files are entry
+  points and may hold the factory and orchestration — that is the existing
+  contract, not a violation.
+- Cross-layer imports stay one-way (subjects → effects → scenes). Within a
+  layer, import the specific module path; do not force everything through a
+  barrel or reach into another module's private internals.
+
+### Naming contract
+
+| Kind | Pattern | Example |
+| :--- | :--- | :--- |
+| Scene / module directory | `kebab-case`, equals the scene `id` | `wind-maple/`, `fire-silver-bloom/` |
+| Source file | `camelCase.ts`; generated data `<name>-<kind>.ts` | `cameraMove.ts`, `willow-branches.ts` |
+| Factory | `create<Thing>Subject` / `create<Thing>Effect` / `create<Thing>Layer` | `createMapleSubject`, `createAutumnSky` |
+| Types | `<Thing>Palette`, `<Thing>State`, `<Thing>Spec`, `<Thing>Config` | `MeadowPalette`, `SubjectFrame` |
+| Defaults | `DEFAULT_<THING>_PALETTE` / `_PARAMS` | `DEFAULT_MAPLE_PALETTE` |
+| GLSL strings | `<THING>_GLSL`, colocated with the uniforms they feed | `WIND_GLSL`, `BLADE_FRAGMENT` |
+| Helpers | verb-first and domain-specific | `computeLeafExposure`, `groundGrade`, `bakeTerrain` |
+
+- Name by **domain**, never by mechanism: no `util`, `helper`, `misc`, `data`,
+  `v2`, `fix`, `temp`, `manager`.
+- A name stays true when the implementation changes. If a function grows a
+  second job, split and rename it instead of stretching the old name.
+
+### Before creating a file, answer three questions
+
+1. Which layer owns it — what a thing is (subjects), how it is seen (effects),
+   or this artwork (scenes)?
+2. What single reason would change it? Write that reason in the module header
+   when it is not obvious.
+3. Will a second scene or subject actually import it with different parameters?
+   If not, keep it private to its scene.
+
 ## Two subject tracks — decide before modelling
 
 Never apply one track's toolkit to the other.
@@ -97,10 +160,22 @@ All methods must converge into a module under `src/subjects/`.
   is a preserved asset in `src/subjects/flora/tree/proceduralTree.ts`
   (`createProceduralTreeSubject`); never delete it — migrate and reuse.
 - Capture before/after screenshots at identical timeline progress values.
-  Do not judge regression from memory.
+  Do not judge regression from memory. State which camera preset, aspect ratio
+  and quality tier were exercised; an unverified path is not a verified change.
+- Do not add defensive branches for hypothetical callers. Keep the boundary
+  checks required by correctness and data integrity, and do not duplicate a
+  validation already done at the entry point.
+- Disabled features must not be evaluated in the frame loop. A cue, pointer or
+  post effect that is off should cost nothing per frame.
+- Keep generated output out of commits. `research/` (root-anchored),
+  `.workbuddy-ai/`, `dist/` and packaging artifacts such as `*.zip` are local
+  or build outputs; research notes under `docs/research/` are source and are
+  committed.
 - The dev server runs on port 3009. Screenshot scripts must explicitly set
   `BASE_URL=http://localhost:3009`.
 - Validate changes with `npm run typecheck` and `npm run build`.
+- Validation scripts live outside the source tree (on this machine `D:/tmp/`).
+  Do not add test-only exports or test files to `src/`.
 
 ## Required reading
 
