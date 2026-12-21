@@ -4,12 +4,15 @@ import {
   createMapleFall,
   createMistBank,
   createSunShafts,
+  createWakeField,
   type AutumnSkyLayer,
   type MapleFallLayer,
   type SunShaftsLayer,
+  type WakeField,
 } from '../../effects';
 import { createMapleSubject, createMeadowSubject, type MapleSubject, type MeadowSubject } from '../../subjects';
 import { loadSurfacesAtlas } from '../../subjects/flora/shared/surfaces';
+import { floorY } from '../../subjects/flora/shared/terrain';
 import type { EffectLayer } from '../../effects/types';
 import type {
   CameraMove,
@@ -65,6 +68,8 @@ export class WindMapleEffect implements SceneModule {
   private cameraMove: CameraMove = createWindMapleCameraMove(4 / 3);
   private lastProgress = 0;
   private pointerBoostAt = -1e9;
+  private wake: WakeField | null = null;
+  private tickWake: ((now: number) => void) | null = null;
 
   private maple: MapleSubject | null = null;
   private meadow: MeadowSubject | null = null;
@@ -177,18 +182,76 @@ export class WindMapleEffect implements SceneModule {
     context.scene.add(fill);
     context.disposables.trackObject(fill);
 
-    // ---- 指针：只在画布上轻拂草面与浮尘，不改全局风相位 ----
+    // ---- 指针：在草面留下阻尼尾迹，不改全局风相位 ----
+    // wakeField 由 scene 层创建，只把纹理与坐标传给 subjects，保持单向依赖。
+    const wake = createWakeField({ pivot: [0, 0], shore: 9 });
+    this.wake = wake;
+    context.disposables.defer(() => wake.dispose());
+
     const dom = context.renderer.domElement;
+    const ray = new THREE.Vector3();
     let lastHoverAt = 0;
+    let lastHit: ({ x: number; z: number; distance: number } & { u: number; v: number }) | null = null;
+    let lastWakeAt = performance.now();
+
+    // 屏幕坐标 → 地面命中点：沿视线步进求交，复用共享 floorY 地形
+    const groundAt = (u: number, v: number): { x: number; z: number; distance: number } | null => {
+      ray.set(2 * u - 1, 1 - 2 * v, 0.5).unproject(context.camera).sub(context.camera.position).normalize();
+      const origin = context.camera.position;
+      let t0 = 0;
+      for (let t = 0.5; t < 42; t += Math.max(0.2, t * 0.012)) {
+        const below = (s: number): boolean =>
+          origin.y + ray.y * s < floorY(origin.x + ray.x * s, origin.z + ray.z * s) + 0.22;
+        if (below(t)) {
+          let t1 = t;
+          for (let k = 0; k < 8; k += 1) {
+            const mid = (t0 + t1) / 2;
+            if (below(mid)) t1 = mid;
+            else t0 = mid;
+          }
+          return {
+            x: origin.x + ray.x * t1,
+            z: origin.z + ray.z * t1,
+            distance: Math.hypot(ray.x * t1, ray.z * t1),
+          };
+        }
+        t0 = t;
+      }
+      return null;
+    };
+
     const handlePointer = (event: PointerEvent): void => {
-      if (event.buttons !== 0) return;
+      if (!event.isPrimary) return;
+      const box = dom.getBoundingClientRect();
+      const u = (event.clientX - box.left) / box.width;
+      const v = (event.clientY - box.top) / box.height;
       const now = performance.now();
-      if (now - lastHoverAt < 150) return;
+      const hit = groundAt(u, v);
+      if (hit && lastHit && now - lastHoverAt < 400) {
+        const firm = 0.34 + 0.66 * Math.min(1, 1000 * Math.hypot(u - (lastHit.u ?? u), v - (lastHit.v ?? v)) / Math.max(4, now - lastHoverAt));
+        wake.comb(lastHit, hit, firm);
+      }
+      if (hit) lastHit = { ...hit, u, v };
+      if (!hit) lastHit = null;
       lastHoverAt = now;
       this.pointerBoostAt = now;
     };
-    dom.addEventListener('pointermove', handlePointer);
-    context.disposables.defer(() => dom.removeEventListener('pointermove', handlePointer));
+    // 主键拖拽属于镜头控制器；尾迹只订阅悬停移动，避免抢镜头手势。
+    const handleLeave = (): void => {
+      lastHit = null;
+    };
+    dom.addEventListener('pointermove', handlePointer, { passive: true });
+    dom.addEventListener('pointerleave', handleLeave);
+    context.disposables.defer(() => {
+      dom.removeEventListener('pointermove', handlePointer);
+      dom.removeEventListener('pointerleave', handleLeave);
+    });
+    // 尾迹是真实时钟驱动的交互，不随时间轴暂停；用 performance.now 的步进积分
+    this.tickWake = (now) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastWakeAt) / 1000));
+      lastWakeAt = now;
+      wake.update(dt);
+    };
 
     context.setBloom({
       enabled: true,
@@ -237,7 +300,9 @@ export class WindMapleEffect implements SceneModule {
 
     const progress = timeline ? timeline.progress : (elapsed % DURATION) / DURATION;
     const playing = timeline ? timeline.isPlaying : true;
-    const boost = Math.max(0, 1 - (performance.now() - this.pointerBoostAt) / 900);
+    const now = performance.now();
+    const boost = Math.max(0, 1 - (now - this.pointerBoostAt) / 900);
+    this.tickWake?.(now);
     const frame = evaluateWindMaple(progress, this.config.sunAngle, this.config.wind);
     const wind = frame.wind + 0.1 * boost;
 
@@ -254,11 +319,15 @@ export class WindMapleEffect implements SceneModule {
       sunDirection: frame.sunDirection,
       reducedMotion: context.reducedMotion,
     });
+    const wake = this.wake;
     this.meadow.update({
       phase: frame.phase,
       wind: frame.grassWind + 0.1 * boost,
       sunDirection: frame.sunDirection,
       reducedMotion: context.reducedMotion,
+      wake: wake && wake.active
+        ? { texture: wake.texture, origin: wake.origin, span: wake.span }
+        : undefined,
     });
     this.sky?.update({ elapsed, progress, energy: frame.light, camera: context.camera });
     this.shafts?.setEnergy(0.32 + 0.68 * frame.light + 0.1 * boost);
@@ -345,6 +414,8 @@ export class WindMapleEffect implements SceneModule {
   }
 
   public dispose(): void {
+    this.tickWake = null;
+    this.wake = null;
     this.maple = null;
     this.meadow = null;
     this.sky = null;

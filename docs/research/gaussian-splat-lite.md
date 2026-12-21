@@ -330,9 +330,24 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 ### 14.5 落地建议（按性价比排序）
 
 1. **先做 A 档的噪声贴图与地形图**：这两个是其它效果的地基。放在 `subjects/flora/shared/`，不引入依赖，测试方式是复用 `npm run typecheck` + 现有场景同帧对照。
-2. **再把 wakeField 与草叶弧线接到 wind-maple**：这是最有可见收益的一项（指针拨草 + 更真实的倒伏）。注意 wind-maple 闭环 `p=0/p=1` 必须逐项相等，弹簧场要按 `progress` 求值或提供 `reset()`。
+2. **再把 wakeField 与草叶弧线接到 wind-maple**：这是最有可见收益的一项（指针拨草 + 更真实的倒伏）。wakeField 已完成落地，见 14.6；草叶弧线仍待做。
 3. **薄膜干涉色 + rollOff 加到玻璃瓶/露珠**：改动小、视觉明确，可以复用 `particle-fountain` 的星瓶与 `mud-and-skylight` 的露珠。
 4. **可逆光轨只在新场景需要时才做**：`createParticleRibbonTrails.ts` 现有实现未必需要重写，先确认缺口。
 5. **规范项直接并入 `AGENTS.md` 的"Editing discipline"**：只吸收 1、2、5、6 四条，避免文档膨胀。
+
+### 14.6 wakeField 落地记录（2026-12-22）
+
+**边界与时间轴**：`src/effects/atmosphere/wakeField.ts` 只负责弹簧场与 RG8 纹理；`src/scenes/wind-maple/index.ts` 负责把指针射线打到地形并把 `{texture, origin, span}` 传给 meadow，`src/subjects/flora/meadow/index.ts` 只接收纯数据，不反向依赖 effects。尾迹是用户交互状态，不属于作品时间轴，所以用 `performance.now()` 的真实 `dt` 积分，暂停时也能拨草；闭环截图 `p0/p1` 仍逐项相等（mean 0 / changedPct 0），不需要按 `progress` 求值或 `reset()`。
+
+**交互取舍**：只订阅 `pointermove` 悬停笔画。主键拖拽属于 `CameraController`，按住拖动会直接改机位，因此场景不调用 `WakeField.press()`；该 API 保留给未来的非冲突入口。
+
+**四个实测坑**（都是画面验证后才定位到的）：
+
+1. RG8 `DataTexture` 宽 213 → 每行 426 字节，必须设 `unpackAlignment = 1`，否则 GPU 上传错行。
+2. GLSL ES 中 `flat` 是插值限定符，变量名要用 `wakeFlat`，否则顶点着色器编译失败、草叶整层消失。
+3. wake 场存世界 x/z；草叶倒伏角在 `windDir / sideDir` 坐标系里计算，先 `dot(wake, windDir)` / `dot(wake, sideDir)` 再叠加，不能直接拿 `wake.x/y` 当角度。
+4. 细线草叶在远景里占像素很少，只压暗草色几乎读不出轨迹。地面材质复用同一组 wake uniforms 做一档轻压暗后，慢速悬停笔画的尾迹区相对对照区为 −21/−22/−11 RGB，对照区仅 +1；快速掠过仍会很淡，这是弹簧本来就会回落的正常结果。
+
+**验证**：`npm run typecheck`、`npm run build`、`wm-loopdiff.mjs`（mean 0 / changedPct 0）、悬停笔画前后截图与区域取色均通过；调试探针与全局调试导出已移除，验证脚本留在 `D:/tmp/`。
 
 审查基线：上游 `main` = `f2e9f70`（v2.0.0），本地研究仓库 checkout = `36731fd`（v1.11.1）。A/B 项的源码路径以 `D:/tmp/gsl-main` worktree 为准；该 worktree 与 `research/` 一样是本地参考，不入库。

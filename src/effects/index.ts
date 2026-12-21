@@ -77,6 +77,7 @@ export * from './particles/fireAshBloom';
 export * from './atmosphere/gradientDome';
 export * from './atmosphere/autumnSky';
 export * from './atmosphere/sunShafts';
+export * from './atmosphere/wakeField';
 export * from './particles/mapleFall';
 export * from './motion/bloomCycle';
 export * from './light/beamSculpture';

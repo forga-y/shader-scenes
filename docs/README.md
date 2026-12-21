@@ -63,7 +63,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的全局源码审查与 A/B/C 档复用清单、编码规范 |
+| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的全局源码审查与 A/B/C 档复用清单、wakeField 落地记录、编码规范 |
 
 ### scenes — 单作品记录
 
@@ -134,7 +134,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| 40 | [`40-wind-maple.md`](scenes/wind-maple/40-wind-maple.md) | 30s 八幕「风把一树的红交给草地，光又把它读回天空」：红枫 / 草面物理主体 + 统一风场、落叶、光柱（按创作母本 v1.1，参考 GSL wind-maple） |
+| 40 | [`40-wind-maple.md`](scenes/wind-maple/40-wind-maple.md) | 30s 八幕「风把一树的红交给草地，光又把它读回天空」：红枫 / 草面物理主体 + 统一风场、落叶、光柱、悬停尾迹（按创作母本 v1.1，参考 GSL wind-maple） |
 
 ## 约定
 

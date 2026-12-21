@@ -45,11 +45,20 @@ export const DEFAULT_MEADOW_PALETTE: MeadowPalette = {
   fog: '#9fb6bd',
 };
 
+/** 地面位移场：由 scene 提供的 wakeField 数据，subjects 不依赖 effects */
+export interface MeadowWakeInput {
+  texture: THREE.Texture;
+  origin: readonly [number, number];
+  span: number;
+}
+
 export interface MeadowState {
   phase: number;
   wind: number;
   sunDirection: THREE.Vector3;
   reducedMotion: boolean;
+  /** 可选：指针在草面留下的尾迹位移场 */
+  wake?: MeadowWakeInput;
 }
 
 export interface MeadowSubject {
@@ -288,6 +297,9 @@ const BLADE_VERTEX = /* glsl */ `
   uniform float uWind;
   uniform float uPhase;
   uniform float uSunBoost;
+  uniform sampler2D uWakeMap;
+  uniform vec2 uWakeOrigin;
+  uniform float uWakeSpan;
   varying vec3 vColor;
   varying vec3 vWorld;
   varying float vT;
@@ -308,11 +320,24 @@ const BLADE_VERTEX = /* glsl */ `
 
     float drive;
     vec2 bend = wmGrassBend(aRoot.xz, uPhase, uWind, drive);
-    float angle = bend.x;
-    float crossA = bend.y;
-    // 绕垂直风向的水平轴倒伏，再绕风向轴轻微侧扭
+    // 指针尾迹：把地面弹簧位移叠加到草叶倒伏方向，根部固定。
+    // 系数 9.4 与参考 storm-meadow/wind.js 的 pressed.mul(9.4) 对齐；
+    // 被压住的草同时失去原有风摆，避免尾迹被全局风淹没。
+    vec2 wakeUv = (aRoot.xz - uWakeOrigin) / uWakeSpan;
+    vec2 wake = vec2(0.0);
+    if (wakeUv.x >= 0.0 && wakeUv.x <= 1.0 && wakeUv.y >= 0.0 && wakeUv.y <= 1.0) {
+      wake = (texture2D(uWakeMap, wakeUv).rg - vec2(128.0 / 255.0)) * (255.0 / 127.0);
+    }
+    float wakeFlat = min(length(wake) * 3.0, 1.0);
+    bend *= 1.0 - wakeFlat * 0.92;
+    // 绕垂直风向的水平轴倒伏，再绕风向轴轻微侧扭。
+    // wake 场存世界 x/z，先投影到风向/侧风坐标系再叠加。
     vec2 windDir = normalize(vec2(0.978, 0.21));
     vec2 sideDir = vec2(-windDir.y, windDir.x);
+    float wakeAlong = dot(wake, windDir);
+    float wakeAcross = dot(wake, sideDir);
+    float angle = clamp(bend.x + wakeAlong * 9.4 * t, -1.46, 1.46);
+    float crossA = clamp(bend.y + wakeAcross * 9.4 * t, -1.2, 1.2);
     float aAlong = dot(local.xz, windDir);
     float aAcross = dot(local.xz, sideDir);
     float ca = cos(angle), sa = sin(angle);
@@ -333,7 +358,7 @@ const BLADE_VERTEX = /* glsl */ `
     float reach = length(aRoot.xz);
     float crown = 1.0 - smoothstep(3.2, 7.8, reach);
     float dapple = wmNoise(aRoot.xz * 0.63 + vec2(cos(uPhase), sin(uPhase)) * 0.7);
-    vDapple = 1.0 - crown * smoothstep(0.32, 0.8, dapple) * 0.24;
+    vDapple = (1.0 - crown * smoothstep(0.32, 0.8, dapple) * 0.24) * (1.0 - wakeFlat * 0.62);
     vWorld = world;
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   }
@@ -854,8 +879,17 @@ const SOIL_HEAD = /* glsl */ `
   uniform vec3 uSoilTint;
   uniform sampler2D uHumusMap;
   uniform sampler2D uLitterMap;
+  uniform sampler2D uWakeMap;
+  uniform vec2 uWakeOrigin;
+  uniform float uWakeSpan;
   varying vec2 vGroundUv;
   ${WIND_GLSL}
+  float wmSoilWake(vec2 p) {
+    vec2 uv = (p - uWakeOrigin) / uWakeSpan;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+    vec2 w = (texture2D(uWakeMap, uv).rg - vec2(128.0 / 255.0)) * (255.0 / 127.0);
+    return min(length(w) * 3.0, 1.0);
+  }
 `;
 
 // 逐项移植参考 meadow.js 的 earth()：落叶层/腐殖土图集双采样 + 受光/雾化调色
@@ -880,8 +914,9 @@ const SOIL_PATTERN = /* glsl */ `
   soil.b = mix(litterTex.b, humusTex.b, f) * v * (1.06 - 0.09 * ambient);
   soil = mix(soil, vec3(base * 0.97, base, base * 0.69), 0.0);
   soil = mix(soil, vec3(0.114, 0.171, 0.143), fog);
-  // 参考地面是显示域直出；本项目 PBR 受光后偏亮，这里压一档让草根之间保持深色腐殖土
-  diffuseColor.rgb = wmToLinear(soil) * uSoilTint * 0.58;
+  // 参考地面是显示域直出；本项目 PBR 受光后偏亮，这里压一档让草根之间保持深色腐殖土。
+  // 细线草叶在画面里占像素很少，地面跟着尾迹轻压一档才能读出被扫过的路径。
+  diffuseColor.rgb = wmToLinear(soil) * uSoilTint * 0.58 * (1.0 - wmSoilWake(gp) * 0.16);
 `;
 
 const DEFAULT_SOIL = new THREE.Color('#5a4a38');
@@ -901,6 +936,15 @@ export async function createMeadowSubject(
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const shared = { wind: { value: 0 }, phase: { value: 0 }, windMap: { value: windMap } };
+  // 无尾迹时的中性纹理：rg = 128/255，解码后位移为 0
+  const neutralWake = new THREE.DataTexture(new Uint8Array([128, 128]), 1, 1, THREE.RGFormat);
+  neutralWake.unpackAlignment = 1;
+  neutralWake.needsUpdate = true;
+  const wakeUniforms = {
+    uWakeMap: { value: neutralWake as THREE.Texture },
+    uWakeOrigin: { value: new THREE.Vector2(0, 0) },
+    uWakeSpan: { value: 1 },
+  };
 
   // ---- 地面 ----
   const soilUniforms = {
@@ -911,6 +955,7 @@ export async function createMeadowSubject(
     uSoilTint: { value: new THREE.Vector3(1, 1, 1) },
     uHumusMap: { value: surfaces.humusMap },
     uLitterMap: { value: surfaces.litterMap },
+    ...wakeUniforms,
   };
   function updateSoilTint(): void {
     const c = new THREE.Color(palette.soil);
@@ -936,6 +981,9 @@ export async function createMeadowSubject(
     shader.uniforms.uSoilTint = soilUniforms.uSoilTint;
     shader.uniforms.uHumusMap = soilUniforms.uHumusMap;
     shader.uniforms.uLitterMap = soilUniforms.uLitterMap;
+    shader.uniforms.uWakeMap = wakeUniforms.uWakeMap;
+    shader.uniforms.uWakeOrigin = wakeUniforms.uWakeOrigin;
+    shader.uniforms.uWakeSpan = wakeUniforms.uWakeSpan;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vGroundUv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGroundUv = uv;');
@@ -943,7 +991,7 @@ export async function createMeadowSubject(
       .replace('#include <common>', `#include <common>\n${SOIL_HEAD}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${SOIL_PATTERN}`);
   };
-  soilMaterial.customProgramCacheKey = () => 'wind-maple-soil-v4';
+  soilMaterial.customProgramCacheKey = () => 'wind-maple-soil-v5';
   materials.push(soilMaterial);
 
   const groundGeometry = buildTerrainGeometry(30);
@@ -981,6 +1029,7 @@ export async function createMeadowSubject(
     uSunColor: { value: displayColor(palette.sun) },
     uHazeColor: { value: displayColor(palette.fog) },
     uSunBoost: { value: 0.68 },
+    ...wakeUniforms,
   };
   const grassMaterial = new THREE.ShaderMaterial({
     uniforms: grassUniforms,
@@ -1027,6 +1076,12 @@ export async function createMeadowSubject(
       shared.wind.value = state.reducedMotion ? state.wind * 0.52 : state.wind;
       shared.phase.value = state.phase;
       grassUniforms.uSunBoost.value = 0.42 + 0.42 * Math.max(0, state.sunDirection.y);
+      const wake = state.wake;
+      wakeUniforms.uWakeMap.value = wake?.texture ?? neutralWake;
+      if (wake) {
+        wakeUniforms.uWakeOrigin.value.set(wake.origin[0], wake.origin[1]);
+        wakeUniforms.uWakeSpan.value = wake.span;
+      }
     },
     applyPalette(next: Partial<MeadowPalette>): void {
       Object.assign(palette, next);
@@ -1041,6 +1096,7 @@ export async function createMeadowSubject(
     dispose(): void {
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
+      neutralWake.dispose();
       object.clear();
     },
   };
