@@ -148,6 +148,7 @@ export const COAST_SOIL_PATTERN = /* glsl */ `
   float chPebble = smoothstep(0.78, 0.92, chNoise(sp * 6.3 + 12.0));
   float chWet = 1.0 - smoothstep(0.0, 0.34, vCoastY);
   float chTone = (0.8 + 0.34 * chBank) * (0.88 + 0.2 * chGrain) * (1.0 - 0.2 * chPebble);
-  diffuseColor.rgb *= chTone * (1.0 - chWet * 0.34);
+  // 湿润压暗只作用在潮线附近（vCoastY 已转为高于海平面的米数），不把整片低地压成黑崖
+  diffuseColor.rgb *= chTone * (1.0 - chWet * 0.22);
   diffuseColor.rgb += vec3(0.014, 0.015, 0.016) * chPebble * (1.0 - chWet);
 `;

@@ -31,7 +31,7 @@ export const DEFAULT_COAST_MEADOW_PALETTE: CoastMeadowPalette = {
   grassDry: '#8c825e',
   soil: '#343a30',
   sand: '#57534a',
-  wetSand: '#2f2e29',
+  wetSand: '#4a4a43',
   ambient: '#cfd9e2',
   sun: '#f2c98a',
   fog: '#a9b6bd',
@@ -111,14 +111,15 @@ function paintTerrain(positions: Float32Array, palette: CoastMeadowPalette, out:
     const n1 = Math.sin(x * 0.35 + z * 0.31 + Math.sin(z * 0.23 + x * 0.11) * 1.7);
     const n2 = Math.sin(x * 1.13 - z * 1.07 + 2.3);
     // 海岸带与沙丘高处偏沙，草甸腹地偏土与暗苔
-    const beach = 1 - smooth(0.05, 0.8, d);
+    // 沙滩带扩到离岸 6m：草线以下有一段可见的湿沙缓坡，不再是从草直接掉进黑崖
+    const beach = 1 - smooth(0.05, 6.0, d);
     const dune = smooth(0.7, 1.7, above) * 0.45;
     const mossT = smooth(-0.2, 0.7, n1) * 0.5;
     const tone = 0.86 + 0.14 * n1 + 0.07 * n2;
     let col = mixRgb(soil, moss, mossT);
-    col = mixRgb(col, sand, Math.min(1, beach * 0.9 + dune * 0.6));
-    const wetT = Math.min(1, 1 - smooth(0.0, 0.3, above));
-    col = mixRgb(col, wet, wetT * 0.85);
+    col = mixRgb(col, sand, Math.min(1, beach * 0.92 + dune * 0.6));
+    const wetT = Math.min(1, 1 - smooth(0.0, 0.5, above));
+    col = mixRgb(col, wet, wetT * 0.7);
     const k = i;
     out[k] = Math.pow(Math.max(0, col[0] * tone), 2.2);
     out[k + 1] = Math.pow(Math.max(0, col[1] * tone), 2.2);
@@ -154,11 +155,19 @@ export function createCoastMeadowSubject(options: CoastMeadowOptions = {}): Coas
       .replace('#include <common>', '#include <common>\nvarying vec2 vCoastXZ;\nvarying float vCoastY;')
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n  vCoastXZ = position.xz;\n  vCoastY = position.y;',
+        // vCoastY 存「高于海平面的米数」，使 chWet 湿润压暗只作用在潮线附近而非整片低地
+        '#include <begin_vertex>\n  vCoastXZ = position.xz;\n  vCoastY = position.y + 0.9;',
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${COAST_SOIL_HEAD}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${COAST_SOIL_PATTERN}`);
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${COAST_SOIL_PATTERN}`)
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+  // 近岸湿沙不受环境光影响的自发光提亮：低光下仍能读出沙滩，避免黑崖
+  float strandLight = 1.0 - smoothstep(0.0, 0.9, vCoastY);
+  totalEmissiveRadiance += vec3(0.038, 0.037, 0.033) * strandLight;`,
+      );
   };
   soilMaterial.customProgramCacheKey = () => 'coast-meadow-soil-v1';
   const ground = new THREE.Mesh(groundGeometry, soilMaterial);

@@ -90,7 +90,9 @@ const FRAGMENT = /* glsl */ `
 
     float dist = length(vWorld - cameraPosition);
     float farT = smoothstep(190.0, 340.0, dist);
-    float shoreT = 1.0 - smoothstep(-46.0, -30.0, vWorld.z);
+    // 岸线随 x 蜿蜒（与 coastMeadow.shoreZ 同一公式），近岸浅水色带跟着海岸线走，不出现笔直亮带
+    float shoreLine = -21.0 + 2.6 * wmN2(vec2(vWorld.x * 0.045 + 4.1, 1.7)) + 1.0 * sin(vWorld.x * 0.11 + 0.6);
+    float shoreT = 1.0 - smoothstep(shoreLine - 25.0, shoreLine - 9.0, vWorld.z);
     vec3 base = mix(uDeep, uShallow, clamp(0.2 + 0.5 * fres + shoreT * 0.35, 0.0, 1.0));
     vec3 col = mix(base, uSkyReflect, clamp(fres * 1.15, 0.0, 1.0));
     col += uSkyReflect * smoothstep(0.35, 1.0, h0 * 0.5 + 0.5) * 0.045;
@@ -115,6 +117,9 @@ const FRAGMENT = /* glsl */ `
     col += mix(uGlint, vec3(1.0), 0.3) * glint * 0.78;
 
     col = mix(col, mix(uHaze, uSkyReflect, 0.5), clamp(farT * 0.62, 0.0, 1.0));
+    // 矩形海面侧边渐隐到雾色：斜角下不会看到硬直的平面边界
+    float sideFade = 1.0 - smoothstep(250.0, 375.0, abs(vWorld.x));
+    col = mix(mix(uHaze, uSkyReflect, 0.5), col, sideFade);
     gl_FragColor = vec4(wmDisplay(col), 1.0);
   }
 `;
@@ -147,8 +152,9 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
     uNoiseMap: { value: getTileNoiseTexture() },
     uWindMap: { value: getBreezeTexture() },
   };
-  // 远海：从海岸外缘一直铺到远平面之前（相机 far = 400）
-  const geometry = new THREE.PlaneGeometry(700, 336, 1, 1);
+  // 远海：近边铺到 z=+50（覆盖草甸近端沉入水下的地形，杜绝草海之间的黑色空档），
+  // 远边到 z=-394（相机 far=400 之前）；宽度 760 覆盖斜角视野
+  const geometry = new THREE.PlaneGeometry(760, 444, 1, 1);
   geometry.rotateX(-Math.PI / 2);
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -159,7 +165,8 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = options.name ?? 'coast-sea';
-  mesh.position.set(0, 0, -184);
+  // 中心 z=-172：几何 z 范围 [-394, +50]
+  mesh.position.set(0, 0, -172);
   mesh.renderOrder = -2;
   mesh.frustumCulled = false;
 

@@ -52,7 +52,12 @@ export function coastHeight(x: number, z: number): number {
   const near = smoothstep(10, 1, z); // 近镜头一侧收一档，避免挡住前景草
   const land = 1.08 + dune * (1 - 0.3 * near) + ridge;
   const detail = 0.06 * noise2(x * 0.55, z * 0.55) + 0.03 * noise2(x * 1.9, z * 1.8);
-  return COAST_SEA_LEVEL + rise * (land + detail);
+  // 陆地四周平滑沉入海面以下：下沉边缘放在视野之外（|x| 60→78、近端 z 30→40），
+  // 这样任意机位看到的都是 shoreZ 决定的自然海岸线，而不是网格边界或浮岛坡。
+  // 边缘沉到海面下 1.6m（低于海面 plane，杜绝共面 z-fighting）。
+  const coastMask = (1 - smoothstep(60, 78, Math.abs(x))) * (1 - smoothstep(30, 40, z));
+  const submerge = (1 - coastMask) * 1.6;
+  return COAST_SEA_LEVEL + rise * (land + detail) * coastMask - submerge;
 }
 
 /** 地形法线（有限差分），写入 out 并返回 */
@@ -71,13 +76,13 @@ export function coastNormal(
   return out;
 }
 
-/** 地形网格：x ∈ [-46, 46]、z ∈ [-42, 20]，0.6m 格距；uv 存世界 xz 供着色器使用 */
+/** 地形网格：x ∈ [-84, 84]、z ∈ [-62, 44]，0.6m 格距；边缘沉在海面下，视野内只看到自然海岸线 */
 export function buildCoastTerrainGeometry(): THREE.BufferGeometry {
-  const x0 = -46;
-  const x1 = 46;
-  const z0 = -42;
-  const z1 = 20;
-  const step = 0.6;
+  const x0 = -84;
+  const x1 = 84;
+  const z0 = -62;
+  const z1 = 44;
+  const step = 0.75;
   const cols = Math.round((x1 - x0) / step) + 1;
   const rows = Math.round((z1 - z0) / step) + 1;
   const positions = new Float32Array(cols * rows * 3);
@@ -143,7 +148,8 @@ export function buildCoastBlades(detail: number): CoastBlade[] {
     dewChance: number,
   ): void => {
     const y = coastHeight(x, z);
-    if (y < COAST_SEA_LEVEL + 0.12) return;
+    // 草根贴近潮线：不留一圈光秃的黑湿沙带，草与海水之间过渡自然
+    if (y < COAST_SEA_LEVEL + 0.03) return;
     const a = rng.rand() * TAU;
     const dew = dewChance > 0 && rng.rand() < dewChance ? rng.between(0.48, 0.9) : 0;
     blades.push({

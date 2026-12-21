@@ -73,8 +73,9 @@ const FRAGMENT = /* glsl */ `
     float y = max(ray.y, 0.0);
     vec3 sky = mix(uHorizon, uZenith, pow(y, 0.45));
 
-    // 云平面投影：方向投到 y = 1 的平面上，低仰角被钳住避免无穷远采样
-    vec2 q = ray.xz / max(ray.y, 0.055);
+    // 云平面投影：方向投到 y = 1 的平面上。低仰角钳制下限抬高到 0.10，
+    // 避免 ray.y 被钳住后 q 沿竖向冻结、噪声拉成等距竖条（云隙在仰角 15.5° 处 ray.y≈0.267，不受影响）
+    vec2 q = ray.xz / max(ray.y, 0.10);
     float t = uPhase;
 
     // 高层背景云：慢移、大块、柔边（留出天空间隙，不是均匀灰幕）
@@ -103,8 +104,8 @@ const FRAGMENT = /* glsl */ `
     float lowBody = smoothstep(0.29, 0.4, lowN);
     float low = lowBody * (1.0 - open);
 
-    // 靠近地平线的云淡入湿雾
-    float horizon = smoothstep(0.012, 0.085, ray.y);
+    // 靠近地平线的云淡入湿雾：淡出区间抬到 0.02–0.14，让低仰角拉伸的云噪声在显形前就溶进雾带
+    float horizon = smoothstep(0.02, 0.14, ray.y);
     high *= horizon;
     mid *= horizon;
     low *= horizon;

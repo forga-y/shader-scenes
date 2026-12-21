@@ -55,7 +55,9 @@ const FRAGMENT = /* glsl */ `
     float pool = exp(-dot(dl, dl) / (r2 * 4.5)) * uLightEnergy;
 
     vec3 display = mix(uColor, uLightColor, clamp(pool * 0.7, 0.0, 1.0)) * (0.72 + 0.5 * pool);
-    float alpha = mist * (sea + land) * uDensity * uEnergy * nearFade * (1.0 + 0.9 * pool);
+    // 矩形雾面侧边渐隐：斜角下不露出硬直边界
+    float sideFade = 1.0 - smoothstep(130.0, 250.0, abs(vWorld.x));
+    float alpha = mist * (sea + land) * uDensity * uEnergy * nearFade * sideFade * (1.0 + 0.9 * pool);
     gl_FragColor = vec4(wmDisplay(display), clamp(alpha, 0.0, 0.55));
   }
 `;
