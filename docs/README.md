@@ -11,6 +11,7 @@
 | [`architecture/`](architecture/) | 系统架构、三层架构（物体 / 效果 / 场景）、新增作品扩展指南 | 新增场景、改分层、改渲染内核时 |
 | [`guides/`](guides/) | 跨场景的质量规范（程序化花朵视觉质量清单 L1–L7） | 判断「像不像、够不够好」时 |
 | [`platform/`](platform/) | 平台能力：UX / 信息架构、程序化配乐、封面取帧、时间轴与字幕、视口与详情页迭代 | 改界面、音频、封面、交互时 |
+| [`plan/`](plan/README.md) | **计划与待办**：参考示例复用清单、决策记录、工程待办、已完成归档 | 开工前先扫一遍；做完/搁置/新发现待办时先改这里 |
 | [`research/`](research/) | 第三方参考项目研究笔记（源码在根目录 `research/` 下本地浅克隆，不入库） | 评估是否引入外部库、借鉴渲染/数据技术时 |
 | [`scenes/<scene-id>/`](scenes/) | 单个作品的实现记录、踩坑、迭代历史 | 改对应作品时 |
 
@@ -58,6 +59,12 @@
 | 30 | [`30-volume-control-v8.3.md`](platform/30-volume-control-v8.3.md) | 竖向音量控制 |
 | 31 | [`31-scene-pointer-language-v8.4.md`](platform/31-scene-pointer-language-v8.4.md) | 场景指针语言 |
 | 39 | [`39-three-r187-upgrade.md`](platform/39-three-r187-upgrade.md) | three r175 → r187 升级、UnrealBloomPass 泛光换算、已完成场景回归、Gaussian-Splat-Lite 接入准备 |
+
+### plan — 计划与待办
+
+| 编号 | 文档 | 一句话 |
+| :--- | :--- | :--- |
+| — | [`plan/README.md`](plan/README.md) | 跨会话待办唯一事实来源：决策记录（wind-maple 保留现状、tileNoise→mistBank 暂不做、地形图等地形场景）、GSL 参考示例复用优先级（storm-meadow 剩余 / reveal 可逆光轨 / water-simulation / glass-refraction / particle-morph）、工程待办、已完成归档 |
 
 ### research — 参考研究
 

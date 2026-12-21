@@ -202,6 +202,9 @@ All methods must converge into a module under `src/subjects/`.
 
 ## Required reading
 
+- `docs/plan/README.md` — the living backlog and decision log (what to build next, what is
+  deliberately deferred, completed archive). Read it before picking up work; update it
+  first when a task is finished, deferred or a new follow-up is discovered.
 - `docs/architecture/11-subject-effect-scene-architecture.md` — layer contracts.
 - `docs/scenes/tiger-awakening/13-tiger-awakening-redesign.md` — contour-driven fitting and beam VFX.
 - `docs/scenes/memory-tree/14-memory-tree-rewrite.md` — mandatory before touching `memory-tree`;

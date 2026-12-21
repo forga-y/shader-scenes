@@ -1,0 +1,55 @@
+# 计划与待办（Backlog）
+
+> 这份文件是跨会话的「下一步做什么、什么不做」的唯一事实来源。开工前先扫一遍；做完、搁置、放弃或发现新待办时，**先改这里**再动代码/文档。
+> 状态只有四种：**待做** / **进行中** / **搁置** / **不做**。完成项移到文末「已完成」并记日期与提交号。
+> 每条待办写清：来源 → 要做什么 → 建议落点 → 验收方式（同帧前后截图 + loopdiff + typecheck/build + 三处同步：registry / sceneDetails / 创作母本）。
+
+## 决策记录
+
+| 日期 | 决策 | 原因 |
+| :--- | :--- | :--- |
+| 2026-12-22 | `wind-maple`（风过枫林）保持现状，不再往上叠新效果 | 已是接近真实的场景，参考复刻到位；避免回归风险 |
+| 2026-12-22 | `tileNoise` 接 `mistBank` **暂不做** | 会让 memory-tree / plum-rain / wind-maple 三个已完成场景的雾同时变样，需三份同帧对照；收益（更细腻、更省）当前不紧迫 |
+| 2026-12-22 | 四通道地形图暂不接 `wind-maple` | `floorY` 太平缓：太阳 15°–75° 下 G 恒为 1、B 0.92–1、A≈1，接上无可见收益；等有真实高差的场景再消费 |
+| 2026-12-22 | 参考研究清单放 `docs/research/README.md` | 根目录 `research/` 被 `.gitignore` 排除不入库，清单必须入库才能跨会话保留 |
+
+## 待办：参考示例复用（Gaussian-Splat-Lite → Luminaria）
+
+地址与演示链接见 [`docs/research/README.md`](../research/README.md)，逐项分析见 [`docs/research/gaussian-splat-lite.md`](../research/gaussian-splat-lite.md) §14。`wind-maple` / `mirror` / `bubble-portals`（薄膜色）/ `paint`（笔刷节奏）/ `storm-meadow` 的五项地基均已落地，不再列。
+
+| 优先级 | 条目 | 来源示例 | 要做什么 | 建议落点 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P1 | 体积风暴云 + 天空/海面共用云层 | `storm-meadow` `sky.js` / `sea.js` | 7 层积分：域扭曲采样、远亮边积分到近暗底、天空与水面共享 drift、`bell()` 软光窗 | 新作品「风暴草甸」；或未来水场景的天空 | 待做 |
+| P1 | 波谱打包 `bakeWaves` | `storm-meadow` `waves.js` | 256 个高斯波包、周期边界、高度+曲率一张 / 斜率一张 RGBA8 表；片元按 `dFdx/dFdy` 算 LOD | `effects/atmosphere/inkWater.ts`、`mirrorPool.ts` | 待做 |
+| P1 | 可逆光轨粒子 | `reveal` `lightTrails.js` + `trailModifier.js` | 按弧长分数 `getPointAt(birth)` 播种、正倒放同一批粒子、core/inner/outer 三层辉光 + 头部光斑 | 记忆树 / 霜蝶星图 / 梅枝；先确认 `createParticleRibbonTrails.ts` 缺口再决定是否重写 | 待做 |
+| P1 | 草叶近地受光模型 | `storm-meadow` `light.js` `grass()` | 地形图四通道驱动：天光随开阔度、坡脚自遮蔽 `shaded/reached`、逆光草尖透射 `tips` | 新作品；或等地形图有消费者的场景 | 待做（依赖地形图场景） |
+| P2 | 浅水求解器 + 折射吸收 | `water-simulation` `fluid.js` / `refraction.js` | cell/face 通量、粘性混合、白浪「离开起白点后走了多远」漂移量；`throughWater()` 按路径长通道吸收 + 深度 mip 模糊捕获 | 专门的水场景（938 行独立求解器，体量大，不塞进旧场景） | 待做 |
+| P2 | 玻璃背景捕获 + 透射 | `glass-refraction` `glassPass.js` | 半浮点捕获、独立环境场景、`MeshPhysicalMaterial` transmission；需按本项目后处理链重排顺序 | 星瓶 / 露珠 / 玻璃主体 | 待做 |
+| P2 | 可逆粒子形态转换 | `particle-morph` `morphPairs.js` / `morphParticles.js` / `stormFlow.js` | 配对纹理 + 按高度 peel 延迟 + 球向散射剪切 + 收缩成尘 + 混向中点色；按 `progress` 解析求值 | 火树银花 / 星瓶 / 霜蝶的形态转换 | 待做（需按本项目时间轴重写） |
+| P3 | 形变伴随法线/协方差更新 | `examples/shared/deformSplat.js` | 位移梯度 → 局部坐标轴偏转 → 旋转扫（Jacobi）重新正交化 | 叶片/花瓣网格形变时同步法线 | 评估中 |
+| P3 | 暂停态省电帧闸 | `examples/shared/frameGate.js` | 一帧在飞、只留最新待画帧 | 播放器暂停态 | 评估中 |
+| P3 | 分层脏区纹理上传 | `paint/paintLayer.js` | `DataArrayTexture` 128² 层 + 空间哈希只更新被笔画触及的层 | 未来大量实例的局部状态更新 | 评估中 |
+| — | `tileNoise` → `mistBank` | 已落地模块 `tileNoise.ts` | 逐片元 fbm 换成 mipmap 噪声贴图，三场景共用 | `effects/atmosphere/mistBank.ts` | 搁置（见决策记录） |
+
+**不做 / 仅参考**：`basic-viewer`、`rad`、`lcc2`、`streaming-sog`、`3d-tiles`（点云查看器与 GIS 流式，与程序化画廊无关）；`blind-data`、`clipping`、`neural-denoising`、`chromatic-trip`、`depth-of-field`、`interactive-deform`（仅 TSL 效果参考或完全不适用）；`bubble-portals` 的传送门漫游（薄膜色已落地）。
+
+## 待办：作品与工程
+
+| 条目 | 现状 | 下一步 | 状态 |
+| :--- | :--- | :--- | :--- |
+| `garden-of-light` / `nocturnal-wings` / `silk-wave` / `vesper-bloom` 未优化 | 未做 v2 级优化，不参与升级回归 | 逐个按已完成场景标准重做后再纳入回归 | 待做 |
+| `silk-wave` 使用已弃用的 `iridescenceThicknessRange` | `src/scenes/silk-wave/index.ts:49` | 重做该场景时换新 API | 待做 |
+| 逻辑大文件按「触碰时再拆」 | `memory-tree/index.ts` 1114 行、`meadow/index.ts` 1100 行、`beamSculpture.ts` 983 行 | 下一次改到哪个就在那次改动里拆，不单独清理 | 待做 |
+
+## 已完成（归档）
+
+| 日期 | 条目 | 提交 / 文档 |
+| :--- | :--- | :--- |
+| 2026-12-21 | three r175 → r187、泛光换算、GSL 接入准备 | `docs/platform/39-three-r187-upgrade.md` |
+| 2026-12-22 | 代码组织规范写入 `AGENTS.md`、GSL 上游 main 全局审查（A/B/C 清单） | `2457460` |
+| 2026-12-22 | `wakeField` 弹簧尾迹接入 wind-maple | `5cba945` |
+| 2026-12-22 | 草叶弧线弯曲、`rollOff`、薄膜干涉色 | `2de4e77` |
+| 2026-12-22 | 离轴平面镜捕获 → plum-rain | `ecafc6d` |
+| 2026-12-22 | 指针笔刷采样节奏 → wind-maple 尾迹 | `8a35151` |
+| 2026-12-22 | `tileNoise.ts` 无缝噪声贴图 + `bakeTerrainMap()` 四通道地形图（地基，未接场景） | `085edbb` |
+| 2026-12-22 | 参考研究清单 `docs/research/README.md`（地址、版本、20 个示例目录） | `1f3a7e6` |
