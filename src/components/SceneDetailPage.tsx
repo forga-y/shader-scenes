@@ -1,116 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Copy,
-  Play,
-  ShieldCheck,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import { SCENES_REGISTRY } from '../registry/scenesRegistry';
 import { routeHref } from '../routing';
 import type { SceneRegistryEntry } from '../types/scene';
-import { formatScenePrompt } from '../utils/scenePrompt';
 import { SceneCover } from './common/SceneCover';
+import { PromptReader } from './PromptReader';
 import { SiteHeader } from './SiteHeader';
 
 interface SceneDetailPageProps {
   entry: SceneRegistryEntry;
-  onDownloadZip: () => void;
-  isExporting: boolean;
 }
 
-type CopyState = 'idle' | 'copied' | 'error';
-
-function copyViaTextarea(text: string): boolean {
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const copied = document.execCommand('copy');
-    textarea.remove();
-    return copied;
-  } catch {
-    return false;
-  }
-}
-
-function usePromptCopy(entry: SceneRegistryEntry) {
-  const [copyState, setCopyState] = useState<CopyState>('idle');
-
-  useEffect(() => {
-    setCopyState('idle');
-  }, [entry.id]);
-
-  useEffect(() => {
-    if (copyState === 'idle') return;
-    const timer = window.setTimeout(() => setCopyState('idle'), 2400);
-    return () => window.clearTimeout(timer);
-  }, [copyState]);
-
-  const copy = async () => {
-    const text = formatScenePrompt(entry);
-    let copied = false;
-
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = true;
-    } catch {
-      copied = copyViaTextarea(text);
-    }
-
-    setCopyState(copied ? 'copied' : 'error');
-  };
-
-  return { copyState, copy };
-}
-
-function CopyPromptButton({
-  copyState,
-  onCopy,
-  variant = 'secondary',
-}: {
-  copyState: CopyState;
-  onCopy: () => void;
-  variant?: 'primary' | 'secondary';
-}) {
-  const label =
-    copyState === 'copied'
-      ? '提示词已复制'
-      : copyState === 'error'
-        ? '复制失败，请重试'
-        : '复制生成提示词';
-
-  const base =
-    'inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors';
-  const tone =
-    variant === 'primary'
-      ? 'bg-rose-600 text-white hover:bg-rose-500'
-      : 'border border-white/12 bg-white/4 text-zinc-200 hover:border-white/25 hover:bg-white/8';
-
-  return (
-    <button type="button" onClick={onCopy} className={`${base} ${tone}`}>
-      {copyState === 'copied' ? (
-        <Check className="h-4 w-4 text-emerald-300" />
-      ) : (
-        <Copy className="h-4 w-4" />
-      )}
-      <span>{label}</span>
-    </button>
-  );
-}
+const PAGE_NAV = [
+  { id: 'overview', label: '概览', index: '01' },
+  { id: 'implementation', label: '实现', index: '02' },
+  { id: 'prompt', label: '提示词', index: '03' },
+  { id: 'related', label: '相关', index: '04' },
+];
 
 /**
- * 详情页 = 理解层。承接首页的作品发现，并在进入实时视口前
- * 完整交代创作陈述、实现要点、配色与可复制的结构化提示词。
+ * 详情页 = 理解层，不再是一份长文档。
+ * 页面只保留概览、实现、提示词入口与相关作品；完整规格按需在全屏阅读器中逐段查看。
  */
-export function SceneDetailPage({ entry, onDownloadZip, isExporting }: SceneDetailPageProps) {
-  const { copyState, copy } = usePromptCopy(entry);
+export function SceneDetailPage({ entry }: SceneDetailPageProps) {
+  const [promptOpen, setPromptOpen] = useState(false);
 
   const currentIndex = SCENES_REGISTRY.findIndex((item) => item.id === entry.id);
   const total = SCENES_REGISTRY.length;
@@ -128,140 +41,142 @@ export function SceneDetailPage({ entry, onDownloadZip, isExporting }: SceneDeta
 
   return (
     <div className="min-h-screen bg-[#050408] text-zinc-100">
-      <SiteHeader current="detail" onDownloadZip={onDownloadZip} isExporting={isExporting} />
+      <SiteHeader current="detail" />
 
-      <main className="mx-auto max-w-[1280px] px-5 pb-20 pt-8 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <a
-            href={routeHref.home}
-            className="inline-flex items-center gap-1.5 text-zinc-400 transition-colors hover:text-zinc-100"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            返回作品集
-          </a>
-          <span className="font-mono text-[11px] tabular-nums text-zinc-500">
-            作品 {entry.indexLabel} / {String(total).padStart(2, '0')}
+      <nav
+        aria-label="详情页章节导航"
+        className="sticky top-16 z-30 border-b border-white/10 bg-[#050408]/92 backdrop-blur-xl"
+      >
+        <div className="mx-auto flex max-w-[1600px] items-center gap-7 overflow-x-auto px-5 py-3 sm:px-8">
+          {PAGE_NAV.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              className="group flex shrink-0 items-baseline gap-2 text-[11px] text-zinc-500 transition-colors hover:text-zinc-100"
+            >
+              <span className="ui-num text-[10px] text-rose-300/70">{item.index}</span>
+              <span className="border-b border-transparent pb-0.5 group-hover:border-rose-300/70">
+                {item.label}
+              </span>
+            </a>
+          ))}
+          <span className="ui-num ml-auto hidden shrink-0 text-[10px] text-zinc-600 sm:inline">
+            {entry.indexLabel} / {String(total).padStart(2, '0')}
           </span>
         </div>
+      </nav>
 
-        <section className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-7">
-            <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0912]">
-              <SceneCover
-                src={entry.coverImage}
-                alt={entry.title}
-                loading="eager"
-                decoding="async"
-                className="aspect-[4/3] w-full object-cover"
-                fallback={
-                  <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-rose-950/50 via-[#0b0912] to-violet-950/40 px-8">
-                    <span className="font-display text-3xl text-rose-100">{entry.title}</span>
-                  </div>
-                }
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10" />
-
-              <div className="absolute left-4 top-4 flex items-center gap-2">
-                <span className="rounded-full border border-white/15 bg-black/55 px-2.5 py-1 font-mono text-[10px] tabular-nums text-white/90 backdrop-blur-sm">
-                  {entry.indexLabel}
-                </span>
-                <span className="rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[10px] font-medium text-zinc-200 backdrop-blur-sm">
-                  {entry.categoryLabel}
-                </span>
-              </div>
-
-              {entry.coverCaption && (
-                <p className="absolute inset-x-4 bottom-4 text-xs text-zinc-200">
-                  {entry.coverCaption}
-                </p>
-              )}
-            </div>
-
-            <dl className="mt-4 grid grid-cols-3 gap-4 border-t border-white/8 pt-4">
-              <div>
-                <dt className="text-[11px] text-zinc-500">配色方案</dt>
-                <dd className="mt-1 font-mono text-sm tabular-nums text-zinc-200">
-                  {entry.palettes.length} 套
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-zinc-500">实时参数</dt>
-                <dd className="mt-1 font-mono text-sm tabular-nums text-zinc-200">
-                  {entry.params.length} 项
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-zinc-500">发布年份</dt>
-                <dd className="mt-1 font-mono text-sm tabular-nums text-zinc-200">{entry.year}</dd>
-              </div>
-            </dl>
+      <main className="mx-auto max-w-[1600px] px-5 sm:px-8">
+        <section id="overview" className="scroll-mt-32">
+          <div className="flex items-center justify-between border-b border-white/10 py-5 text-xs">
+            <a href={routeHref.home} className="ui-quiet">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回作品集
+            </a>
+            <span className="ui-num text-zinc-500">
+              {entry.indexLabel} / {String(total).padStart(2, '0')}
+            </span>
           </div>
 
-          <div className="flex flex-col lg:col-span-5 lg:pt-2">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-rose-300/80">
-              {entry.categoryLabel} · {entry.year}
-            </p>
-            <h1 className="mt-3 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-zinc-50 sm:text-5xl">
-              {entry.title}
-            </h1>
-            <p className="mt-2 text-sm font-medium tracking-wide text-zinc-400">{entry.subtitle}</p>
+          <div className="grid grid-cols-1 gap-12 pb-14 pt-10 lg:grid-cols-12 lg:gap-14">
+            <div className="editorial-in lg:col-span-7">
+              <div className="relative h-[340px] w-full overflow-hidden bg-[#0d0a14] sm:h-[420px] lg:h-[480px]">
+                <SceneCover
+                  src={entry.coverImage}
+                  alt={entry.title}
+                  loading="eager"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                  fallback={
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-950/50 via-[#0d0a14] to-violet-950/40">
+                      <span className="ui-cjk-title text-4xl text-rose-100">{entry.title}</span>
+                    </div>
+                  }
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
 
-            <div className="mt-7 space-y-4 text-[15px] leading-relaxed text-zinc-300">
-              {entry.detail.statement.map((paragraph, index) => (
-                <p key={index} className={index === 0 ? 'text-zinc-200' : undefined}>
-                  {paragraph}
-                </p>
-              ))}
+                <div className="absolute left-0 top-0 flex items-center gap-4 border-b border-white/10 bg-black/35 px-4 py-2 backdrop-blur-sm">
+                  <span className="ui-num text-[11px] text-zinc-200">{entry.indexLabel}</span>
+                  <span className="text-[11px] text-zinc-300">{entry.categoryLabel}</span>
+                </div>
+
+                <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
+                  <p className="ui-eyebrow">{entry.subtitle}</p>
+                  <h1 className="ui-cjk-title mt-2 text-3xl sm:text-4xl">{entry.title}</h1>
+                  {entry.coverCaption && (
+                    <p className="mt-2 max-w-xl text-xs text-zinc-300">{entry.coverCaption}</p>
+                  )}
+                </div>
+              </div>
+
+              <dl className="mt-6 grid grid-cols-3 border-y border-white/10 py-5">
+                <div>
+                  <dt className="text-[11px] text-zinc-500">配色方案</dt>
+                  <dd className="ui-num mt-1 text-base text-zinc-100">
+                    {String(entry.palettes.length).padStart(2, '0')}
+                  </dd>
+                </div>
+                <div className="border-l border-white/10 pl-5">
+                  <dt className="text-[11px] text-zinc-500">实时参数</dt>
+                  <dd className="ui-num mt-1 text-base text-zinc-100">
+                    {String(entry.params.length).padStart(2, '0')}
+                  </dd>
+                </div>
+                <div className="border-l border-white/10 pl-5">
+                  <dt className="text-[11px] text-zinc-500">发布年份</dt>
+                  <dd className="ui-num mt-1 text-base text-zinc-100">{entry.year}</dd>
+                </div>
+              </dl>
             </div>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a
-                href={routeHref.viewport(entry.id)}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-rose-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-rose-500"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                进入实时场景
-              </a>
-              <CopyPromptButton copyState={copyState} onCopy={copy} />
-            </div>
+            <div className="editorial-in editorial-in-delay flex flex-col lg:col-span-5">
+              <p className="ui-eyebrow">Artist Statement</p>
+              <h2 className="ui-cjk-title mt-4 text-2xl leading-tight">{entry.title}</h2>
 
-            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs leading-relaxed text-zinc-500">
-              <span>实时场景支持切换配色、调节参数、拖拽时间轴，并可随时返回本页继续阅读。</span>
-              <button
-                type="button"
-                onClick={() =>
-                  document.getElementById('prompt')?.scrollIntoView({ behavior: 'smooth' })
-                }
-                className="font-medium text-rose-300/90 transition-colors hover:text-rose-200"
-              >
-                查看生成提示词 ↓
-              </button>
-            </p>
-            <span role="status" className="sr-only">
-              {copyState === 'copied'
-                ? '提示词已复制到剪贴板'
-                : copyState === 'error'
-                  ? '提示词复制失败，请重试'
-                  : ''}
-            </span>
+              <div className="mt-7 space-y-5 text-[15px] leading-[1.85] text-zinc-300">
+                {entry.detail.statement.map((paragraph, index) => (
+                  <p key={index} className={index === 0 ? 'text-zinc-200' : undefined}>
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+
+              <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
+                <a href={routeHref.viewport(entry.id)} className="ui-primary">
+                  进入实时场景
+                  <Play className="h-4 w-4 fill-current" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPromptOpen(true)}
+                  className="ui-quiet"
+                >
+                  查看生成提示词
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <p className="mt-6 border-l border-rose-400/50 pl-4 text-xs leading-relaxed text-zinc-500">
+                实时场景支持切换配色、调节参数、拖拽时间轴，并可随时返回本页继续阅读。
+              </p>
+            </div>
           </div>
         </section>
 
-        <section className="mt-16 grid grid-cols-1 gap-12 border-t border-white/8 pt-12 lg:grid-cols-12">
+        <section
+          id="implementation"
+          className="grid grid-cols-1 gap-12 border-t border-white/10 py-12 lg:grid-cols-12 lg:gap-14 scroll-mt-32"
+        >
           <div className="lg:col-span-7">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-rose-300/80">
-              Implementation
-            </p>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-zinc-50">
-              实现要点
-            </h2>
-            <ol className="mt-7 space-y-5">
+            <p className="ui-eyebrow">Implementation</p>
+            <h2 className="ui-cjk-title mt-3 text-2xl">实现要点</h2>
+            <ol className="mt-6">
               {entry.highlights.map((highlight, index) => (
                 <li
                   key={highlight}
-                  className="flex gap-4 border-b border-white/8 pb-5 last:border-b-0 last:pb-0"
+                  className="flex gap-5 border-b border-white/8 py-3.5 last:border-b-0"
                 >
-                  <span className="mt-0.5 font-mono text-[11px] tabular-nums text-rose-300/80">
+                  <span className="ui-num mt-0.5 text-[11px] text-rose-300/80">
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <p className="text-sm leading-relaxed text-zinc-300">{highlight}</p>
@@ -270,45 +185,31 @@ export function SceneDetailPage({ entry, onDownloadZip, isExporting }: SceneDeta
             </ol>
           </div>
 
-          <div className="space-y-9 lg:col-span-5">
+          <div className="space-y-8 lg:col-span-5">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-100">技术栈</h2>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {entry.techStack.map((tech) => (
-                  <li
-                    key={tech}
-                    className="rounded-full border border-white/10 bg-white/4 px-3 py-1.5 text-xs text-zinc-300"
-                  >
-                    {tech}
-                  </li>
-                ))}
-              </ul>
+              <p className="ui-eyebrow">Stack</p>
+              <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                {entry.techStack.join(' · ')}
+              </p>
             </div>
 
             <div>
-              <h2 className="text-sm font-semibold text-zinc-100">配色方案</h2>
-              <ul className="mt-3 space-y-2">
+              <p className="ui-eyebrow">Palettes</p>
+              <ul className="mt-3">
                 {entry.palettes.map((palette) => (
                   <li
                     key={palette.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0a0810] px-3 py-2.5"
+                    className="flex items-center justify-between gap-4 border-b border-white/8 py-2.5"
                   >
                     <span className="flex min-w-0 items-center gap-3">
-                      <span className="flex -space-x-1" aria-hidden="true">
-                        <span
-                          className="h-4 w-4 rounded-full border border-white/25"
-                          style={{ backgroundColor: palette.swatch }}
-                        />
-                        {palette.secondarySwatch && (
-                          <span
-                            className="h-4 w-4 rounded-full border border-white/25"
-                            style={{ backgroundColor: palette.secondarySwatch }}
-                          />
-                        )}
-                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="h-3 w-3 shrink-0 rounded-full border border-white/25"
+                        style={{ backgroundColor: palette.swatch }}
+                      />
                       <span className="truncate text-sm text-zinc-300">{palette.name}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-zinc-500">
+                    <span className="ui-num shrink-0 text-[10px] text-zinc-600">
                       {palette.swatch}
                     </span>
                   </li>
@@ -318,145 +219,102 @@ export function SceneDetailPage({ entry, onDownloadZip, isExporting }: SceneDeta
           </div>
         </section>
 
-        <section id="prompt" className="mt-16 scroll-mt-24 border-t border-white/8 pt-12">
-          <div className="rounded-2xl border border-white/10 bg-[#0a0810] p-6 sm:p-8">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="max-w-xl">
-                <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-rose-300/80">
-                  Generation Prompt
-                </p>
-                <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-zinc-50">
-                  专业生成提示词
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                  提示词与作品实现同源维护，可直接交给后续 Skill 或生成式流程，保持构图、材质与工程约束一致。
-                </p>
-              </div>
-
-              <div className="flex shrink-0 flex-wrap items-center gap-3">
-                <span className="rounded-full border border-white/12 bg-white/4 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-300">
-                  {prompt.version}
-                </span>
-                <CopyPromptButton copyState={copyState} onCopy={copy} />
-              </div>
+        <section
+          id="prompt"
+          className="scroll-mt-32 border-t border-white/10 py-10"
+        >
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-3xl">
+              <p className="ui-eyebrow">Generation Prompt · {prompt.version}</p>
+              <h2 className="ui-cjk-title mt-3 text-xl">结构化提示词</h2>
+              <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-zinc-500">
+                {prompt.summary}
+              </p>
             </div>
-
-            <p className="mt-7 border-l-2 border-rose-400/60 pl-4 text-sm leading-relaxed text-zinc-200">
-              {prompt.summary}
-            </p>
-
-            <div className="mt-7 grid grid-cols-1 gap-x-10 gap-y-7 md:grid-cols-2">
-              {prompt.sections.map((section) => (
-                <div key={section.label} className="border-t border-white/8 pt-4">
-                  <h3 className="font-mono text-[11px] uppercase tracking-[0.18em] text-rose-300/80">
-                    {section.label}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-300">{section.content}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-8 border-t border-white/8 pt-6">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-                <ShieldCheck className="h-4 w-4 text-rose-300" />
-                硬性约束
-              </h3>
-              <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                {prompt.constraints.map((constraint, index) => (
-                  <li key={constraint} className="flex gap-2.5 text-sm leading-relaxed text-zinc-400">
-                    <span className="mt-1 font-mono text-[10px] tabular-nums text-rose-300/70">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span>{constraint}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <button type="button" onClick={() => setPromptOpen(true)} className="ui-quiet shrink-0">
+              打开规格阅读器
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </section>
 
-        <nav aria-label="相邻作品" className="mt-16 grid grid-cols-1 gap-4 border-t border-white/8 pt-8 sm:grid-cols-2">
+        <nav
+          aria-label="相邻作品"
+          className="grid grid-cols-1 gap-x-10 border-t border-white/10 sm:grid-cols-2"
+        >
           <a
             href={routeHref.detail(prevEntry.id)}
-            className="group flex items-center gap-4 rounded-xl border border-white/10 bg-[#0a0810] p-4 transition-colors hover:border-rose-400/40"
+            className="group flex items-center gap-4 border-b border-white/8 py-5"
           >
-            <ArrowLeft className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-rose-300" />
+            <ArrowLeft className="h-4 w-4 shrink-0 text-zinc-600 transition-colors group-hover:text-rose-300" />
             <span className="min-w-0">
-              <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+              <span className="ui-num block text-[10px] text-zinc-600">
                 上一件 · {prevEntry.indexLabel}
               </span>
-              <span className="mt-1 block truncate font-display text-lg font-semibold text-zinc-100">
+              <span className="ui-cjk-title mt-1 block truncate text-lg text-zinc-100">
                 {prevEntry.title}
               </span>
             </span>
           </a>
-
           <a
             href={routeHref.detail(nextEntry.id)}
-            className="group flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#0a0810] p-4 text-right transition-colors hover:border-rose-400/40 sm:text-right"
+            className="group flex items-center justify-between gap-4 border-b border-white/8 py-5 text-right"
           >
             <span className="min-w-0">
-              <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+              <span className="ui-num block text-[10px] text-zinc-600">
                 下一件 · {nextEntry.indexLabel}
               </span>
-              <span className="mt-1 block truncate font-display text-lg font-semibold text-zinc-100">
+              <span className="ui-cjk-title mt-1 block truncate text-lg text-zinc-100">
                 {nextEntry.title}
               </span>
             </span>
-            <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-rose-300" />
+            <ArrowRight className="h-4 w-4 shrink-0 text-zinc-600 transition-colors group-hover:text-rose-300" />
           </a>
         </nav>
 
-        <section className="mt-16">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-zinc-50">
-              继续浏览
-            </h2>
-            <a
-              href={routeHref.home}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-100"
-            >
+        <section id="related" className="scroll-mt-32 py-12">
+          <div className="flex items-end justify-between gap-4">
+            <h2 className="ui-cjk-title text-2xl">继续浏览</h2>
+            <a href={routeHref.home} className="ui-quiet">
               全部作品
               <ArrowRight className="h-3.5 w-3.5" />
             </a>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <ul className="mt-5 divide-y divide-white/8 border-b border-white/10">
             {related.map((item) => (
-              <a
-                key={item.id}
-                href={routeHref.detail(item.id)}
-                className="group overflow-hidden rounded-xl border border-white/10 bg-[#0a0810] transition-colors hover:border-rose-400/40"
-              >
-                <div className="aspect-[16/10] overflow-hidden bg-[#110d1a]">
-                  <SceneCover
-                    src={item.coverImage}
-                    alt={item.title}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                    fallback={
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-950/50 to-zinc-900">
-                        <span className="font-display text-sm text-zinc-300">{item.title}</span>
-                      </div>
-                    }
-                  />
-                </div>
-                <div className="flex items-start justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-zinc-500">{item.categoryLabel}</p>
-                    <h3 className="mt-1 truncate font-display text-lg font-semibold text-zinc-100 transition-colors group-hover:text-rose-100">
-                      {item.title}
-                    </h3>
+              <li key={item.id}>
+                <a
+                  href={routeHref.detail(item.id)}
+                  className="group grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 py-3.5 sm:grid-cols-[2.5rem_7rem_1fr_auto]"
+                >
+                  <span className="ui-num text-[11px] text-zinc-600">{item.indexLabel}</span>
+                  <div className="hidden aspect-[4/3] w-full overflow-hidden bg-[#0d0a14] sm:block">
+                    <SceneCover
+                      src={item.coverImage}
+                      alt={item.title}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      fallback={<div className="h-full w-full bg-[#0d0a14]" />}
+                    />
                   </div>
-                  <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-rose-300" />
-                </div>
-              </a>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-zinc-600">{item.categoryLabel}</p>
+                    <p className="ui-cjk-title mt-1 truncate text-base text-zinc-100 transition-colors group-hover:text-rose-100">
+                      {item.title}
+                    </p>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-zinc-600 transition-colors group-hover:text-rose-300" />
+                </a>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       </main>
 
-      <footer className="border-t border-white/8">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-5 py-8 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <PromptReader entry={entry} open={promptOpen} onClose={() => setPromptOpen(false)} />
+
+      <footer className="border-t border-white/10">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-3 px-5 py-8 text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <span>Luminaria Studio · 实时生成艺术</span>
           <a href={routeHref.studio} className="transition-colors hover:text-zinc-200">
             工程说明

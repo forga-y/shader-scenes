@@ -9,8 +9,9 @@ import * as THREE from 'three';
  * - 有了洲：根贴着坡面走、末段埋进土里（洲体是不透明体，埋入部分自然被遮住），
  *   火种落在地面上，暖光有东西可照——树"长在地上"而不是"浮在水上"。
  *
- * 洲是**剪影体**，不是 PBR 地形：通体近黑，只留三层光——
- * 月光掠射的冷岸线、水线上一圈湿边反光，和火种在坡面上铺开的一片暖光。
+ * 洲是**剪影体**，不是 PBR 地形：通体近黑，只留四层光——
+ * 月光掠射的冷岸线、水线上一圈湿边反光、火种在坡面上铺开的一片暖光，
+ * 以及树亮起后冠层落在台面上的一片柔光（v7；在此之前树亮着而地面全黑，岛读成黑洞）。
  *
  * v5 后续修正（最终形态）：
  * - 第一版是一个高 0.6、半径 1.9 的圆丘：S2 火种微距机位只有离水 0.4，
@@ -89,6 +90,9 @@ export interface IslandUniforms extends Record<string, THREE.IUniform> {
   uEmberColor: THREE.IUniform<THREE.Color>;
   uEmberPos: THREE.IUniform<THREE.Vector3>;
   uEmberGlow: THREE.IUniform<number>;
+  /** 冠层落在台面上的光（v7）：树亮起后地面必须接住，否则岛读成黑洞 */
+  uCanopyColor: THREE.IUniform<THREE.Color>;
+  uCanopyGlow: THREE.IUniform<number>;
   uWaterY: THREE.IUniform<number>;
 }
 
@@ -110,6 +114,8 @@ const ISLAND_FRAGMENT = /* glsl */ `
   uniform vec3 uEmberColor;
   uniform vec3 uEmberPos;
   uniform float uEmberGlow;
+  uniform vec3 uCanopyColor;
+  uniform float uCanopyGlow;
   uniform float uWaterY;
 
   varying vec3 vWorldPos;
@@ -210,17 +216,28 @@ const ISLAND_FRAGMENT = /* glsl */ `
     // 水线湿边：岸脚被水面反光打亮的一圈细边（冷色月光，近火种处转暖）
     float shoreLine = exp(-pow((vWorldPos.y - uWaterY) / 0.035, 2.0));
     float emberNear = clamp(exp(-d * 1.1) * uEmberGlow, 0.0, 1.0);
-    vec3 shoreTint = mix(uRim, uEmberColor, emberNear);
+
+    // 冠层光（v7）：树亮起后从上方落在台面上的一片柔光。
+    // 在此之前洲面只有月光岸线、水线湿边与火种暖光池三层光——树亮着、地面全黑，
+    // 英雄帧里岛读成"黑洞"。光既然是树发出的，地面就必须接住它。
+    // 顶面受光（canopyLam），中心最亮、到岸线前衰减到 0；火种熄灭后由它承担台面的明暗。
+    float canopyFall = pow(max(0.0, 1.0 - length(p) / 2.7), 1.5);
+    float canopyLam = clamp(N.y * 0.8 + 0.2, 0.0, 1.0);
+    float canopy = canopyFall * canopyLam * uCanopyGlow;
+    float canopyNear = clamp(canopyFall * uCanopyGlow * 4.0, 0.0, 1.0);
+    vec3 shoreTint = mix(mix(uRim, uCanopyColor, canopyNear), uEmberColor, emberNear);
 
     vec3 col = uBase * (0.5 + 0.5 * h0);
     // 干裂纹：细缝压暗（近水线湿土处减弱，湿土裂缝不明显）
     col *= 1.0 - 0.16 * crk * (1.0 - 0.5 * smoothstep(uWaterY + 0.10, uWaterY + 0.005, vWorldPos.y));
     // 极淡的冷色天光：俯视机位下洲面不至于是一块纯黑的洞，能看出土石的起伏
-    col += uRim * (0.016 + 0.040 * h0) * (0.45 + 0.55 * moonSide);
-    col += uRim * moon * 0.11;
+    col += uRim * (0.026 + 0.050 * h0) * (0.45 + 0.55 * moonSide);
+    col += uRim * moon * 0.14;
     // v6：火种是开场唯一的亮源，洲面暖光池要读得清（但仍限制在 1.4 单位内）；
     // v6.1：小石子受光略亮、边缘有细粒起伏，微距下地面不再是一块糊开的色斑
     col += uEmberColor * lit * 1.05 * grainMod * (1.0 + 0.32 * peb);
+    // 冠层光与火种光同一套颗粒响应（石子略亮），台面才读成同一块岩面
+    col += uCanopyColor * canopy * grainMod * (1.0 + 0.32 * peb);
 
     // 近水线压暗：湿土比干土暗，岸线才收得干净
     float wet = smoothstep(uWaterY + 0.10, uWaterY + 0.005, vWorldPos.y);
@@ -291,6 +308,8 @@ export function createIsland(spec: IslandSpec = MEMORY_TREE_ISLAND): IslandResul
     uEmberColor: { value: new THREE.Color(0xffb23a) },
     uEmberPos: { value: new THREE.Vector3(0, 0.1, 0) },
     uEmberGlow: { value: 0 },
+    uCanopyColor: { value: new THREE.Color(0xffb23a) },
+    uCanopyGlow: { value: 0 },
     uWaterY: { value: spec.waterY },
   };
 

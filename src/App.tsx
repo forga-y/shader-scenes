@@ -92,23 +92,17 @@ export default function App() {
       </Suspense>
     );
   } else if (route.view === 'detail' && routeEffect) {
-    content = (
-      <SceneDetailPage
-        entry={routeEffect}
-        onDownloadZip={handleDownloadZip}
-        isExporting={isExporting}
-      />
-    );
+    content = <SceneDetailPage entry={routeEffect} />;
   } else if (route.view === 'studio') {
-    content = <StudioPage onDownloadZip={handleDownloadZip} isExporting={isExporting} />;
+    content = <StudioPage />;
   } else if (route.view === 'home') {
-    content = <HomePortal onDownloadZip={handleDownloadZip} isExporting={isExporting} />;
+    content = <HomePortal />;
   } else {
-    content = <NotFoundPage onDownloadZip={handleDownloadZip} isExporting={isExporting} />;
+    content = <NotFoundPage />;
   }
 
   return (
-    <AmbientAudioProvider entry={routeEffect}>
+    <AmbientAudioProvider entry={routeEffect} active={route.view === 'viewport'}>
       {content}
     </AmbientAudioProvider>
   );

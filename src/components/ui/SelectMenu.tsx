@@ -119,7 +119,7 @@ export function SelectMenu({
           id={panelId}
           role="listbox"
           aria-label={ariaLabel}
-          className={`${panelPosition} overflow-hidden rounded-xl border border-white/14 bg-[#0b0912]/98 p-1.5 shadow-[0_24px_64px_rgba(0,0,0,0.78)]`}
+          className={`${panelPosition} ui-hud overflow-hidden rounded-md p-1.5`}
         >
           {panelTitle && (
             <div className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium text-zinc-400">

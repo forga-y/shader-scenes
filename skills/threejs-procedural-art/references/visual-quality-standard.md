@@ -104,4 +104,4 @@ Three failures that recur across projects and are worth checking first:
 ## Project reference
 
 The full Luminaria checklist and current audit live in
-`docs/09-procedural-flower-quality-standard.md`.
+`docs/guides/09-procedural-flower-quality-standard.md`.

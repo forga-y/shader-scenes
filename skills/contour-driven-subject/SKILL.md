@@ -59,6 +59,25 @@ scene before consuming it:
 `references/integration.md` shows both consumption modes and the hard boundary
 between them.
 
+### Trees need the branch skeleton, not just the outer contour
+
+For a tree field subject, an outer per-row envelope throws away the internal
+branch architecture; regenerating branches procedurally inside the scene makes
+every tree swap a hand-tuning exercise and breaks reuse. Run the second
+extractor on the same silhouette:
+
+```bash
+npm run extract-tree -- \
+  --image references/subjects/tree/<name>-silhouette.png \
+  --out src/subjects/flora/tree --name <NAME>
+```
+
+This thins the ink strokes (Zhang-Suen), measures stroke half-width (distance
+transform), decomposes the pixel graph into branch chains, merges degree-2
+nodes and writes `<name>-branches.ts`. Scenes consume the result only through
+`createTreeSubject(source, options)` from `src/subjects/flora/tree/` (geometry,
+segments, foliage/crown-field sampling). No growth parameters live in scenes.
+
 ## Workflow
 
 ### 1. Get a clean reference image
@@ -138,6 +157,10 @@ Nothing else changes. That is the whole point of the pipeline.
    never `public/`.
 6. **Diagnostics never enter the source tree.** `extract-contour.mjs` writes the
    diagnostic PNG to `D:/tmp/contour` by default.
+7. **A tree subject must come from `extract` + `extract-tree`, not from a
+   scene-local procedural generator.** If the rendered tree does not match the
+   reference silhouette, fix the reference image or the extractor — do not
+   reintroduce hand-tuned branch parameters in `src/scenes/`.
 
 ## Reference map
 

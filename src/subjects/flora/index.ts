@@ -10,4 +10,9 @@
  */
 export * from './shared';
 export * from './peony';
+export * from './lotus';
+export * from './plum';
 export * from './tree';
+export * from './charredTree';
+export * from './maple';
+export * from './meadow';

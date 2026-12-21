@@ -21,3 +21,6 @@
  * 现有场景无需改动即可复用。
  */
 export * from './flora';
+export * from './fauna/frostButterfly';
+export * from './fauna/frostButterfly/lamp';
+export * from './objects';

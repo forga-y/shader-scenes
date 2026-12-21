@@ -83,7 +83,7 @@ export const TIGER_PARAMS: SceneParamSchema[] = [
     min: 0,
     max: 1.2,
     step: 0.04,
-    defaultValue: 0.62,
+    defaultValue: 0.74,
   },
 ];
 

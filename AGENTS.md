@@ -49,6 +49,10 @@ All methods must converge into a module under `src/subjects/`.
 1. Prefer an image-extracted contour. Put the source silhouette under
    `references/subjects/<kingdom>/<subject>/`, then run `npm run extract -- ...`.
    Use a hand-written contour only when no usable reference exists.
+   For field-subject trees (branch architecture matters), also extract the
+   branch skeleton with `npm run extract-tree -- ...` into `<name>-branches.ts`
+   and consume it through `createTreeSubject()` — never regenerate tree form
+   with hand-tuned procedural parameters inside a scene (see docs/17).
 2. Never hand-tune fitted shape parameters. Change the contour, run
    `npm run fit`, inspect the overlay, then write the fitted block back.
 3. The extractor automatically keeps only the largest connected component.
@@ -89,7 +93,9 @@ All methods must converge into a module under `src/subjects/`.
 - Do not blindly adjust parameters to "draw" a shape. Establish the target
   form first, then fit or extract.
 - Do not delete hard-earned iterations silently. Preserve the reasoning in
-  `docs/` before replacing the implementation.
+  `docs/` before replacing the implementation. The procedural tree generator
+  is a preserved asset in `src/subjects/flora/tree/proceduralTree.ts`
+  (`createProceduralTreeSubject`); never delete it — migrate and reuse.
 - Capture before/after screenshots at identical timeline progress values.
   Do not judge regression from memory.
 - The dev server runs on port 3009. Screenshot scripts must explicitly set
@@ -98,10 +104,17 @@ All methods must converge into a module under `src/subjects/`.
 
 ## Required reading
 
-- `docs/11-subject-effect-scene-architecture.md` — layer contracts.
-- `docs/13-tiger-awakening-redesign.md` — contour-driven fitting and beam VFX.
-- `docs/14-memory-tree-rewrite.md` — mandatory before touching `memory-tree`;
+- `docs/architecture/11-subject-effect-scene-architecture.md` — layer contracts.
+- `docs/scenes/tiger-awakening/13-tiger-awakening-redesign.md` — contour-driven fitting and beam VFX.
+- `docs/scenes/memory-tree/14-memory-tree-rewrite.md` — mandatory before touching `memory-tree`;
   contains the winding, debug-probe, pulse, volume and envelope lessons.
+- `docs/scenes/memory-tree/17-contour-tree-subject.md` — contour/skeleton-driven tree subject:
+  `extract-tree` pipeline, `createTreeSubject()` contract and flow thresholds.
+- `docs/scenes/memory-tree/18-wishing-tree-decorations.md` — reusable decor subjects
+  (`subjects/objects/`: lantern, wishing plaque, drift bottle) and scene placement.
+- `skills/scene-script/` — write, revise and validate the creative mother script
+  (`docs/creative/<scene-id>.md`) before any scene code; brief-driven or seeded
+  random concept entry. Run its validator before implementation.
 - `skills/contour-driven-subject/` — image → contour → subject workflow.
 - `skills/threejs-procedural-art/` — scene anatomy, materials, motion, framing,
   prompts and QA.
@@ -114,4 +127,5 @@ npm run typecheck
 npm run build
 npm run fit            # fit tiger params to its contour
 npm run extract        # image → contour subject generation
+npm run extract-tree   # silhouette → tree branch-skeleton subject data
 ```

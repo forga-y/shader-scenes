@@ -4,6 +4,11 @@
   --font-display: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* 中文字体（字幕 / 中文标题）：思源宋体 → 宋体 → 雅黑，按平台可用性依次回退。
+     拉丁字体（Cormorant / Plus Jakarta）不含汉字，之前中文全靠系统默认回退，
+     小字号下会读成发糊的细黑体；字幕用这套宋体栈，字面更稳、笔画更清晰。 */
+  --font-cn: "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong",
+    "STZhongsong", "SimSun", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", serif;
 }
 
 @layer base {
@@ -27,6 +32,322 @@
   }
 }
 
+/* -------------------------------------------------------------------------
+ * v8.0 design system — full-bleed editorial tool aesthetic
+ * Flat surfaces, 1px hairlines, one rose accent, no raised/pressed affordance.
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .ui-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.4;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(251, 113, 133, 0.82);
+  }
+
+  .ui-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    color: #fafafa;
+  }
+
+  .ui-cjk-title {
+    font-family: var(--font-cn);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #fafafa;
+  }
+
+  .ui-hairline {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .ui-primary {
+    display: inline-flex;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 2px;
+    background: #be123c;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  .ui-primary:hover {
+    background: #e11d48;
+  }
+
+  .ui-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+    padding: 0 0 3px;
+    color: #d4d4d8;
+    font-size: 12px;
+    font-weight: 500;
+    transition: color 180ms ease, border-color 180ms ease;
+  }
+
+  .ui-quiet:hover {
+    color: #fafafa;
+    border-color: rgba(251, 113, 133, 0.8);
+  }
+
+  .ui-hud {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(8, 8, 12, 0.72);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+
+  .ui-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes editorial-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.editorial-in {
+  animation: editorial-in 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.editorial-in-delay {
+  animation-delay: 90ms;
+}
+
+/* -------------------------------------------------------------------------
+ * Scene pointer language — only active over the WebGL canvas.
+ * The system arrow remains for all HUD controls.
+ * ------------------------------------------------------------------------- */
+.scene-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  width: 0;
+  height: 0;
+  color: var(--cursor-accent, #fb7185);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  will-change: transform;
+}
+
+.scene-cursor > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  opacity: 0;
+}
+
+.scene-cursor__ring {
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.55;
+}
+
+.scene-cursor__core {
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  opacity: 0.9;
+}
+
+.scene-cursor.is-down .scene-cursor__ring {
+  transform: scale(1.35);
+}
+
+.scene-cursor--ember .scene-cursor__ring {
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  opacity: 0.42;
+  box-shadow: 0 0 18px currentColor;
+}
+
+.scene-cursor--ember .scene-cursor__spark {
+  width: 2px;
+  height: 2px;
+  margin: -1px 0 0 -1px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.75;
+  animation: cursor-ember 1.8s ease-out infinite;
+}
+
+.scene-cursor--ember .scene-cursor__spark--b {
+  animation-delay: 0.6s;
+}
+
+.scene-cursor--ember .scene-cursor__spark--c {
+  animation-delay: 1.2s;
+}
+
+.scene-cursor--petal .scene-cursor__ring {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  opacity: 0.35;
+}
+
+.scene-cursor--petal .scene-cursor__petal {
+  width: 8px;
+  height: 14px;
+  margin: -7px 0 0 -4px;
+  border: 1px solid currentColor;
+  border-radius: 80% 0 80% 0;
+  opacity: 0.7;
+  animation: cursor-petal 4s linear infinite;
+}
+
+.scene-cursor--ripple .scene-cursor__ring {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  opacity: 0.5;
+}
+
+.scene-cursor--ripple .scene-cursor__ripple {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.6;
+  animation: cursor-ripple 2.4s ease-out infinite;
+}
+
+.scene-cursor--spark .scene-cursor__ring {
+  opacity: 0.22;
+}
+
+.scene-cursor--spark .scene-cursor__cross {
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  opacity: 0.55;
+}
+
+.scene-cursor--spark .scene-cursor__cross::before,
+.scene-cursor--spark .scene-cursor__cross::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+}
+
+.scene-cursor--spark .scene-cursor__cross::before {
+  left: 11px;
+  top: 0;
+  width: 1px;
+  height: 24px;
+}
+
+.scene-cursor--spark .scene-cursor__cross::after {
+  left: 0;
+  top: 11px;
+  width: 24px;
+  height: 1px;
+}
+
+.scene-cursor--wave .scene-cursor__ring {
+  opacity: 0.2;
+}
+
+.scene-cursor--wave .scene-cursor__wave {
+  width: 30px;
+  height: 10px;
+  margin: -5px 0 0 -15px;
+  opacity: 0.6;
+}
+
+.scene-cursor--wave .scene-cursor__wave::before,
+.scene-cursor--wave .scene-cursor__wave::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: currentColor;
+  border-radius: 999px;
+}
+
+.scene-cursor--wave .scene-cursor__wave::before {
+  top: 3px;
+  transform: skewY(-8deg);
+}
+
+.scene-cursor--wave .scene-cursor__wave::after {
+  bottom: 3px;
+  transform: skewY(8deg);
+}
+
+@keyframes cursor-ember {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(7px, -22px);
+    opacity: 0;
+  }
+}
+
+@keyframes cursor-petal {
+  to {
+    transform: rotate(405deg);
+  }
+}
+
+@keyframes cursor-ripple {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-cursor__spark,
+  .scene-cursor__petal,
+  .scene-cursor__ripple {
+    animation: none;
+  }
+}
+
 /* Custom hairline range input styling for the 3D studio dock */
 input[type="range"].studio-slider {
   -webkit-appearance: none;
@@ -40,11 +361,12 @@ input[type="range"].studio-slider {
 input[type="range"].studio-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #fb7185;
-  border: 2px solid #fff1f2;
+  background: #fafafa;
+  border: 1.5px solid #fda4af;
+  box-shadow: 0 0 6px rgba(253, 164, 175, 0.4);
   cursor: pointer;
   transition: transform 0.15s ease;
 }
@@ -54,12 +376,37 @@ input[type="range"].studio-slider::-webkit-slider-thumb:hover {
 }
 
 input[type="range"].studio-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #fb7185;
-  border: 2px solid #fff1f2;
+  background: #fafafa;
+  border: 1.5px solid #fda4af;
+  box-shadow: 0 0 6px rgba(253, 164, 175, 0.4);
   cursor: pointer;
+}
+
+/* 字幕入场：换幕时淡入 + 轻微上浮（SceneSubtitle 用 key 重放） */
+@keyframes subtitle-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.subtitle-enter {
+  animation: subtitle-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subtitle-enter,
+  .editorial-in,
+  .editorial-in-delay {
+    animation: none;
+  }
 }
 
 /* Shared slim scrollbar for dark floating panels (dropdowns, settings drawer) */

@@ -1,413 +1,503 @@
 import * as THREE from 'three';
 import {
-  createSparkleParticleSystem,
-  type SparkleParticleHandle,
-} from '../../rendering/particles/createSparkleParticleSystem';
-import { createStarField } from '../../rendering/particles/createStarField';
+  createGradientDome,
+  createLayeredStars,
+  createLightPlume,
+  createSoftGlow,
+  type EffectLayer,
+  type GradientDomeLayer,
+  type LayeredStars,
+  type LightPlumeLayer,
+} from '../../effects';
 import {
-  createParticleRibbonTrails,
-  type RibbonTrailsHandle,
-} from '../../rendering/trails/createParticleRibbonTrails';
-import {
-  createGlassVesselMaterial,
-  type GlassVesselMaterialHandle,
-} from '../../rendering/materials';
-import { buildVesselLatheGeometry } from '../../sources/procedural/createVesselGeometry';
+  STAR_BOTTLE_MOUTH_Y,
+  createStarBottlePlinth,
+  createStarBottleSubject,
+  type StarBottlePlinth,
+  type StarBottleSubject,
+} from '../../subjects/objects';
 import type {
   SceneContext,
   SceneModule,
   SceneParamValue,
   SceneTimelineSpec,
+  SubjectFrame,
   TimelineSnapshot,
 } from '../../types/scene';
-import { TAU, lerp, phaseBell } from '../../utils/math';
-import { createSeededRandom, randRange } from '../../utils/random';
+import { FOUNTAIN_CAMERA_MOVE } from './cameraMove';
+import {
+  coreGlow,
+  corePressure,
+  echoEnergy,
+  firstFilament,
+  footGlowFor,
+  galaxyForm,
+  galaxySpin,
+  mouthGlow,
+  plumeEnergy,
+  seaLevel,
+  skyEnergy,
+  vignetteFor,
+} from './choreography';
 import {
   FOUNTAIN_CAMERA_PRESETS,
   FOUNTAIN_PALETTES,
   type FountainPaletteSpec,
 } from './config';
 
+const FOUNTAIN_DURATION = 30;
+
+/**
+ * 《星屑琉璃瓶 · 倒出一片星海》时间轴：30 秒无缝闭环，八幕对应创作母本
+ * `docs/creative/particle-fountain.md`（瓶里养着一片光，它被倒出来旋成一片星海，然后被收回瓶中）：
+ *
+ * | 幕 | 进度 | 时间 | 幕名 | 画面 |
+ * | :--- | :--- | :--- | :--- | :--- |
+ * | 1 | 0.0000–0.1167 | 0–3.5s | 瓶中·微澜 | 静瓶：光海 0.52 缓慢起伏、悬浮星屑游动、瓶脚柔光；瓶口无光 |
+ * | 2 | 0.1167–0.2333 | 3.5–7s | 蓄光·将满 | 液面升到 0.80、光核变亮；约 F0401 瓶口溢出第一缕光丝 |
+ * | 3 | 0.2333–0.3833 | 7–11.5s | 涌出·成泉 | F0421 第一束光冲出瓶口；羽流升腾、减速、悬停成雾团；液面下降 |
+ * | 4 | 0.3833–0.5333 | 11.5–16s | 旋开·星海 | 雾团旋转展开成倾斜盘面；F0811 旋臂可辨；F0961 星海完整、发射关闭 |
+ * | 5 | 0.5333–0.6833 | 16–20.5s | 空瓶·星海 | 高潮：瓶只剩玻璃轮廓（液面 0.12），星海完整缓慢自转；F1111 核球最亮 |
+ * | 6 | 0.6833–0.8167 | 20.5–24.5s | 归潮·漏斗 | 外缘先收、被瓶口吸成漏斗；F1381 漏斗最盛；F1471 最后一缕落回 |
+ * | 7 | 0.8167–0.9167 | 24.5–27.5s | 盈满·回响 | 瓶内比开场更亮、光晕外扩；F1561 回响峰值 |
+ * | 8 | 0.9167–1.0000 | 27.5–30s | 归静·待明 | 亮度与液面回到开场；F1801 ≡ F0001 |
+ */
 const FOUNTAIN_TIMELINE_SPEC: SceneTimelineSpec = {
-  duration: 12,
+  duration: FOUNTAIN_DURATION,
   phases: [
-    { id: 'gather', label: '瓶底聚能', start: 0.0, end: 0.22 },
-    { id: 'erupt', label: '喷泉涌升', start: 0.22, end: 0.58 },
-    { id: 'sparkle-canopy', label: '星芒绽放', start: 0.58, end: 0.85 },
-    { id: 'cascade-calm', label: '垂落回环', start: 0.85, end: 1.0 },
+    { id: 'still-vessel', label: '瓶中·微澜', start: 0.0, end: 0.1167 },
+    { id: 'gathering', label: '蓄光·将满', start: 0.1167, end: 0.2333 },
+    { id: 'plume', label: '涌出·成泉', start: 0.2333, end: 0.3833 },
+    { id: 'unfold', label: '旋开·星海', start: 0.3833, end: 0.5333 },
+    { id: 'empty-vessel', label: '空瓶·星海', start: 0.5333, end: 0.6833 },
+    { id: 'funnel', label: '归潮·漏斗', start: 0.6833, end: 0.8167 },
+    { id: 'echo', label: '盈满·回响', start: 0.8167, end: 0.9167 },
+    { id: 'loop-close', label: '归静·待明', start: 0.9167, end: 1.0 },
   ],
 };
 
-interface StreamSpec {
-  azimuth: number;
-  radialSpread: number;
-  upwardVel: number;
-  phaseOffset: number;
-  cyclesPerLoop: number;
-  swirlRate: number;
+/** 星海中心 / 半径 / 倾角：盘面必须整体高于瓶口，并朝相机一侧下倾才读得出旋臂 */
+const GALAXY_CENTER: [number, number, number] = [0, 3.5, 0];
+const GALAXY_RADIUS = 2.3;
+const GALAXY_TILT = 24;
+/** 景深对焦点：瓶口与星海之间的羽流轴 */
+const FOCUS_POINT = new THREE.Vector3(0, 2.6, 0);
+/** 画面事件进度：第一束光冲出瓶口 / 最后一缕光落回瓶口 */
+const FIRST_BURST_AT = 0.2333;
+const LAST_RETURN_AT = 0.8167;
+
+interface FountainRuntimeConfig {
+  fountainPower: number;
+  starDensity: number;
+  galaxySpin: number;
+  seaGlow: number;
+  bokehStrength: number;
+  bloomStrength: number;
 }
 
-const VESSEL_BASE_Y = -2.05;
-const VESSEL_NECK_Y = -0.58;
+const DEFAULT_RUNTIME_CONFIG: FountainRuntimeConfig = {
+  fountainPower: 1.0,
+  starDensity: 1.0,
+  galaxySpin: 1.0,
+  seaGlow: 1.0,
+  bokehStrength: 0.4,
+  bloomStrength: 0.55,
+};
+
+/** 主体取景框：横屏把「瓶 → 瓶口 → 羽流 → 星海」整条垂直轴放进来；竖屏收窄、上移 */
+const FOUNTAIN_SUBJECT_FRAME: SubjectFrame = {
+  target: [0, 2.25, 0],
+  halfWidth: 3.0,
+  halfHeight: 2.7,
+  padding: 1.05,
+  portrait: {
+    target: [0, 2.4, 0],
+    halfWidth: 2.8,
+    halfHeight: 2.9,
+    padding: 1.05,
+  },
+};
 
 /**
- * 08 闪耀粒子喷泉 · 星屑琉璃瓶（Sparkling Particle Fountain）：
- * 完整验证升级后渲染底座的旗舰 VFX 示例，集成：
- * 1. `createVesselGeometry` + `createGlassVesselMaterial` 透明折射琉璃瓶 + GLSL 菲涅尔边缘高光；
- * 2. `createParticleRibbonTrails` 76 束体积丝带拖尾（支持曲线弧度与头尾渐变）；
- * 3. `createSparkleParticleSystem` 2,200 喷泉星芒火花 + 360 前后景深度散景（Depth Bokeh）微粒；
- * 4. `setLightingMood('nocturnal-cool')` 与独立背景/雾效隔离。
+ * 《星屑琉璃瓶 · 倒出一片星海》场景（物理主体 + 场粒子）。
+ *
+ * 一件讲「倒出与收回」的夜景：
+ * - 物体（`subjects/objects/starBottle`）：有壁厚的琉璃瓶 + 瓶内光海（液体 / 液面 / 光核 / 悬浮星屑），
+ *   以及瓶脚下的薄砚石台（顶面径向焦散，不是厚圆柱展台）。
+ *   `level`（液面高度）是全片最重要的读数：瓶里还剩多少光；
+ * - 效果：`lightPlume`（约 26,000 颗同一批粒子的涌泉 / 星海 / 漏斗三形态，全部按进度解析求值）、
+ *   渐变天幕、分层星空、瓶口 / 瓶脚 / 第一缕光丝三团柔光；
+ * - 场景自身：八幕 30s 时间轴、叙事包络、6 分镜运镜、3 机位预设、6 个参数、4 套配色。
+ *
+ * 场景只做编排：不构造主体几何、不写粒子着色器。所有运动由归一化进度解析求值（不存状态），
+ * 因此拖动时间轴、暂停、循环都落在同一帧画面，F0001 ≡ F1801。
  */
 export class ParticleFountainEffect implements SceneModule {
   public readonly id = 'particle-fountain';
 
   private context: SceneContext | null = null;
-  private root: THREE.Group | null = null;
-  private vesselMaterial: GlassVesselMaterialHandle | null = null;
-  private lipMat: THREE.MeshBasicMaterial | null = null;
-  private baseRingMat: THREE.MeshBasicMaterial | null = null;
-  private coreLight: THREE.PointLight | null = null;
-  private fountainSparks: SparkleParticleHandle | null = null;
-  private bokehMotes: SparkleParticleHandle | null = null;
-  private ribbonTrails: RibbonTrailsHandle | null = null;
-  private streamSpecs: StreamSpec[] = [];
-
+  private config: FountainRuntimeConfig = { ...DEFAULT_RUNTIME_CONFIG };
   private activePalette: FountainPaletteSpec = FOUNTAIN_PALETTES[0];
-  private fountainPower = 1.0;
-  private sparkleDensity = 1.05;
-  private trailLength = 1.0;
-  private motionFactor = 1.0;
+
+  private bottle: StarBottleSubject | null = null;
+  private plinth: StarBottlePlinth | null = null;
+  private plume: LightPlumeLayer | null = null;
+  private dome: GradientDomeLayer | null = null;
+  private stars: LayeredStars | null = null;
+  private footGlow: EffectLayer<THREE.Mesh> | null = null;
+  private mouthGlowLayer: EffectLayer<THREE.Mesh> | null = null;
+  private filament: EffectLayer<THREE.Mesh> | null = null;
+
+  private lastProgress = 0;
+  private pointerBoostAt = -1e9;
 
   public init(context: SceneContext): void {
     this.context = context;
-    this.motionFactor = context.reducedMotion ? 0.3 : 1.0;
+    const palette = this.activePalette;
 
-    // 隔离场景灯光、背景与指数雾，确保冷色调粒子不被默认暖粉光污染
+    // 冷调夜色：瓶与石台靠边光读出形体，暖只留给光核、核球与瓶口回响
     context.setLightingMood('nocturnal-cool');
-    context.setBackground(this.activePalette.bgColor);
-    context.setFog(this.activePalette.bgColor, 0.036);
 
-    const root = new THREE.Group();
-    root.name = 'sparkling-particle-fountain';
-    this.root = root;
-
-    const rng = createSeededRandom(202608);
-
-    // 1. 远景深空星尘参照
-    root.add(createStarField(900, 19, 88));
-
-    // 2. 透明琉璃瓶身（共享车削几何 + 菲涅尔玻璃材质）
-    const profile: Array<[number, number]> = [
-      [0.0, 0.0],
-      [0.36, 0.0],
-      [0.44, 0.08],
-      [0.58, 0.45],
-      [0.54, 0.85],
-      [0.24, 1.22],
-      [0.19, 1.4],
-      [0.26, 1.48],
-      [0.22, 1.49],
-      [0.16, 1.36],
-    ];
-    const vesselGeo = buildVesselLatheGeometry(profile, 56);
-    this.vesselMaterial = createGlassVesselMaterial({
-      tintColor: this.activePalette.vesselTint,
-      rimColor: this.activePalette.vesselRim,
-      isSoftwareGl: context.isSoftwareGl,
-      mode: 'crystal-glass',
-      ior: 1.48,
-    });
-    const vesselMesh = new THREE.Mesh(vesselGeo, this.vesselMaterial.material);
-    vesselMesh.position.set(0, VESSEL_BASE_Y, 0);
-    root.add(vesselMesh);
-
-    this.lipMat = new THREE.MeshBasicMaterial({
-      color: this.activePalette.vesselRim,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const lipRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.01, 8, 48), this.lipMat);
-    lipRing.rotation.x = Math.PI / 2;
-    lipRing.position.set(0, VESSEL_NECK_Y, 0);
-    root.add(lipRing);
-
-    // 底部微弱星光扩散地面光环
-    this.baseRingMat = new THREE.MeshBasicMaterial({
-      color: this.activePalette.trailTail,
-      transparent: true,
-      opacity: 0.24,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const baseDisc = new THREE.Mesh(new THREE.RingGeometry(0.45, 2.35, 64), this.baseRingMat);
-    baseDisc.rotation.x = -Math.PI / 2;
-    baseDisc.position.set(0, VESSEL_BASE_Y - 0.01, 0);
-    root.add(baseDisc);
-
-    // 瓶芯聚能光源
-    this.coreLight = new THREE.PointLight(this.activePalette.coreLight, 2.8, 9, 2);
-    this.coreLight.position.set(0, VESSEL_NECK_Y + 0.35, 0.2);
-    root.add(this.coreLight);
-
-    // 3. GPU 喷泉星芒与火花主粒子层（2,200 颗）
-    const fountainCount = 2200;
-    const fPos = new Float32Array(fountainCount * 3);
-    const fVel = new Float32Array(fountainCount * 3);
-    const fCol = new Float32Array(fountainCount * 3);
-    const fMeta = new Float32Array(fountainCount * 4);
-    const cPrim = new THREE.Color(this.activePalette.sparklePrimary);
-    const cSec = new THREE.Color(this.activePalette.sparkleSecondary);
-    const tmpCol = new THREE.Color();
-
-    for (let i = 0; i < fountainCount; i++) {
-      const r0 = randRange(rng, 0.0, 0.14);
-      const a0 = randRange(rng, 0, TAU);
-      fPos[i * 3] = Math.cos(a0) * r0;
-      fPos[i * 3 + 1] = VESSEL_NECK_Y - randRange(rng, 0.05, 0.55);
-      fPos[i * 3 + 2] = Math.sin(a0) * r0;
-
-      // 85% 呈向斜上方喷洒的喷泉冠层，15% 贴近中心高喷柱
-      const isCoreJet = rng() < 0.16;
-      const spread = isCoreJet ? randRange(rng, 0.08, 0.45) : randRange(rng, 0.65, 2.35);
-      const az = randRange(rng, 0, TAU);
-      const vy = isCoreJet ? randRange(rng, 4.4, 5.6) : randRange(rng, 3.2, 4.7);
-
-      fVel[i * 3] = Math.cos(az) * spread;
-      fVel[i * 3 + 1] = vy;
-      fVel[i * 3 + 2] = Math.sin(az) * spread;
-
-      tmpCol.copy(cPrim).lerp(cSec, rng());
-      fCol[i * 3] = tmpCol.r;
-      fCol[i * 3 + 1] = tmpCol.g;
-      fCol[i * 3 + 2] = tmpCol.b;
-
-      const cycles = rng() < 0.45 ? 4 : rng() < 0.78 ? 3 : 2;
-      fMeta[i * 4] = rng();
-      fMeta[i * 4 + 1] = cycles;
-      fMeta[i * 4 + 2] = rng();
-      fMeta[i * 4 + 3] = randRange(rng, 0.55, 1.45);
-    }
-
-    this.fountainSparks = createSparkleParticleSystem(
-      { positions: fPos, velocities: fVel, colors: fCol, meta: fMeta },
-      {
-        baseSize: 13.5,
-        gravity: 3.15,
-        turbulence: 0.34,
-        focalDistance: 7.4,
-        dofRange: 3.6,
-        dofStrength: 0.85,
-        primaryTint: this.activePalette.sparklePrimary,
-        secondaryTint: this.activePalette.sparkleSecondary,
+    // ---- 物体：星屑琉璃瓶（瓶内光海的液面高度就是读数） ----
+    const bottle = createStarBottleSubject({
+      palette: {
+        glass: palette.glass,
+        rim: palette.rim,
+        seaDeep: palette.seaDeep,
+        seaSurface: palette.seaSurface,
+        core: palette.core,
+        mote: palette.mote,
       },
-    );
-    root.add(this.fountainSparks.points);
-
-    // 4. 前后景深度散景微粒层（360 颗大光斑漂浮微粒，建立强景深纵深感）
-    const bokehCount = 360;
-    const bPos = new Float32Array(bokehCount * 3);
-    const bVel = new Float32Array(bokehCount * 3);
-    const bCol = new Float32Array(bokehCount * 3);
-    const bMeta = new Float32Array(bokehCount * 4);
-
-    for (let i = 0; i < bokehCount; i++) {
-      bPos[i * 3] = randRange(rng, -4.6, 4.6);
-      bPos[i * 3 + 1] = randRange(rng, -2.0, 3.2);
-      bPos[i * 3 + 2] = randRange(rng, -3.8, 3.6);
-
-      bVel[i * 3] = randRange(rng, -0.25, 0.25);
-      bVel[i * 3 + 1] = randRange(rng, 0.2, 0.65);
-      bVel[i * 3 + 2] = randRange(rng, -0.25, 0.25);
-
-      tmpCol.copy(cPrim).lerp(cSec, rng());
-      bCol[i * 3] = tmpCol.r;
-      bCol[i * 3 + 1] = tmpCol.g;
-      bCol[i * 3 + 2] = tmpCol.b;
-
-      bMeta[i * 4] = rng();
-      bMeta[i * 4 + 1] = 2;
-      bMeta[i * 4 + 2] = rng();
-      bMeta[i * 4 + 3] = randRange(rng, 0.8, 1.7);
-    }
-
-    this.bokehMotes = createSparkleParticleSystem(
-      { positions: bPos, velocities: bVel, colors: bCol, meta: bMeta },
-      {
-        baseSize: 22.0,
-        gravity: 0.12,
-        turbulence: 0.42,
-        focalDistance: 7.4,
-        dofRange: 2.2,
-        dofStrength: 1.0,
-        primaryTint: this.activePalette.sparklePrimary,
-        secondaryTint: this.activePalette.sparkleSecondary,
-      },
-    );
-    root.add(this.bokehMotes.points);
-
-    // 5. 体积丝带粒子拖尾层（76 条拱形喷泉流光带）
-    const trailCount = 76;
-    this.streamSpecs = Array.from({ length: trailCount }, (_, i) => ({
-      azimuth: (i / trailCount) * TAU + randRange(rng, -0.08, 0.08),
-      radialSpread: randRange(rng, 0.85, 2.35),
-      upwardVel: randRange(rng, 3.3, 4.85),
-      phaseOffset: (i / trailCount + randRange(rng, -0.02, 0.02) + 1) % 1,
-      cyclesPerLoop: rng() < 0.55 ? 4 : 3,
-      swirlRate: randRange(rng, -0.55, 0.55),
-    }));
-
-    this.ribbonTrails = createParticleRibbonTrails({
-      trailCount,
-      segmentsPerTrail: 16,
-      width: 0.03,
-      headColor: this.activePalette.trailHead,
-      tailColor: this.activePalette.trailTail,
-      opacity: 0.88,
+      // 玻璃高光 / 边缘光跟着场景三点光走，机位转动后依然贴着瓶形
+      lighting: context.lighting,
     });
-    root.add(this.ribbonTrails.mesh);
+    this.bottle = bottle;
+    context.scene.add(bottle.object);
+    context.disposables.trackObject(bottle.object);
+    context.disposables.defer(() => bottle.dispose());
 
-    context.scene.add(root);
-    context.disposables.trackObject(root);
+    // ---- 夜石台：薄砚石，不是展台；顶面只有瓶脚一圈随光海呼吸的冷蓝焦散 ----
+    const plinth = createStarBottlePlinth({
+      stone: palette.plinth,
+      light: palette.footGlow,
+    });
+    this.plinth = plinth;
+    context.scene.add(plinth.object);
+    context.disposables.trackObject(plinth.object);
+    context.disposables.defer(() => plinth.dispose());
 
+    // ---- 效果：墨蓝渐变天幕 + 三层星 ----
+    const dome = createGradientDome({
+      topColor: palette.skyTop,
+      midColor: palette.skyMid,
+      bottomColor: palette.skyBottom,
+      horizonGlow: palette.horizonGlow,
+      glow: 0.28,
+    });
+    this.dome = dome;
+    context.scene.add(dome.object);
+    context.disposables.trackObject(dome.object);
+    context.disposables.defer(() => dome.dispose());
+
+    const stars = createLayeredStars({
+      farCount: context.isSoftwareGl ? 520 : 900,
+      midCount: context.isSoftwareGl ? 160 : 260,
+      nearCount: context.isSoftwareGl ? 14 : 26,
+      radius: 46,
+      seed: 20260808,
+      farColor: palette.backgroundStars,
+      midColor: palette.backgroundStars,
+      nearColor: palette.starWarm,
+      focus: [0, 2.4, 0],
+    });
+    this.stars = stars;
+    context.scene.add(stars.object);
+    context.disposables.trackObject(stars.object);
+    context.disposables.defer(() => stars.dispose());
+
+    // ---- 效果：光羽（约 26,000 颗同一批粒子的涌泉 / 星海 / 漏斗） ----
+    const plume = createLightPlume({
+      count: context.isSoftwareGl ? 12000 : 26000,
+      streams: 44,
+      seed: 20260808,
+      duration: FOUNTAIN_DURATION,
+      mouth: [0, STAR_BOTTLE_MOUTH_Y, 0],
+      mouthRadius: 0.1,
+      galaxyCenter: GALAXY_CENTER,
+      galaxyRadius: GALAXY_RADIUS,
+      galaxyTilt: GALAXY_TILT,
+      drag: 2.4,
+      palette: {
+        warm: palette.starWarm,
+        cool: palette.starCool,
+        core: palette.starCore,
+      },
+    });
+    this.plume = plume;
+    context.scene.add(plume.object);
+    context.disposables.trackObject(plume.object);
+    context.disposables.defer(() => plume.dispose());
+
+    // ---- 效果：瓶脚柔光 / 瓶口光晕 / 第一缕光丝 ----
+    const footGlow = createSoftGlow({
+      color: palette.footGlow,
+      scale: [1.3, 0.55],
+      position: [0, 0.02, 0],
+      flatten: 2.3,
+      coreFalloff: 3.2,
+      depthTest: false,
+      name: 'bottle-foot-glow',
+    });
+    this.footGlow = footGlow;
+    context.scene.add(footGlow.object);
+    context.disposables.trackObject(footGlow.object);
+    context.disposables.defer(() => footGlow.dispose());
+
+    const mouthGlow = createSoftGlow({
+      color: palette.mouthGlow,
+      scale: [1.5, 1.5],
+      position: [0, STAR_BOTTLE_MOUTH_Y + 0.1, 0],
+      flatten: 1.0,
+      coreFalloff: 4.2,
+      depthTest: false,
+      name: 'bottle-mouth-glow',
+    });
+    this.mouthGlowLayer = mouthGlow;
+    context.scene.add(mouthGlow.object);
+    context.disposables.trackObject(mouthGlow.object);
+    context.disposables.defer(() => mouthGlow.dispose());
+
+    const filament = createSoftGlow({
+      color: palette.rim,
+      scale: [0.16, 0.3],
+      position: [0, STAR_BOTTLE_MOUTH_Y + 0.1, 0],
+      flatten: 0.16,
+      coreFalloff: 3.0,
+      depthTest: false,
+      name: 'first-filament',
+    });
+    this.filament = filament;
+    context.scene.add(filament.object);
+    context.disposables.trackObject(filament.object);
+    context.disposables.defer(() => filament.dispose());
+
+    // ---- 指针互动：轻拂 / 点击让瓶口与光核亮一下（暂停时仍可互动；用真实时钟衰减） ----
+    const dom = context.renderer.domElement;
+    let lastHoverAt = 0;
+    const handlePointerDown = (): void => {
+      this.pointerBoostAt = performance.now();
+    };
+    const handlePointerMove = (event: PointerEvent): void => {
+      if (event.buttons !== 0) return;
+      const now = performance.now();
+      if (now - lastHoverAt < 140) return;
+      lastHoverAt = now;
+      this.pointerBoostAt = now;
+    };
+    dom.addEventListener('pointerdown', handlePointerDown);
+    dom.addEventListener('pointermove', handlePointerMove);
+    context.disposables.defer(() => {
+      dom.removeEventListener('pointerdown', handlePointerDown);
+      dom.removeEventListener('pointermove', handlePointerMove);
+    });
+
+    // ---- 后处理：高阈值 Bloom（只抓光核、核球、口沿亮线与最亮的粒子） ----
     context.setBloom({
       enabled: true,
-      strength: 0.62,
-      radius: 0.54,
-      threshold: 0.78,
+      strength: this.config.bloomStrength,
+      radius: 0.5,
+      threshold: 0.86,
     });
-    context.setExposure(1.04);
+    context.setExposure(1.05);
+    context.setGrade({
+      vignette: 0.38,
+      grain: 0.04,
+      contrast: 0.18,
+      lift: 0.03,
+      saturation: 1.0,
+      shadowTint: '#2c4660',
+      highlightTint: '#f6ecd8',
+      chromatic: 0.001,
+      dither: 1.0,
+    });
+    context.setBackground(palette.skyTop);
+    context.setFog(palette.skyMid, 0.012);
+
+    this.lastProgress = 0;
+    this.pointerBoostAt = -1e9;
   }
 
   public getTimelineSpec(): SceneTimelineSpec {
     return FOUNTAIN_TIMELINE_SPEC;
   }
 
-  public update(elapsed: number, _delta: number, timeline?: TimelineSnapshot): void {
-    if (!this.fountainSparks || !this.bokehMotes || !this.ribbonTrails) return;
-
-    const progress = timeline ? timeline.progress : (elapsed % 12) / 12;
-    const eruptSurge = phaseBell(progress, 0.2, 0.65);
-    const sparkleSurge = phaseBell(progress, 0.52, 0.88);
-    const burstFactor = eruptSurge * 0.85 + sparkleSurge * 0.4;
-
-    // 根据实时相机到原点距离动态调节焦点距离，使拉近看瓶口或看远景散景都能自动清晰对焦
-    const camDist = this.context ? this.context.camera.position.length() : 7.5;
-
-    this.fountainSparks.update({
-      elapsed,
-      power: this.fountainPower,
-      turbulence: 0.34,
-      sparkleIntensity: this.sparkleDensity * (0.9 + sparkleSurge * 0.65),
-      energy: 0.92 + eruptSurge * 0.32,
-      focalDistance: camDist,
-      burst: burstFactor,
-      motion: this.motionFactor,
-    });
-
-    this.bokehMotes.update({
-      elapsed,
-      power: 0.85,
-      turbulence: 0.45,
-      sparkleIntensity: this.sparkleDensity * 0.8,
-      energy: 0.72 + sparkleSurge * 0.28,
-      focalDistance: camDist,
-      burst: 0.0,
-      motion: this.motionFactor,
-    });
-
-    // 更新 76 束体积丝带喷泉轨迹（无状态确定性曲线求值，完美适配时间轴拖拽）
-    const gravity = 3.15;
-    const trailSpan = 0.22 * this.trailLength;
-    const powerScale = this.fountainPower * (1.0 + burstFactor * 0.28);
-
-    this.ribbonTrails.updateTrails((idx, segRatio, outPos) => {
-      const spec = this.streamSpecs[idx];
-      const rate = spec.cyclesPerLoop / 12.0;
-      const headLife = (elapsed * rate + spec.phaseOffset) % 1;
-      const safeHead = headLife < 0 ? headLife + 1 : headLife;
-
-      // segRatio=1 为流光头部，segRatio=0 为拖尾末端
-      const t = Math.max(0.0, safeHead - (1.0 - segRatio) * trailSpan);
-      const angle = spec.azimuth + t * spec.swirlRate * this.motionFactor;
-      const radial = spec.radialSpread * powerScale * t;
-      const x = Math.cos(angle) * radial;
-      const z = Math.sin(angle) * radial;
-      const y =
-        VESSEL_NECK_Y -
-        0.15 +
-        spec.upwardVel * powerScale * t -
-        0.5 * gravity * t * t;
-
-      outPos.set(x, y, z);
-
-      // 头部刚离开瓶口及末尾落地时的柔和隐现包络
-      const fadeIn = Math.min(1, safeHead / 0.1);
-      const fadeOut = safeHead > 0.76 ? 1 - (safeHead - 0.76) / 0.24 : 1;
-      return Math.max(0, fadeIn * fadeOut);
-    });
-
-    if (this.coreLight) {
-      this.coreLight.intensity =
-        2.3 + Math.sin(elapsed * 2.6) * 0.45 + eruptSurge * 1.4;
-    }
-    if (this.baseRingMat) {
-      this.baseRingMat.opacity = lerp(0.18, 0.34, eruptSurge * 0.7 + sparkleSurge * 0.3);
-    }
+  public getCameraMove() {
+    return FOUNTAIN_CAMERA_MOVE;
   }
 
-  public setParam(key: string, value: SceneParamValue): void {
-    if (typeof value !== 'number') return;
-    switch (key) {
-      case 'fountainPower':
-        this.fountainPower = value;
-        break;
-      case 'sparkleDensity':
-        this.sparkleDensity = value;
-        break;
-      case 'trailLength':
-        this.trailLength = value;
-        break;
-      case 'bloomStrength':
-        this.context?.setBloom({ strength: value });
-        break;
-    }
-  }
-
-  public applyPalette(paletteId: string): void {
-    const found = FOUNTAIN_PALETTES.find((p) => p.id === paletteId);
-    if (!found) return;
-    this.activePalette = found;
-
-    this.context?.setBackground(found.bgColor);
-    this.context?.setFog(found.bgColor, 0.036);
-    this.vesselMaterial?.setColors(found.vesselTint, found.vesselRim);
-    this.lipMat?.color.setHex(found.vesselRim);
-    this.baseRingMat?.color.setHex(found.trailTail);
-    this.coreLight?.color.setHex(found.coreLight);
-    this.ribbonTrails?.setColors(found.trailHead, found.trailTail);
-    this.fountainSparks?.setPaletteTint(found.sparklePrimary, found.sparkleSecondary, 0.85);
-    this.bokehMotes?.setPaletteTint(found.sparklePrimary, found.sparkleSecondary, 0.85);
+  public getSubjectFrame(): SubjectFrame {
+    return FOUNTAIN_SUBJECT_FRAME;
   }
 
   public getCameraPresets() {
     return FOUNTAIN_CAMERA_PRESETS;
   }
 
-  public dispose(): void {
-    if (this.context && this.root) {
-      this.context.scene.remove(this.root);
+  public update(elapsed: number, _delta: number, timeline?: TimelineSnapshot): void {
+    const context = this.context;
+    const bottle = this.bottle;
+    const plume = this.plume;
+    if (!context || !bottle || !plume) return;
+
+    const duration = timeline ? timeline.duration : FOUNTAIN_DURATION;
+    const progress = timeline ? timeline.progress : (elapsed % duration) / duration;
+    const playing = timeline ? timeline.isPlaying : true;
+
+    // 指针互动：真实时钟衰减，暂停时同样有效
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    const boost = Math.max(0, 1 - (now - this.pointerBoostAt) / 900);
+
+    // ---- 叙事包络 ----
+    const level = seaLevel(progress);
+    const pressure = Math.min(1.3, corePressure(progress) * this.config.seaGlow + 0.2 * boost);
+    const echo = echoEnergy(progress);
+    const form = galaxyForm(progress);
+    const spinRate = this.config.galaxySpin * (context.reducedMotion ? 0.4 : 1);
+    const spin = galaxySpin(progress, spinRate);
+    const core = coreGlow(progress);
+    const mouth = Math.min(1.4, mouthGlow(progress) + 0.45 * boost);
+    const filamentEnergy = firstFilament(progress);
+    const sky = skyEnergy(progress);
+
+    const viewportHeight = context.renderer.domElement.height || 1080;
+
+    // ---- 瓶与光海：液面高度是读数 ----
+    bottle.update({ progress, level, pressure, echo, viewportHeight });
+    this.plinth?.update({ pressure, echo });
+
+    // ---- 光羽：同一批粒子的涌泉 / 星海 / 漏斗 ----
+    plume.update({
+      elapsed,
+      progress,
+      energy: plumeEnergy(progress),
+      camera: context.camera,
+      form,
+      spin,
+      coreGlow: core,
+      power: this.config.fountainPower,
+      density: this.config.starDensity,
+      viewportHeight,
+      focusDistance: context.camera.position.distanceTo(FOCUS_POINT),
+      aperture: this.config.bokehStrength,
+    });
+
+    // ---- 夜空与柔光 ----
+    this.dome?.update({ elapsed, progress, energy: 0.6 + 0.4 * sky });
+    this.stars?.update({ elapsed, progress, energy: Math.min(1.6, sky * 1.5), camera: context.camera });
+    this.footGlow?.update({
+      elapsed,
+      progress,
+      energy: 0.25 * footGlowFor(progress) * this.config.seaGlow * (1 + 0.5 * echo),
+      camera: context.camera,
+    });
+    this.mouthGlowLayer?.update({
+      elapsed,
+      progress,
+      energy: mouth * 0.85,
+      camera: context.camera,
+    });
+
+    // 第一缕光丝：从口沿探出又收回（蓄光到顶的信号）
+    const filament = this.filament;
+    if (filament) {
+      filament.update({ elapsed, progress, energy: filamentEnergy * 1.15, camera: context.camera });
+      filament.object.position.y = STAR_BOTTLE_MOUTH_Y + 0.08 + 0.3 * filamentEnergy;
+      filament.object.scale.set(0.16, 0.3 + 0.6 * filamentEnergy, 1);
     }
-    this.root = null;
-    this.vesselMaterial = null;
-    this.lipMat = null;
-    this.baseRingMat = null;
-    this.coreLight = null;
-    this.fountainSparks = null;
-    this.bokehMotes = null;
-    this.ribbonTrails = null;
-    this.streamSpecs = [];
+
+    // ---- 画面事件 cue：只在连续正向播放跨过事件进度时各触发一次 ----
+    const step = progress - this.lastProgress;
+    if (playing && step > 0 && step < 0.02) {
+      if (this.lastProgress < FIRST_BURST_AT && progress >= FIRST_BURST_AT) {
+        context.emitCue('chime', 0.9);
+      }
+      if (this.lastProgress < LAST_RETURN_AT && progress >= LAST_RETURN_AT) {
+        context.emitCue('dew', 0.8);
+      }
+    }
+    this.lastProgress = progress;
+
+    // ---- 呼吸暗角 ----
+    context.setGrade({ vignette: vignetteFor(progress) });
+  }
+
+  public setParam(key: string, value: SceneParamValue): void {
+    if (typeof value !== 'number') return;
+    switch (key) {
+      case 'fountainPower':
+        this.config.fountainPower = value;
+        break;
+      case 'starDensity':
+        this.config.starDensity = value;
+        break;
+      case 'galaxySpin':
+        this.config.galaxySpin = value;
+        break;
+      case 'seaGlow':
+        this.config.seaGlow = value;
+        break;
+      case 'bokehStrength':
+        this.config.bokehStrength = value;
+        break;
+      case 'bloomStrength':
+        this.config.bloomStrength = value;
+        this.context?.setBloom({ strength: value });
+        break;
+      default:
+        break;
+    }
+  }
+
+  public applyPalette(paletteId: string): void {
+    const found = FOUNTAIN_PALETTES.find((palette) => palette.id === paletteId);
+    if (!found) return;
+    this.activePalette = found;
+
+    this.bottle?.applyPalette({
+      glass: found.glass,
+      rim: found.rim,
+      seaDeep: found.seaDeep,
+      seaSurface: found.seaSurface,
+      core: found.core,
+      mote: found.mote,
+    });
+    this.plume?.setPalette({ warm: found.starWarm, cool: found.starCool, core: found.starCore });
+    this.dome?.setPalette({
+      topColor: found.skyTop,
+      midColor: found.skyMid,
+      bottomColor: found.skyBottom,
+      horizonGlow: found.horizonGlow,
+    });
+    this.stars?.setColor(found.backgroundStars);
+    this.footGlow?.setColor?.(found.footGlow);
+    this.mouthGlowLayer?.setColor?.(found.mouthGlow);
+    this.filament?.setColor?.(found.rim);
+
+    this.plinth?.applyPalette({ stone: found.plinth, light: found.footGlow });
+
+    this.context?.setBackground(found.skyTop);
+    this.context?.setFog(found.skyMid, 0.012);
+  }
+
+  public dispose(): void {
+    this.bottle = null;
+    this.plinth = null;
+    this.plume = null;
+    this.dome = null;
+    this.stars = null;
+    this.footGlow = null;
+    this.mouthGlowLayer = null;
+    this.filament = null;
     this.context = null;
   }
 }

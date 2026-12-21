@@ -3,7 +3,7 @@
  *
  * 为什么需要它：矢量重绘无法承载丝绒花瓣、曲面折射水珠与半浮点泛光，
  * 画出来一定是扁平卡通。封面必须是这台渲染器自己吐出来的像素。
- * 设计理由与验收标准见 docs/12-cover-art-pipeline.md。
+ * 设计理由与验收标准见 docs/platform/12-cover-art-pipeline.md。
  *
  * 依赖：playwright-core（本仓库未内置浏览器）。
  *   npm i -D playwright-core
@@ -31,14 +31,15 @@ const OUT = path.resolve('public/assets/images');
 const RATIO = {
   'peony-glow': 0.53,
   'silk-wave': 0.55,
-  'crystal-lotus': 0.6,
+  'mud-and-skylight': 0.55,
   'tiger-awakening': 0.55,
   'vesper-bloom': 0.6,
-  'memory-tree': 0.6,
-  'plum-rain': 0.55,
-  'particle-fountain': 0.55,
+  'memory-tree': 0.81,
+  'plum-rain': 0.767,
+  'particle-fountain': 0.6,
   'nocturnal-wings': 0.58,
   'garden-of-light': 0.6,
+  'butterfly-starmap': 0.5625,
 };
 
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null;

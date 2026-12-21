@@ -20,7 +20,9 @@ export const DEFAULT_TIMELINE_SPEC: SceneTimelineSpec = {
  */
 export class TimelineController {
   private isPlaying = true;
-  private loop = true;
+  // 默认单次播放：一次「唤醒」演完就停在结尾（火种重新亮起的定格），由用户决定是否重播或切循环；
+  // 开场即无限循环会让叙事没有终点，也更容易让人误以为动效在「卡住重播」。
+  private loop = false;
   private playbackRate = 1;
   private currentTime = 0;
   private duration: number;

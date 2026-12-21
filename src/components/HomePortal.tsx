@@ -4,27 +4,22 @@ import { SiteHeader } from './SiteHeader';
 import { SceneGallery } from './home/SceneGallery';
 import { HomeHero } from './home/HomeHero';
 
-interface HomePortalProps {
-  onDownloadZip: () => void;
-  isExporting: boolean;
-}
-
 const FEATURED_EFFECT_ID = 'peony-glow';
 
 /**
- * 首页 = 发现层。只保留品牌主张、精选入口与作品索引，
+ * 首页 = 发现层。全铺首屏负责建立气质，索引区负责扫描与筛选；
  * 工程说明与作品细节分别由 #/studio 与 #/effects/<id> 承载。
  */
-export function HomePortal({ onDownloadZip, isExporting }: HomePortalProps) {
+export function HomePortal() {
   const featured =
     SCENES_REGISTRY.find((item) => item.id === FEATURED_EFFECT_ID) ?? SCENES_REGISTRY[0];
   const categoryCount = new Set(SCENES_REGISTRY.map((item) => item.category)).size;
 
   return (
     <div id="top" className="min-h-screen bg-[#050408] text-zinc-100">
-      <SiteHeader current="home" onDownloadZip={onDownloadZip} isExporting={isExporting} />
+      <SiteHeader current="home" />
 
-      <main className="mx-auto max-w-[1280px] px-5 sm:px-6">
+      <main>
         <HomeHero
           featured={featured}
           effectCount={SCENES_REGISTRY.length}
@@ -33,8 +28,8 @@ export function HomePortal({ onDownloadZip, isExporting }: HomePortalProps) {
         <SceneGallery effects={SCENES_REGISTRY} />
       </main>
 
-      <footer className="mt-20 border-t border-white/8">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-5 py-8 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <footer className="mt-4 border-t border-white/10">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-5 py-8 text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p>Luminaria Studio · 实时生成艺术</p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={routeHref.studio} className="transition-colors hover:text-zinc-200">

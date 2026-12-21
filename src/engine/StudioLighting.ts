@@ -130,6 +130,29 @@ const MOOD_PRESETS: Record<LightingMood, MoodPalette> = {
     rimPosition: [-4.8, 3.2, 3.8],
     underPosition: [1.2, -4.0, 2.8],
   },
+  /**
+   * 墨色天光：为《淤泥与天光》这类低机位水墨夜景设计。
+   *
+   * - 主光在**左后上方**，是穿过云隙斜切下来的冷青天光：只照亮花托、雄蕊、
+   *   露珠这些物理材质的上表面与左缘，方向与场景里的丁达尔光束共用一条轴线；
+   * - 冷色轮廓光放低、放弱，只在前方水汽里留一点湿边；
+   * - 环境贴图压到 0.1，暗部交给夜色而不是摄影棚平光。
+   */
+  'ink-dawn': {
+    sky: 0x6f8ea6,
+    ground: 0x03090c,
+    hemiIntensity: 0.22,
+    keyColor: 0xcfe8f2,
+    keyIntensity: 2.1,
+    rimColor: 0x8fc7d4,
+    rimIntensity: 0.22,
+    underColor: 0xffc27a,
+    underIntensity: 0.4,
+    envIntensity: 0.1,
+    keyPosition: [-4.4, 6.2, -3.4],
+    rimPosition: [-2.8, 1.6, 4.4],
+    underPosition: [0.2, 0.1, 0.3],
+  },
 };
 
 /**

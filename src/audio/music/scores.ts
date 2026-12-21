@@ -38,6 +38,83 @@ const TREE_SECTIONS: MusicScore['sections'] = [
   { range: [0.875, 1.0], energy: 0.5 },
 ];
 
+/**
+ * 《淤泥与天光》八段 30 秒闭环的段落能量（与画面八幕严格对齐）：
+ * 墨寂最轻 → 破晓/初张累积 → 露坠与悬停最饱满 → 雾涌略强 → 退潮回落 → 归寂回到开场水平。
+ */
+const SKYLIGHT_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.1333], energy: 0.2 },
+  { range: [0.1333, 0.2667], energy: 0.38 },
+  { range: [0.2667, 0.4], energy: 0.58 },
+  { range: [0.4, 0.5333], energy: 0.74 },
+  { range: [0.5333, 0.6667], energy: 0.78 },
+  { range: [0.6667, 0.8], energy: 0.84 },
+  { range: [0.8, 0.9], energy: 0.46 },
+  { range: [0.9, 1.0], energy: 0.2 },
+];
+
+/**
+ * 《星屑琉璃瓶 · 倒出一片星海》八幕 30 秒闭环的段落能量（与画面八幕严格对齐）：
+ * 瓶中微澜最轻 → 蓄光累积 → 涌出与旋开逐步推高 → 空瓶星海（高潮）到顶 → 归潮回落 → 回响 → 归静。
+ */
+const FOUNTAIN_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.1167], energy: 0.22 },
+  { range: [0.1167, 0.2333], energy: 0.42 },
+  { range: [0.2333, 0.3833], energy: 0.66 },
+  { range: [0.3833, 0.5333], energy: 0.8 },
+  { range: [0.5333, 0.6833], energy: 1.0 },
+  { range: [0.6833, 0.8167], energy: 0.78 },
+  { range: [0.8167, 0.9167], energy: 0.6 },
+  { range: [0.9167, 1.0], energy: 0.26 },
+];
+
+/**
+ * 《霜蝶 · 翅上的星图》八幕 30 秒闭环的段落能量（与画面八幕严格对齐）：
+ * 霜翅最轻 → 靠近灯 → 霜融星生 → 展图推高 → 空翅星满到顶 → 循路回落 → 收星回暖 → 霜复。
+ */
+const BUTTERFLY_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.125], energy: 0.18 },
+  { range: [0.125, 0.25], energy: 0.34 },
+  { range: [0.25, 0.375], energy: 0.56 },
+  { range: [0.375, 0.5], energy: 0.78 },
+  { range: [0.5, 0.625], energy: 1.0 },
+  { range: [0.625, 0.75], energy: 0.76 },
+  { range: [0.75, 0.875], energy: 0.52 },
+  { range: [0.875, 1.0], energy: 0.2 },
+];
+
+/**
+ * 《火树银花 · 灰烬里的春》八幕 30 秒闭环的段落能量（与画面八幕严格对齐）：
+ * 焦枝余烬最静 → 引线升空蓄力 → 炸开推高 → 落灰回落 → 空枝银花到顶 →
+ * 花谢渐弱 → 灰入芽醒回响 → 夜尽归静。
+ */
+const FIRE_BLOOM_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.125], energy: 0.2 },
+  { range: [0.125, 0.25], energy: 0.42 },
+  { range: [0.25, 0.375], energy: 0.86 },
+  { range: [0.375, 0.5], energy: 0.62 },
+  { range: [0.5, 0.625], energy: 1.0 },
+  { range: [0.625, 0.75], energy: 0.58 },
+  { range: [0.75, 0.875], energy: 0.72 },
+  { range: [0.875, 1.0], energy: 0.22 },
+];
+
+/**
+ * 《风过枫林》八幕 30 秒闭环的段落能量（与画面八幕严格对齐）：
+ * 静林最轻 → 风起蓄力 → 离枝拨弦 → 漫天推高 → 掠光读回红色到顶 →
+ * 归根回落 → 余响略亮 → 归静。
+ */
+const WIND_MAPLE_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.125], energy: 0.22 },
+  { range: [0.125, 0.25], energy: 0.44 },
+  { range: [0.25, 0.375], energy: 0.68 },
+  { range: [0.375, 0.5], energy: 0.82 },
+  { range: [0.5, 0.625], energy: 1.0 },
+  { range: [0.625, 0.75], energy: 0.58 },
+  { range: [0.75, 0.875], energy: 0.66 },
+  { range: [0.875, 1.0], energy: 0.24 },
+];
+
 const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
   'peony-glow': [
     {
@@ -135,49 +212,54 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
     },
   ],
 
-  'crystal-lotus': [
+  'mud-and-skylight': [
     {
-      id: 'crystal-lotus',
-      title: '晶莲 · C 吕底亚',
-      subtitle: 'C Lydian · 78 BPM',
-      bpm: 78,
+      id: 'mud-and-skylight',
+      title: '墨泽 · D 多利亚',
+      subtitle: 'D Dorian · 64 BPM',
+      bpm: 64,
       beatsPerBar: 4,
-      rootMidi: 48,
-      scale: [0, 2, 4, 6, 7, 9, 11],
+      rootMidi: 50,
+      scale: [0, 2, 3, 5, 7, 9, 10],
+      // i9 – IVmaj7 – bVIIm7 – Vsus4：多利亚的 IV 大七给暗色一点克制的亮
       progression: [
-        { degree: 0, quality: 'maj7', beats: 4 },
-        { degree: 1, quality: 'maj', beats: 4 },
-        { degree: 5, quality: 'min7', beats: 4 },
-        { degree: 4, quality: 'add9', beats: 4 },
+        { degree: 0, quality: 'min9', beats: 4 },
+        { degree: 3, quality: 'maj7', beats: 4 },
+        { degree: 6, quality: 'min7', beats: 4 },
+        { degree: 4, quality: 'sus4', beats: 4 },
       ],
-      layers: { pad: 0.74, bass: 0.52, arp: 0.92, bell: 0.78, air: 0.2 },
-      // 玻璃质的高音区分解和弦：密集、跳跃
-      arpPattern: [0, 2, 4, 2, 1, 3, 5, 3, 0, 2, 4, 6, 4, 2, 3, 1],
-      melody: [4, 6, 7, 9, 7, 6, 4, 2, 4, 7, 9, 11, 9, 7, 6, 4],
-      space: 2.6,
-      seed: 20260303,
-      timbre: 'glass',
+      sections: SKYLIGHT_SECTIONS,
+      layers: { pad: 0.96, bass: 0.52, arp: 0.22, bell: 0.46, air: 0.3 },
+      // 稀疏的上行—回落：留白比音符多
+      arpPattern: [0, 2, 1, 4, 2, 3, 1, 2, 0, 2, 3, 1, 4, 2, 1, 3],
+      // D 多利亚：A F E D · G F E C · A B C E · D C A G
+      melody: [4, 7, 6, 4, 5, 3, 2, 1, 4, 6, 7, 9, 7, 6, 4, 2],
+      space: 3.2,
+      seed: 20260621,
+      timbre: 'choir',
     },
     {
-      id: 'crystal-lotus-frost',
-      title: '霜璃 · A 大调',
-      subtitle: 'A major · 66 BPM',
-      bpm: 66,
-      beatsPerBar: 4,
-      rootMidi: 57,
-      scale: [0, 2, 4, 5, 7, 9, 11],
+      id: 'mud-and-skylight-dew',
+      title: '露坠 · E 小调三拍',
+      subtitle: 'E minor waltz · 60 BPM',
+      bpm: 60,
+      beatsPerBar: 3,
+      rootMidi: 52,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // i – VI – iv – v：三拍子的水波，像两次露珠落水后的余澜
       progression: [
-        { degree: 0, quality: 'maj7', beats: 4 },
-        { degree: 3, quality: 'min7', beats: 4 },
-        { degree: 5, quality: 'maj7', beats: 4 },
-        { degree: 4, quality: 'add9', beats: 4 },
+        { degree: 0, quality: 'min7', beats: 3 },
+        { degree: 5, quality: 'maj7', beats: 3 },
+        { degree: 3, quality: 'min7', beats: 3 },
+        { degree: 4, quality: 'min7', beats: 3 },
       ],
-      layers: { pad: 0.76, bass: 0.48, arp: 0.36, bell: 0.94, air: 0.18 },
-      arpPattern: [0, 2, 1, 3, 0, 4, 2, 1, 0, 2, 3, 1, 4, 2, 1, 0],
-      melody: [7, 11, 9, 7, 6, 9, 7, 4, 6, 9, 11, 9, 7, 6, 4, 2],
-      space: 2.9,
-      seed: 20260304,
-      timbre: 'musicbox',
+      sections: SKYLIGHT_SECTIONS,
+      layers: { pad: 0.86, bass: 0.46, arp: 0.42, bell: 0.56, air: 0.22 },
+      arpPattern: [0, 2, 1, 3, 2, 1, 0, 2, 3, 1, 2, 0],
+      melody: [4, 5, 7, 6, 4, 3, 2, 0, 4, 7, 6, 4, 5, 3, 2, 4],
+      space: 3.0,
+      seed: 20260622,
+      timbre: 'harp',
     },
   ],
 
@@ -370,17 +452,19 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
     {
       id: 'particle-fountain',
       title: '涌泉 · G 大调',
-      subtitle: 'G major · 100 BPM',
-      bpm: 100,
+      subtitle: 'G major · 64 BPM',
+      bpm: 64,
       beatsPerBar: 4,
       rootMidi: 55,
       scale: [0, 2, 4, 5, 7, 9, 11],
+      // 每小节 3.75s，8 小节 = 30s；I – vi – IV – Vsus4 两轮
       progression: [
         { degree: 0, quality: 'add9', beats: 4 },
         { degree: 5, quality: 'min7', beats: 4 },
         { degree: 3, quality: 'maj7', beats: 4 },
         { degree: 4, quality: 'sus4', beats: 4 },
       ],
+      sections: FOUNTAIN_SECTIONS,
       layers: { pad: 0.68, bass: 0.78, arp: 1.0, bell: 0.45, pulse: 0.5, air: 0.16 },
       arpPattern: [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 3, 4, 5, 4, 3, 2],
       melody: [7, 9, 11, 9, 7, 5, 4, 5, 7, 9, 7, 5, 4, 2, 4, 2],
@@ -390,21 +474,23 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
     },
     {
       id: 'particle-fountain-spray',
-      title: '水光 · D 大调飞沫',
-      subtitle: 'D major · 112 BPM',
-      bpm: 112,
-      beatsPerBar: 4,
+      title: '水光 · D 大调圆舞',
+      subtitle: 'D major waltz · 96 BPM',
+      bpm: 96,
+      beatsPerBar: 3,
       rootMidi: 50,
       scale: [0, 2, 4, 5, 7, 9, 11],
+      // 每小节 1.875s，16 小节 = 30s；四轮三拍子
       progression: [
-        { degree: 0, quality: 'maj7', beats: 4 },
-        { degree: 5, quality: 'min7', beats: 4 },
-        { degree: 3, quality: 'add9', beats: 4 },
-        { degree: 4, quality: 'sus4', beats: 4 },
+        { degree: 0, quality: 'maj7', beats: 3 },
+        { degree: 5, quality: 'min7', beats: 3 },
+        { degree: 3, quality: 'add9', beats: 3 },
+        { degree: 4, quality: 'sus4', beats: 3 },
       ],
+      sections: FOUNTAIN_SECTIONS,
       layers: { pad: 0.62, bass: 0.68, arp: 1.0, bell: 0.5, pulse: 0.35, air: 0.16 },
-      arpPattern: [0, 1, 3, 2, 4, 3, 5, 4, 2, 1, 3, 2, 4, 5, 3, 2],
-      melody: [7, 9, 11, 9, 7, 9, 11, 12, 9, 7, 6, 7, 9, 7, 5, 4],
+      arpPattern: [0, 1, 3, 2, 4, 3, 5, 4, 2, 1, 3, 2],
+      melody: [7, 9, 11, 9, 7, 9, 11, 12, 9, 7, 6, 7],
       space: 2.0,
       seed: 20260809,
       timbre: 'glass',
@@ -500,6 +586,153 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
       timbre: 'fountain',
     },
   ],
+
+  'butterfly-starmap': [
+    {
+      id: 'butterfly-starmap',
+      title: '霜路 · D 小调夜曲',
+      subtitle: 'D minor · 52 BPM',
+      bpm: 52,
+      beatsPerBar: 4,
+      rootMidi: 50,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节约 4.615s，前 6.5 小节覆盖 30s 八幕
+      progression: [
+        { degree: 0, quality: 'min9', beats: 4 },
+        { degree: 5, quality: 'maj7', beats: 4 },
+        { degree: 3, quality: 'min7', beats: 4 },
+        { degree: 4, quality: 'sus4', beats: 4 },
+      ],
+      sections: BUTTERFLY_SECTIONS,
+      layers: { pad: 0.82, bass: 0.54, arp: 0.66, bell: 0.58, air: 0.22 },
+      arpPattern: [0, 2, 1, 3, 2, 4, 1, 3, 0, 2, 3, 4, 2, 1, 3, 2],
+      melody: [4, 7, 6, 4, 5, 3, 2, 0, 4, 5, 7, 9, 7, 6, 4, 2],
+      space: 2.9,
+      seed: 20261221,
+      timbre: 'harp',
+    },
+    {
+      id: 'butterfly-starmap-return',
+      title: '归脉 · A 小调圆舞',
+      subtitle: 'A minor waltz · 84 BPM',
+      bpm: 84,
+      beatsPerBar: 3,
+      rootMidi: 57,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节约 2.143s，14 小节 = 30s；三拍子归途
+      progression: [
+        { degree: 0, quality: 'min7', beats: 3 },
+        { degree: 4, quality: 'sus4', beats: 3 },
+        { degree: 2, quality: 'maj7', beats: 3 },
+        { degree: 3, quality: 'min9', beats: 3 },
+      ],
+      sections: BUTTERFLY_SECTIONS,
+      layers: { pad: 0.68, bass: 0.5, arp: 0.86, bell: 0.5, air: 0.18 },
+      arpPattern: [0, 1, 2, 3, 2, 1, 4, 3, 2, 1, 0, 2],
+      melody: [4, 6, 7, 9, 7, 6, 5, 4, 2, 4, 5, 7],
+      space: 2.5,
+      seed: 20261222,
+      timbre: 'musicbox',
+    },
+  ],
+
+  'fire-silver-bloom': [
+    {
+      id: 'fire-silver-bloom',
+      title: '余烬 · G 小调夜曲',
+      subtitle: 'G minor · 60 BPM',
+      bpm: 60,
+      beatsPerBar: 4,
+      rootMidi: 55,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节 4s，7.5 小节覆盖 30s 八幕；i9 – VImaj7 – IIIm7 – Vsus4 的悬置夜曲
+      progression: [
+        { degree: 0, quality: 'min9', beats: 4 },
+        { degree: 5, quality: 'maj7', beats: 4 },
+        { degree: 3, quality: 'min7', beats: 4 },
+        { degree: 4, quality: 'sus4', beats: 4 },
+      ],
+      sections: FIRE_BLOOM_SECTIONS,
+      layers: { pad: 0.84, bass: 0.56, arp: 0.6, bell: 0.62, air: 0.24 },
+      arpPattern: [0, 2, 1, 3, 2, 4, 1, 3, 0, 2, 3, 4, 2, 1, 3, 2],
+      melody: [4, 7, 6, 4, 5, 3, 2, 0, 4, 5, 7, 8, 7, 6, 4, 2],
+      space: 2.8,
+      seed: 20261221,
+      timbre: 'rain',
+    },
+    {
+      id: 'fire-silver-bloom-bud',
+      title: '春芽 · D 小调圆舞',
+      subtitle: 'D minor waltz · 92 BPM',
+      bpm: 92,
+      beatsPerBar: 3,
+      rootMidi: 50,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节约 1.957s，15 小节 ≈ 29.4s；三拍子写「灰入·芽醒」的回响
+      progression: [
+        { degree: 0, quality: 'min7', beats: 3 },
+        { degree: 4, quality: 'sus4', beats: 3 },
+        { degree: 2, quality: 'maj7', beats: 3 },
+        { degree: 3, quality: 'min9', beats: 3 },
+      ],
+      sections: FIRE_BLOOM_SECTIONS,
+      layers: { pad: 0.66, bass: 0.58, pulse: 0.44, arp: 0.82, bell: 0.52, air: 0.18 },
+      arpPattern: [0, 1, 2, 3, 2, 1, 4, 3, 2, 1, 0, 2],
+      melody: [4, 6, 7, 9, 7, 6, 5, 4, 2, 4, 5, 7],
+      space: 2.4,
+      seed: 20261222,
+      timbre: 'pulse',
+    },
+  ],
+
+  'wind-maple': [
+    {
+      id: 'wind-maple',
+      title: '晚照 · A 大调林间行板',
+      subtitle: 'A major · 72 BPM',
+      bpm: 72,
+      beatsPerBar: 4,
+      rootMidi: 57,
+      scale: [0, 2, 4, 5, 7, 9, 11],
+      // 每小节约 3.333s，9 小节覆盖 30s；I – V – vi – IV 的开阔秋日进行
+      progression: [
+        { degree: 0, quality: 'maj7', beats: 4 },
+        { degree: 4, quality: 'maj', beats: 4 },
+        { degree: 5, quality: 'min7', beats: 4 },
+        { degree: 3, quality: 'maj7', beats: 4 },
+      ],
+      sections: WIND_MAPLE_SECTIONS,
+      layers: { pad: 0.78, bass: 0.52, arp: 0.62, bell: 0.48, air: 0.3 },
+      arpPattern: [0, 2, 4, 2, 1, 3, 5, 3, 0, 2, 4, 6, 4, 2, 1, 3],
+      melody: [4, 5, 7, 6, 4, 2, 0, 2, 4, 7, 9, 7, 6, 4, 2, 0],
+      space: 2.6,
+      seed: 20261221,
+      timbre: 'strings',
+    },
+    {
+      id: 'wind-maple-bud',
+      title: '落叶 · E 小调圆舞',
+      subtitle: 'E minor waltz · 96 BPM',
+      bpm: 96,
+      beatsPerBar: 3,
+      rootMidi: 52,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节 1.875s，16 小节 = 30s；三拍子写叶子离枝与回落
+      progression: [
+        { degree: 0, quality: 'min7', beats: 3 },
+        { degree: 6, quality: 'maj7', beats: 3 },
+        { degree: 2, quality: 'maj', beats: 3 },
+        { degree: 4, quality: 'min7', beats: 3 },
+      ],
+      sections: WIND_MAPLE_SECTIONS,
+      layers: { pad: 0.62, bass: 0.48, pulse: 0.36, arp: 0.84, bell: 0.56, air: 0.2 },
+      arpPattern: [0, 2, 4, 3, 1, 2, 4, 6, 5, 3, 2, 0],
+      melody: [4, 6, 7, 9, 7, 6, 4, 2, 4, 5, 7, 5],
+      space: 2.2,
+      seed: 20261222,
+      timbre: 'musicbox',
+    },
+  ],
 };
 
 /** 首页 / 详情 / 工程说明的站内序曲播放列表 */
@@ -552,7 +785,7 @@ const SITE_PLAYLIST: MusicScore[] = [
 const CATEGORY_FALLBACK: Record<SceneCategory, string> = {
   botanical: 'peony-glow',
   shader: 'silk-wave',
-  optics: 'crystal-lotus',
+  optics: 'mud-and-skylight',
   particles: 'particle-fountain',
 };
 

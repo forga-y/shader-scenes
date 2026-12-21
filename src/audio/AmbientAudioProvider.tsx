@@ -50,6 +50,8 @@ const AmbientAudioContext = createContext<AmbientAudioValue | null>(null);
 
 interface AmbientAudioProviderProps {
   entry?: SceneRegistryEntry;
+  /** 只有实时视口是发声场景；其它页面保留上下文与用户偏好，但不产生声音 */
+  active?: boolean;
   children: ReactNode;
 }
 
@@ -77,10 +79,15 @@ function toTrackInfo(score: {
  * 全站配乐 Provider：
  * 每件作品有一份曲目播放列表（调式 / 速度 / 和弦进行 / 配器 / 音色各不相同），
  * 默认播放第一首，用户可切换并记住选择；由 `ProceduralMusic` 实时演奏。
- * 在首页、详情、工程说明与实时视口之间连续存在，切作品或切曲时整条配乐总线
- * 淡出再淡入，而不是硬切。AudioContext 随应用卸载销毁。
+ * Provider 在所有路由上保持挂载以延续状态，但**只有实时视口会真正发声**：
+ * 首页 / 详情 / 工程说明 / 404 不显示配乐控制，也不启动 AudioContext。
+ * 切作品或切曲时整条配乐总线淡出再淡入，而不是硬切。
  */
-export function AmbientAudioProvider({ entry, children }: AmbientAudioProviderProps) {
+export function AmbientAudioProvider({
+  entry,
+  active = true,
+  children,
+}: AmbientAudioProviderProps) {
   const supported = isAudioSupported();
   const [enabled, setEnabled] = useState<boolean>(() => readInitialAudioEnabled());
   const [volume, setVolumeState] = useState<number>(() => readInitialAudioVolume());
@@ -129,6 +136,12 @@ export function AmbientAudioProvider({ entry, children }: AmbientAudioProviderPr
   useEffect(() => {
     if (!supported) return;
 
+    // 非视口页面：挂起已有声音且不创建 AudioContext，但保留 enabled 偏好。
+    if (!active) {
+      engineRef.current?.disable();
+      return;
+    }
+
     const engine = ensureEngine();
     engine.setScore(score);
 
@@ -156,7 +169,7 @@ export function AmbientAudioProvider({ entry, children }: AmbientAudioProviderPr
       window.removeEventListener('pointerdown', onGesture, { capture: true });
       window.removeEventListener('keydown', onGesture, { capture: true });
     };
-  }, [enabled, ensureEngine, score, supported]);
+  }, [active, enabled, ensureEngine, score, supported]);
 
   useEffect(() => {
     return () => {
@@ -181,7 +194,7 @@ export function AmbientAudioProvider({ entry, children }: AmbientAudioProviderPr
     setEnabled(next);
     storeAudioEnabled(next);
 
-    if (!supported) return;
+    if (!supported || !active) return;
 
     const engine = ensureEngine();
     engine.setScore(score);
@@ -192,7 +205,7 @@ export function AmbientAudioProvider({ entry, children }: AmbientAudioProviderPr
     } else {
       engine.disable();
     }
-  }, [ensureEngine, score, supported]);
+  }, [active, ensureEngine, score, supported]);
 
   const selectTrack = useCallback(
     (trackId: string) => {
@@ -202,7 +215,7 @@ export function AmbientAudioProvider({ entry, children }: AmbientAudioProviderPr
       setTrackOverrides((prev) => ({ ...prev, [playlistKey]: trackId }));
       storeTrackChoice(playlistKey, trackId);
 
-      if (!supported) return;
+      if (!supported || !active) return;
       const engine = ensureEngine();
       engine.setVolume(volumeRef.current);
       engine.setScore(chosen);
@@ -215,7 +228,7 @@ export function AmbientAudioProvider({ entry, children }: AmbientAudioProviderPr
         void engine.enable();
       }
     },
-    [ensureEngine, playlistKey, playlistScores, supported],
+    [active, ensureEngine, playlistKey, playlistScores, supported],
   );
 
   const nextTrack = useCallback(() => {

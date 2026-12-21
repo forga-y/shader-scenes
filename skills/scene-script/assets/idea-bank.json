@@ -1,0 +1,88 @@
+{
+  "existingSceneIds": [
+    "peony-glow",
+    "silk-wave",
+    "mud-and-skylight",
+    "tiger-awakening",
+    "vesper-bloom",
+    "memory-tree",
+    "plum-rain",
+    "particle-fountain",
+    "nocturnal-wings",
+    "garden-of-light"
+  ],
+  "subjects": [
+    { "name": "琉璃瓶", "track": "physical", "element": "container" },
+    { "name": "陶罐", "track": "physical", "element": "container" },
+    { "name": "铜镜", "track": "physical", "element": "mirror" },
+    { "name": "纸伞", "track": "physical", "element": "shelter" },
+    { "name": "风铃", "track": "physical", "element": "sound" },
+    { "name": "烛台", "track": "physical", "element": "flame" },
+    { "name": "砚石", "track": "physical", "element": "stone" },
+    { "name": "莲", "track": "physical", "element": "water" },
+    { "name": "梅枝", "track": "physical", "element": "wood" },
+    { "name": "橡树", "track": "physical", "element": "wood" },
+    { "name": "灯笼", "track": "physical", "element": "flame" },
+    { "name": "漂流瓶", "track": "physical", "element": "container" },
+    { "name": "星屑", "track": "field", "element": "light" },
+    { "name": "光羽", "track": "field", "element": "light" },
+    { "name": "雾", "track": "field", "element": "vapor" },
+    { "name": "萤火", "track": "field", "element": "light" },
+    { "name": "潮汐", "track": "field", "element": "water" },
+    { "name": "沙漏", "track": "field", "element": "time" },
+    { "name": "极光", "track": "field", "element": "light" },
+    { "name": "雨丝", "track": "field", "element": "water" },
+    { "name": "尘", "track": "field", "element": "particle" },
+    { "name": "记忆树", "track": "field", "element": "wood" }
+  ],
+  "transfers": [
+    { "name": "倒出与收回", "verb": "pour", "needsContainer": true },
+    { "name": "借与还", "verb": "lend", "needsContainer": false },
+    { "name": "唤醒与沉眠", "verb": "wake", "needsContainer": false },
+    { "name": "点亮与熄灭", "verb": "kindle", "needsContainer": false },
+    { "name": "涨与落", "verb": "tide", "needsContainer": false },
+    { "name": "开与合", "verb": "bloom", "needsContainer": false },
+    { "name": "聚与散", "verb": "gather", "needsContainer": false },
+    { "name": "承与落", "verb": "catch", "needsContainer": false },
+    { "name": "呼与吸", "verb": "breathe", "needsContainer": false },
+    { "name": "藏与显", "verb": "reveal", "needsContainer": false }
+  ],
+  "transformations": [
+    { "from": "container", "fromLabel": "器", "to": "星海", "image": "the vessel pours its contents into a sky" },
+    { "from": "wood", "fromLabel": "枝", "to": "星", "image": "blossoms become stars in the water" },
+    { "from": "stone", "fromLabel": "泥", "to": "光", "image": "mud answers the light that reaches it" },
+    { "from": "water", "fromLabel": "水", "to": "镜", "image": "the surface becomes a mirror that gives back" },
+    { "from": "flame", "fromLabel": "火", "to": "霜", "image": "warmth crystallizes into frost patterns" },
+    { "from": "sound", "fromLabel": "声", "to": "纹", "image": "a chime writes ripples into the dark" },
+    { "from": "particle", "fromLabel": "尘", "to": "羽", "image": "dust lifts into feathers of light" },
+    { "from": "light", "fromLabel": "光", "to": "记忆", "image": "light settles into a tree of remembered moments" },
+    { "from": "mirror", "fromLabel": "镜", "to": "门", "image": "the mirror opens into a passage of light" },
+    { "from": "shelter", "fromLabel": "伞", "to": "舟", "image": "the umbrella becomes a boat of paper light" },
+    { "from": "time", "fromLabel": "时", "to": "沙", "image": "time falls as luminous sand and is gathered back" },
+    { "from": "vapor", "fromLabel": "雾", "to": "海", "image": "mist condenses into a floating sea" }
+  ],
+  "palettes": [
+    { "name": "星穹蔚蓝", "cool": 0.78, "warm": 0.22, "mood": "nocturnal-cool" },
+    { "name": "香槟金雨", "cool": 0.62, "warm": 0.38, "mood": "warm-dusk" },
+    { "name": "紫晶幻昼", "cool": 0.7, "warm": 0.3, "mood": "twilight" },
+    { "name": "霜白月海", "cool": 0.86, "warm": 0.14, "mood": "nocturnal-cool" },
+    { "name": "淤泥天光", "cool": 0.66, "warm": 0.34, "mood": "underwater" },
+    { "name": "夜梅墨青", "cool": 0.8, "warm": 0.2, "mood": "nocturnal-cool" },
+    { "name": "烛暖纸白", "cool": 0.45, "warm": 0.55, "mood": "candle" },
+    { "name": "铜绿月灰", "cool": 0.72, "warm": 0.28, "mood": "moonlit" }
+  ],
+  "actStructures": [
+    { "acts": 8, "name": "倒出收回", "shape": ["静", "蓄", "发", "展", "空与满", "收", "盈", "归"] },
+    { "acts": 8, "name": "借还", "shape": ["静", "借", "落", "化", "星满", "还", "归枝", "待明"] },
+    { "acts": 7, "name": "唤醒", "shape": ["眠", "触", "燃", "传", "满", "息", "眠"] },
+    { "acts": 6, "name": "涨落", "shape": ["平", "涨", "满", "落", "余", "平"] },
+    { "acts": 9, "name": "呼吸", "shape": ["吸", "蓄", "呼", "展", "停", "收", "息", "再吸", "平"] }
+  ],
+  "durations": [24, 30, 36],
+  "titlePatterns": [
+    "{subject}·{transfer}",
+    "{subject}{transformTo}",
+    "{transformFrom}与{transformTo}",
+    "{subject}的{transfer}"
+  ]
+}

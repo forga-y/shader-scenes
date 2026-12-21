@@ -15,6 +15,12 @@ export interface TreePaletteSpec extends ScenePalette {
   bgColor: number;
   /** 雾色：与背景同族但略亮，远枝才融得进去 */
   fogColor: number;
+  /**
+   * 夜的颜色：月光 / 天幕地平辉光 / 远岸雾 / 远水碎光。
+   * **不跟主体配色走**——它是"夜"，在所有配色里都必须保持冷色，
+   * 否则秋枫配色会整幅同色相（铜枝 + 金叶 + 金灯 + 金色夜空）。
+   */
+  nightColor: number;
 }
 
 export const TREE_PALETTES: TreePaletteSpec[] = [
@@ -33,6 +39,7 @@ export const TREE_PALETTES: TreePaletteSpec[] = [
     leafColorB: 0xf4fbff,
     bgColor: 0x03080b,
     fogColor: 0x06161c,
+    nightColor: 0x7fb8cc,
   },
   {
     id: 'indigo-starlight',
@@ -46,6 +53,7 @@ export const TREE_PALETTES: TreePaletteSpec[] = [
     leafColorB: 0xe0e7ff,
     bgColor: 0x04060f,
     fogColor: 0x0a1024,
+    nightColor: 0x8ea2e6,
   },
   {
     id: 'autumn-lantern',
@@ -59,6 +67,8 @@ export const TREE_PALETTES: TreePaletteSpec[] = [
     leafColorB: 0xfff3c4,
     bgColor: 0x0a0604,
     fogColor: 0x1a0f08,
+    // 秋枫配色里主体全是暖色：夜必须自己保持冷色，否则整幅同色相
+    nightColor: 0x86a9c4,
   },
 ];
 
@@ -79,7 +89,7 @@ export const TREE_PARAMS: SceneParamSchema[] = [
     min: 0.3,
     max: 1.8,
     step: 0.05,
-    defaultValue: 0.95,
+    defaultValue: 1.06,
   },
   {
     type: 'range',
@@ -88,7 +98,7 @@ export const TREE_PARAMS: SceneParamSchema[] = [
     min: 0,
     max: 1.5,
     step: 0.05,
-    defaultValue: 0.78,
+    defaultValue: 0.86,
   },
 ];
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createNocturnalStage } from '../../effects';
+import { createLayeredStars, createNocturnalStage, createSoftGlow } from '../../effects';
 import { createBeamSculpture, type BeamSculpture } from '../../effects/light/beamSculpture';
 import { createTigerSubject, type TigerPalette, type TigerSubject } from '../../subjects/fauna/tiger';
 import type {
@@ -11,7 +11,7 @@ import type {
   SubjectFrame,
   TimelineSnapshot,
 } from '../../types/scene';
-import { TAU, clamp, easeInOutCubic, easeOutCubic, phaseBell } from '../../utils/math';
+import { TAU, clamp, easeInOutCubic, easeOutCubic, phaseBell, smoothstep } from '../../utils/math';
 import { TIGER_CAMERA_MOVE } from './cameraMove';
 import { TIGER_CAMERA_PRESETS, TIGER_PALETTES, type TigerPaletteSpec } from './config';
 
@@ -37,7 +37,7 @@ const SURFACE_POINTS = 300_000;
  * 这里不构造任何几何——形体来自 `subjects/fauna/tiger`，
  * "怎么被看见"来自 `effects/light/beamSculpture`。
  *
- * 旧版为什么坏、这一版为什么这么设计，见 `docs/13-tiger-awakening-redesign.md`。
+ * 旧版为什么坏、这一版为什么这么设计，见 `docs/scenes/tiger-awakening/13-tiger-awakening-redesign.md`。
  */
 export class TigerAwakeningEffect implements SceneModule {
   public readonly id = 'tiger-awakening';
@@ -47,6 +47,16 @@ export class TigerAwakeningEffect implements SceneModule {
   private sculpture: BeamSculpture | null = null;
   private stage: ReturnType<typeof createNocturnalStage> | null = null;
   private stageRoot: THREE.Group | null = null;
+  private stars: ReturnType<typeof createLayeredStars> | null = null;
+  private baseGlow: ReturnType<typeof createSoftGlow> | null = null;
+
+  /** 注视：当前值与目标值分离，指针移动时阻尼滑过去，不跳变 */
+  private gaze = new THREE.Vector2();
+  private gazeTarget = new THREE.Vector2();
+  private pointerActive = false;
+  /** 点击画布触发的眨眼起点：用真实时钟，暂停 / 终帧停止后依然有效 */
+  private blinkStartedAt = -10;
+  private pointerDownAt = new THREE.Vector2();
 
   private activePalette: TigerPaletteSpec = TIGER_PALETTES[0];
   private beamLevel = 1.0;
@@ -128,12 +138,12 @@ export class TigerAwakeningEffect implements SceneModule {
       dustIntensity: 1.05,
       dustCoolColor: '#ffd9a0',
       focusTarget: [0, 0.1, 0.4],
-      bloom: { strength: 0.62, radius: 0.52, threshold: 0.68 },
+      bloom: { strength: 0.74, radius: 0.58, threshold: 0.72 },
       exposure: 1.06,
       fog: { color: '#05050d', density: 0.028 },
       grade: {
         vignette: 0.44,
-        grain: 0.04,
+        grain: 0.05,
         contrast: 0.24,
         lift: 0.03,
         saturation: 1.06,
@@ -151,6 +161,71 @@ export class TigerAwakeningEffect implements SceneModule {
       isSoftwareGl: context.isSoftwareGl,
       keyDirection: context.lighting.keyDirection,
       post: context,
+    });
+
+    // ---- 星空分层（v2.1）----
+    // 远层静止细小、中层按各自相位微闪、近层几颗在虎首前方虚化飘过。
+    // 星空不参与舞台的整体摆动：它是"天幕"，不该跟着主体一起转。
+    const stars = createLayeredStars({
+      radius: 38,
+      seed: 7331,
+      focus: [0, 0.1, 0.4],
+      farCount: 520,
+      midCount: 200,
+      nearCount: 34,
+    });
+    context.scene.add(stars.object);
+    this.stars = stars;
+
+    // 底部承托：虎颈下方一团极淡的暗蓝星云辉光，把视觉重心稳住。
+    // depthTest=false 让它落在主体之后也不会被自己的几何裁出硬边。
+    const baseGlow = createSoftGlow({
+      color: '#1b2c66',
+      scale: [8.6, 3.0],
+      position: [0, -2.5, -0.8],
+      flatten: 1.8,
+      coreFalloff: 3.0,
+      depthTest: false,
+      name: 'tiger-base-glow',
+    });
+    stageRoot.add(baseGlow.object);
+    this.baseGlow = baseGlow;
+
+    // ---- 眼神：瞳孔跟随指针（v2.2）----
+    // 沿用 memory-tree 的先例：场景自己监听 renderer.domElement，
+    // 不新增全局 pointer 契约；HUD 是兄弟节点，天然不会触发眼神联动。
+    const dom = context.renderer.domElement;
+    const handlePointerMove = (event: PointerEvent): void => {
+      const rect = dom.getBoundingClientRect();
+      this.gazeTarget.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -(((event.clientY - rect.top) / rect.height) * 2 - 1),
+      );
+      this.pointerActive = true;
+    };
+    const handlePointerLeave = (): void => {
+      // 离开画布后交还给自主扫视，眼神不会僵在边缘
+      this.pointerActive = false;
+    };
+    const handlePointerDown = (event: PointerEvent): void => {
+      if (event.button === 0) this.pointerDownAt.set(event.clientX, event.clientY);
+    };
+    const handlePointerUp = (event: PointerEvent): void => {
+      if (event.button !== 0) return;
+      // 只有"没拖动"的点击才眨眼：拖拽运镜不应触发眼睑动作
+      const dx = event.clientX - this.pointerDownAt.x;
+      const dy = event.clientY - this.pointerDownAt.y;
+      if (dx * dx + dy * dy < 64) this.blinkStartedAt = performance.now() / 1000;
+    };
+    dom.addEventListener('pointermove', handlePointerMove, { passive: true });
+    dom.addEventListener('pointerleave', handlePointerLeave);
+    dom.addEventListener('pointerdown', handlePointerDown);
+    dom.addEventListener('pointerup', handlePointerUp);
+    context.disposables.defer(() => {
+      dom.removeEventListener('pointermove', handlePointerMove);
+      dom.removeEventListener('pointerleave', handlePointerLeave);
+      dom.removeEventListener('pointerdown', handlePointerDown);
+      dom.removeEventListener('pointerup', handlePointerUp);
     });
 
     context.setBackground('#03060b');
@@ -184,8 +259,11 @@ export class TigerAwakeningEffect implements SceneModule {
     const progress = timeline ? timeline.progress : (elapsed % 12) / 12;
     const isLoop = timeline ? timeline.loop : true;
 
-    // 尾声：粒子向上飘散并逐颗熄灭（余烬回流），循环衔接
-    const dissolve = isLoop ? easeInOutCubic(clamp((progress - 0.84) / 0.16, 0, 1)) : 0;
+    // 尾声：粒子向上飘散并逐颗熄灭（余烬回流）。
+    // v2.2：dissolve 封顶 0.58——旧版到 1.0 会把整只虎烧干净，
+    // 单次播放的终帧只剩两只眼睛的残影，读成"直接闭眼 / 关机"。
+    // 保留一层半透明的余烬虎首，让终帧是一次"觉醒后的凝视"定格。
+    const dissolve = (isLoop ? easeInOutCubic(clamp((progress - 0.84) / 0.16, 0, 1)) : 0) * 0.58;
 
     // 1) 光柱：开场亮起，全程保持，尾声收束
     const shaftIn = easeOutCubic(clamp(progress / 0.14, 0, 1));
@@ -199,14 +277,36 @@ export class TigerAwakeningEffect implements SceneModule {
     const scanning = phaseBell(progress, 0.14, 0.62);
     const scanLevel = this.beamLevel * scanning * (1 - dissolve);
 
-    // 4) 双眸：主体成形之后才点亮
-    const eyeIgnition = easeInOutCubic(clamp((progress - 0.55) / 0.16, 0, 1)) * (1 - dissolve);
+    // 4) 双眸：主体成形之后才点亮（v2.2）
+    //    不再乘 (1 - dissolve)：终帧是"觉醒"的定格，目光要留在那里，
+    //    而不是随余烬一起熄灭（旧版读成"直接闭眼 / 关机"）。
+    const eyeIgnition = easeInOutCubic(clamp((progress - 0.55) / 0.16, 0, 1));
     // 眼睛的存在感跟随扫描线：扫描线还没扫过眼部时不可见，
-    // 否则眼睛会先于主体出现在一片虚空中（旧版就是这样，只剩两个光球）。
-    // 点火前只保留极淡的虹膜底光，不能半亮不亮地糊成两块棕斑；
-    // 余烬回流时先于粒子熄灭，不让两只眼睛孤零零浮在飘散的尘里。
-    const eyeFade = 1 - easeInOutCubic(clamp((progress - 0.83) / 0.08, 0, 1));
-    const eyePresence = easeOutCubic(clamp((progress - 0.5) / 0.08, 0, 1)) * eyeFade;
+    // 否则眼睛会先于主体出现在一片虚空中。
+    const eyePresence = easeOutCubic(clamp((progress - 0.5) / 0.08, 0, 1));
+    // 眼神/眨眼用**真实时钟**而不是时间轴 elapsed：
+    // EngineHost 在暂停 / 单次播放结束后仍每帧调用 update，但 elapsed 会冻结；
+    // 用真实时钟才能让终帧停止后仍随鼠标扫视、点击仍能眨眼。
+    const wallTime = performance.now() / 1000;
+    // 觉醒后一次利落眨眼（叙事节拍）+ 点击画布即时眨眼（交互节拍）
+    const storyBlink = phaseBell(progress, 0.7, 0.765) * (1 - dissolve);
+    // 人眼眨眼不是"啪"一下：0.62s 里缓慢合上 0.24s、短停 0.09s、再缓缓睁开 0.30s。
+    // 上眼睑由 uBlink 连续驱动，所以这段包络直接读成眼皮滑动，而不是透明度跳变。
+    const clickT = (wallTime - this.blinkStartedAt) / 0.62;
+    const clickBlink = clickT >= 0 && clickT <= 1
+      ? Math.min(smoothstep(0, 0.38, clickT), 1 - smoothstep(0.52, 1, clickT))
+      : 0;
+    const blink = Math.max(storyBlink, clickBlink);
+
+    // 眼神：指针接管时跟随指针；离开画布则回到自主的缓慢扫视。
+    // 用阻尼滑行而不是直接赋值，避免鼠标跳动时瞳孔瞬移。
+    if (!this.pointerActive) {
+      this.gazeTarget.set(
+        Math.sin(wallTime * 0.42) * 0.26,
+        Math.sin(wallTime * 0.31 + 1.1) * 0.16,
+      );
+    }
+    this.gaze.lerp(this.gazeTarget, 0.07 + 0.05 * this.motionFactor);
 
     const breathe = 0.5 + 0.5 * Math.sin(progress * TAU * 2);
     const energy = this.sculptureEnergy * (0.9 + 0.1 * breathe);
@@ -225,6 +325,8 @@ export class TigerAwakeningEffect implements SceneModule {
 
     this.subject.eyes.setIgnition(eyeIgnition);
     this.subject.eyes.setPresence(eyePresence);
+    this.subject.eyes.setBlink(blink);
+    this.subject.eyes.setGaze(this.gaze.x * this.motionFactor, this.gaze.y * this.motionFactor);
     this.subject.eyes.update(elapsed);
 
     // 舞台：尘埃亮度跟随光束与双眸——光落下来时空气里的颗粒才被照亮
@@ -237,6 +339,12 @@ export class TigerAwakeningEffect implements SceneModule {
       });
       this.stage.setParam('dustLevel', 0.5 + 0.5 * shaftLevel + 0.45 * eyeIgnition);
     }
+
+    // 星空与底部辉光跟随光强"被照见"：光束暗下去时它们也退回背景，
+    // 而不是一层永远亮着的贴图。近层的对焦距离每帧按相机到主体计算。
+    const airEnergy = 0.5 + 0.5 * shaftLevel + 0.2 * eyeIgnition;
+    this.stars?.update({ elapsed, progress, energy: airEnergy, camera: this.context?.camera });
+    this.baseGlow?.update({ elapsed, progress, energy: 0.2 + 0.5 * shaftLevel, camera: this.context?.camera });
 
     // 整体轻微摆动：让"体积"在动起来时仍然读得出来
     const sway = this.motionFactor;
@@ -282,9 +390,16 @@ export class TigerAwakeningEffect implements SceneModule {
     this.stage?.dispose();
     this.sculpture?.dispose();
     this.subject?.dispose();
+    if (this.context && this.stars) {
+      this.context.scene.remove(this.stars.object);
+    }
+    this.stars?.dispose();
+    this.baseGlow?.dispose();
     this.stage = null;
     this.sculpture = null;
     this.subject = null;
+    this.stars = null;
+    this.baseGlow = null;
     this.stageRoot = null;
     this.context = null;
   }

@@ -52,6 +52,8 @@ export class CameraController {
   private baseAzimuth = 0;
   private baseElevation = 0.3;
   private baseFov = DEFAULT_FOV;
+  /** contain 预设下主体完整入画所需的最短距离；运镜推近也不得越过它 */
+  private containMinDistance = 0;
 
   // 运镜
   private moveSampler: CameraMoveSampler | null = null;
@@ -66,7 +68,9 @@ export class CameraController {
 
   constructor(domElement: HTMLElement, aspect: number, isSoftwareGl: boolean) {
     this.isSoftwareGl = isSoftwareGl;
-    this.camera = new THREE.PerspectiveCamera(DEFAULT_FOV, Math.max(0.1, aspect), 0.1, 100);
+    // 远裁面 400：夜景的"远天"（星壳 / 远岸 / 月亮）需要百米量级的纵深；
+    // 近裁面保持 0.1，主体在 10–20 单位内，深度精度不受影响。
+    this.camera = new THREE.PerspectiveCamera(DEFAULT_FOV, Math.max(0.1, aspect), 0.1, 400);
     this.camera.position.copy(this.basePos);
 
     this.controls = new OrbitControls(this.camera, domElement);
@@ -250,9 +254,12 @@ export class CameraController {
     this.camera.aspect = Math.max(0.1, width / Math.max(1, height));
     this.camera.updateProjectionMatrix();
 
-    if (!this.subjectFrame || !this.activePreset || this.manualCamera) return;
+    if (!this.subjectFrame || !this.activePreset) return;
 
+    // 即使玩家已经手动接管镜头，缩放上下限也要按新画幅重算——
+    // 否则从横屏拖到竖屏后，旧的 maxDistance 会把主体缩成贴纸。
     this.refreshBase();
+    if (this.manualCamera) return;
 
     if (this.isTransitioning) return;
     if (this.moveSampler && this.autoDrift) {
@@ -270,11 +277,12 @@ export class CameraController {
 
   /** 把当前进度采样的运镜偏移叠加到基准球坐标上，得到最终机位与注视点 */
   private samplePose(sample: CameraMoveSample, outPos: THREE.Vector3, outTarget: THREE.Vector3): void {
-    const maxDistance = Math.max(DEFAULT_MAX_DISTANCE, this.controls.maxDistance);
+    // 上限必须用 controls.maxDistance 本身：旧版在这里又套了一层
+    // Math.max(DEFAULT_MAX_DISTANCE=16, ...)，把缩放响应式的封顶悄悄架空了。
     const distance = THREE.MathUtils.clamp(
       this.baseDistance * sample.dolly,
-      this.controls.minDistance,
-      maxDistance,
+      Math.max(this.controls.minDistance, this.containMinDistance),
+      this.controls.maxDistance,
     );
     // 极角限制（OrbitControls 用极角约束）：俯仰偏移不能把机位翻到地下或越过天顶
     const minElevation = Math.PI / 2 - this.controls.maxPolarAngle;
@@ -339,10 +347,17 @@ export class CameraController {
 
     if (frame && useSubjectFrame) {
       const fitDistance = this.computeFitDistance(frame);
+      this.containMinDistance = fitDistance;
       distance = Math.max(nominalDistance, fitDistance);
-      this.controls.maxDistance = Math.max(DEFAULT_MAX_DISTANCE, distance * 1.35);
-    } else if (!this.subjectFrame) {
-      this.controls.maxDistance = DEFAULT_MAX_DISTANCE;
+      // 缩放范围跟随主体在当前画幅下的取景距离，而不是写死 16：
+      // 旧版 maxDistance=16 时，横屏拉到最远虎首只剩画面高度的 45%，
+      // 竖屏又因为 fitDistance 更大而能拉到 21+，主体小得像一枚贴纸。
+      // 1.28× 保留"退开看全景"的余量，又保证最远档主体仍占主体画面。
+      this.controls.maxDistance = distance * 1.28;
+      this.controls.minDistance = Math.max(MIN_DISTANCE, distance * 0.3);
+    } else {
+      this.containMinDistance = 0;
+      if (!this.subjectFrame) this.controls.maxDistance = DEFAULT_MAX_DISTANCE;
     }
 
     if (nominalDistance > 0.0001) {

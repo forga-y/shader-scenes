@@ -682,7 +682,10 @@ export function createTigerHeadSurface(options: TigerHeadSurfaceOptions = {}): T
     [TIGER_EYE_CENTER[0] * scale, TIGER_EYE_CENTER[1] * scale, eyeZ * scale],
   ];
 
-  // ---- 正面壳体：只保留朝向观众的四边形，避免后脑勺在加法混合下透出来 ----
+  // ---- 壳体：保留完整等值面（v2.4）----
+  // 旧版在这里按 nz < -0.12 丢掉"背向 +Z"的四边形。相机转到侧面 / 近景时，
+  // 这条硬阈值会在颊鬃与颈的交界切出锯齿状的洞，露出背后的靛蓝光池。
+  // 背面剔除改由效果层逐片元按 vNdv 完成，边界随视角连续变化，不再是网格锯齿。
   const skinPositions = new Float32Array(vertCount * 3);
   for (let i = 0; i < vertCount; i += 1) {
     skinPositions[i * 3] = verts[i * 3] * scale;
@@ -695,9 +698,6 @@ export function createTigerHeadSurface(options: TigerHeadSurfaceOptions = {}): T
     const b = quads[q * 4 + 1];
     const c = quads[q * 4 + 2];
     const d = quads[q * 4 + 3];
-    const nz =
-      (vertNormals[a * 3 + 2] + vertNormals[b * 3 + 2] + vertNormals[c * 3 + 2] + vertNormals[d * 3 + 2]) * 0.25;
-    if (nz < -0.12) continue;
     skinIndices.push(a, b, c, a, c, d);
   }
 

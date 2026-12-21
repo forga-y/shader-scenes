@@ -49,6 +49,10 @@ export interface FirefliesUniforms extends Record<string, THREE.IUniform> {
   uSize: THREE.IUniform<number>;
   uMirrorY: THREE.IUniform<number>;
   uMirrorEnergy: THREE.IUniform<number>;
+  /** 倒影水纹扰动幅度（本体为 0；由 waterMirror 图层在克隆材质上覆盖） */
+  uMirrorWobble: THREE.IUniform<number>;
+  /** 倒影水纹扰动的时间（由 waterMirror 图层写入） */
+  uMirrorTime: THREE.IUniform<number>;
 }
 
 const FIREFLY_VERTEX = /* glsl */ `
@@ -60,10 +64,23 @@ const FIREFLY_VERTEX = /* glsl */ `
   uniform float uProgress;
   uniform float uPixelRatio;
   uniform float uSize;
+  uniform float uMirrorY;
+  uniform float uMirrorWobble;
+  uniform float uMirrorTime;
 
   varying float vAlpha;
   varying float vTint;
   varying float vWorldY;
+
+  // 倒影水纹扰动：与 memory-tree/materials.ts 里的同一段保持一致（约定见 docs/16 §4.3）。
+  // 本体 uMirrorWobble = 0，直接返回零向量。
+  vec2 mirrorWobble(vec3 worldPos) {
+    if (uMirrorWobble <= 0.0) return vec2(0.0);
+    float depth = max(0.0, uMirrorY - worldPos.y);
+    float w = sin(worldPos.y * 9.0 + uMirrorTime * 1.3)
+            + 0.6 * sin(worldPos.y * 23.0 - uMirrorTime * 2.1 + worldPos.x * 3.0);
+    return vec2(w * uMirrorWobble * (0.25 + depth), 0.0);
+  }
 
   void main() {
     float t = uProgress * 6.2831;
@@ -80,14 +97,19 @@ const FIREFLY_VERTEX = /* glsl */ `
     float riseFade = mix(1.0, smoothstep(0.0, 0.15, rise) * smoothstep(1.0, 0.8, rise), step(0.5, aKind));
 
     vec4 world = modelMatrix * vec4(p, 1.0);
+    world.xz += mirrorWobble(world.xyz);
     vWorldY = world.y;
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    vec4 mv = viewMatrix * world;
     gl_Position = projectionMatrix * mv;
 
     // 呼吸闪烁：整数倍频，相位错开，避免整片同步闪成故障灯
     float pulse = 0.55 + 0.45 * sin(t * 3.0 + aPhase * 12.566 + aSeed * 5.0);
-    // 点径随距离衰减得比光叶慢：微距镜头里不会胀成大光斑，远景里又还能看见
-    gl_PointSize = (2.4 + 2.4 * aSize * pulse) * uSize * uPixelRatio * 2.0 / max(0.55, -mv.z * 0.30);
+    // 点径随距离衰减得比光叶慢：微距镜头里不会胀成大光斑，远景里又还能看见。
+    // 封顶 6px：贴着镜头飞过的萤火在近景里会涨到 17px，读成一颗颗雪球。
+    gl_PointSize = min(
+      (2.4 + 2.4 * aSize * pulse) * uSize * uPixelRatio * 2.0 / max(0.55, -mv.z * 0.30),
+      6.0 * uPixelRatio
+    );
 
     vAlpha = (0.35 + 0.65 * pulse) * riseFade;
     vTint = aSeed;
@@ -184,6 +206,8 @@ export function createFireflies(options: FirefliesOptions): FirefliesLayer {
     uSize: { value: options.size ?? 1 },
     uMirrorY: { value: -1e3 },
     uMirrorEnergy: { value: 1 },
+    uMirrorWobble: { value: 0 },
+    uMirrorTime: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,

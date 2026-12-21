@@ -19,6 +19,10 @@ export interface TigerEyes {
   setIgnition: (value: number) => void;
   /** 存在感 0..1：扫描线还没扫到眼睛时为 0，避免眼睛先于主体出现 */
   setPresence: (value: number) => void;
+  /** 注视方向（归一化 -1..1）：瞳孔与高光在虹膜内偏移，不改眼睛位置 */
+  setGaze: (x: number, y: number) => void;
+  /** 眨眼 0..1：0 = 睁开，1 = 完全闭合（上眼睑盖住虹膜） */
+  setBlink: (value: number) => void;
   setColor: (hex: string) => void;
   update: (time: number) => void;
   dispose: () => void;
@@ -45,6 +49,8 @@ const IRIS_FRAGMENT = /* glsl */ `
   uniform float uIgnition;
   uniform float uPresence;
   uniform float uTime;
+  uniform vec2 uGaze;
+  uniform float uBlink;
   varying vec2 vUv;
 
   void main() {
@@ -55,26 +61,41 @@ const IRIS_FRAGMENT = /* glsl */ `
     float disc = smoothstep(0.88, 0.8, r);
     float radial = 0.32 + 0.68 * smoothstep(0.16, 0.8, r);
 
-    // 竖瞳：纵向拉长的椭圆；随点火略微收缩（沉睡时放大，点亮后收成细缝）
-    float pupilScale = mix(1.5, 1.0, uIgnition);
-    float pupil = smoothstep(1.08, 0.9, length(vec2(p.x / (0.17 * pupilScale), p.y / (0.64 * pupilScale))));
+    // 注视（v2.2）：瞳孔与高光在虹膜内偏移，眼睛本身不位移——
+    // 位移会让"眼睛"读成两个滑动的光球，只有瞳孔动才像"眼神"。
+    vec2 gp = p - uGaze * vec2(0.17, 0.11);
 
-    // 放射状虹膜纤维
-    float ang = atan(p.y, p.x);
-    float fiber = 0.84 + 0.16 * sin(ang * 26.0 + sin(r * 9.0) * 2.0);
+    // 竖瞳：猫科正确，但旧版宽高比接近 1:4、边缘又硬，读成两根黑色针。
+    // v2.3 放宽到约 1:2.7 并柔化边缘——夜景里瞳孔本就该是半散大的竖缝，
+    // 不是一条被贴上去的黑线。
+    float pupilScale = mix(1.4, 1.0, uIgnition);
+    float pupilField = length(vec2(gp.x / (0.26 * pupilScale), gp.y / (0.60 * pupilScale)));
+    float pupil = smoothstep(1.12, 0.84, pupilField);
+
+    // 放射状虹膜纤维（极慢转动，让点亮后的眼睛不是一张静止贴图）
+    float ang = atan(gp.y, gp.x);
+    float fiber = 0.84 + 0.16 * sin(ang * 26.0 + sin(r * 9.0) * 2.0 + uTime * 0.35);
 
     vec3 col = uIris * radial * fiber * (1.0 - pupil) * (0.16 + 0.9 * uIgnition);
 
-    // 高光点：固定在左上，赋予眼球感
-    vec2 g = p - vec2(-0.27, 0.3);
+    // 高光点：随注视微动，仍固定在光源一侧
+    vec2 g = gp - vec2(-0.27, 0.3);
     col += vec3(1.0) * exp(-dot(g, g) * 24.0) * 0.6 * uIgnition;
 
     // 瞳孔必须是暗的：正常混合 + 低色值，而不是加法混合
     col = mix(col, vec3(0.012, 0.008, 0.02), pupil);
 
+    // 眨眼（v2.2）：上眼睑从上方压下， iris 被一条水平开缝裁切；
+    // 只在 blink > 0 时启用，避免睁眼状态就把圆盘上下切平。
+    float halfH = mix(0.62, 0.012, uBlink);
+    float lid = 1.0 - smoothstep(halfH - 0.03, halfH + 0.05, abs(p.y));
+    lid = mix(1.0, lid, smoothstep(0.001, 0.12, uBlink));
+    float lidShade = smoothstep(halfH - 0.12, halfH, p.y) * smoothstep(0.001, 0.15, uBlink);
+    col = mix(col, vec3(0.012, 0.009, 0.02), lidShade * 0.7);
+
     // 存在感必须写进着色器：ShaderMaterial 的 material.opacity 不会自动乘到
     // 片元输出上，旧版只改 opacity，虹膜圆盘在余烬回流阶段仍全亮直到突然消失。
-    gl_FragColor = vec4(col, disc * (0.22 + 0.78 * uIgnition) * uPresence);
+    gl_FragColor = vec4(col, disc * (0.22 + 0.78 * uIgnition) * uPresence * lid);
   }
 `;
 
@@ -113,6 +134,8 @@ export function createTigerEyes(options: TigerEyesOptions): TigerEyes {
     uIgnition: { value: 0 },
     uPresence: { value: 1 },
     uTime: { value: 0 },
+    uGaze: { value: new THREE.Vector2() },
+    uBlink: { value: 0 },
   };
   const haloUniforms = {
     uColor: { value: new THREE.Color(palette.eye) },
@@ -153,6 +176,7 @@ export function createTigerEyes(options: TigerEyesOptions): TigerEyes {
 
   let ignition = 0;
   let presence = 1;
+  let blink = 0;
 
   anchors.forEach(([x, y, z], index) => {
     const eye = new THREE.Group();
@@ -182,6 +206,15 @@ export function createTigerEyes(options: TigerEyesOptions): TigerEyes {
     setPresence: (value: number) => {
       presence = Math.min(1, Math.max(0, value));
     },
+    setGaze: (x: number, y: number) => {
+      irisUniforms.uGaze.value.set(
+        Math.max(-1, Math.min(1, x)),
+        Math.max(-1, Math.min(1, y)),
+      );
+    },
+    setBlink: (value: number) => {
+      blink = Math.min(1, Math.max(0, value));
+    },
     setColor: (hex: string) => {
       irisUniforms.uIris.value.set(hex);
       haloUniforms.uColor.value.set(hex);
@@ -191,8 +224,11 @@ export function createTigerEyes(options: TigerEyesOptions): TigerEyes {
       irisUniforms.uTime.value = time;
       irisUniforms.uIgnition.value = ignition;
       irisUniforms.uPresence.value = presence;
-      haloUniforms.uOpacity.value = 0.22 * ignition * presence;
-      streakUniforms.uOpacity.value = 0.14 * ignition * presence;
+      irisUniforms.uBlink.value = blink;
+      // 眼睑合上时外晕与横向耀斑同步收掉，否则会留两团"闭着眼还在发光"的鬼影
+      const lidOpen = 1 - blink;
+      haloUniforms.uOpacity.value = 0.22 * ignition * presence * lidOpen;
+      streakUniforms.uOpacity.value = 0.14 * ignition * presence * lidOpen;
       // 显形前眼睛整体不可见：避免"眼睛先于主体出现"
       const visible = presence > 0.001;
       group.visible = visible;

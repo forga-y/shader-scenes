@@ -16,6 +16,10 @@ export interface GradeConfig {
   shadowTint?: string;
   /** 亮部色调（0.5 为中性） */
   highlightTint?: string;
+  /** 径向色差：画面外围的 R/B 通道径向错位量（0 关闭，建议 0.0006–0.0018） */
+  chromatic?: number;
+  /** 梯度抖动强度（8bit 量化台阶的随机抖动，0 关闭，1 为标准三角抖动） */
+  dither?: number;
 }
 
 const DEFAULTS: Required<GradeConfig> = {
@@ -26,6 +30,8 @@ const DEFAULTS: Required<GradeConfig> = {
   saturation: 1.04,
   shadowTint: '#6f7da8',
   highlightTint: '#fff0d8',
+  chromatic: 0,
+  dither: 0,
 };
 
 /**
@@ -58,6 +64,8 @@ export function createGradePass(config: GradeConfig = {}): ShaderPass {
       uSaturation: { value: merged.saturation },
       uShadowTint: { value: new THREE.Color(merged.shadowTint) },
       uHighlightTint: { value: new THREE.Color(merged.highlightTint) },
+      uChromatic: { value: merged.chromatic },
+      uDither: { value: merged.dither },
       uAspect: { value: 1 },
       uTime: { value: 0 },
     },
@@ -77,6 +85,8 @@ export function createGradePass(config: GradeConfig = {}): ShaderPass {
       uniform float uSaturation;
       uniform vec3 uShadowTint;
       uniform vec3 uHighlightTint;
+      uniform float uChromatic;
+      uniform float uDither;
       uniform float uAspect;
       uniform float uTime;
       varying vec2 vUv;
@@ -88,7 +98,19 @@ export function createGradePass(config: GradeConfig = {}): ShaderPass {
       }
 
       void main() {
-        vec3 c = texture2D(tDiffuse, vUv).rgb;
+        // 径向色差：只在画面外围按 r^2 放大 R/B 的径向偏移，中心保持干净。
+        // 这一步在显示空间做，量级是亚像素级（0.0006–0.0018），读成镜头边缘的轻微色散。
+        vec2 centered = (vUv - 0.5) * vec2(uAspect, 1.0);
+        float edgeR2 = dot(centered, centered);
+        vec2 radial = (vUv - 0.5) * edgeR2 * uChromatic * 2.0;
+        vec3 c;
+        if (uChromatic > 1e-6) {
+          c.r = texture2D(tDiffuse, vUv + radial).r;
+          c.g = texture2D(tDiffuse, vUv).g;
+          c.b = texture2D(tDiffuse, vUv - radial).b;
+        } else {
+          c = texture2D(tDiffuse, vUv).rgb;
+        }
         float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
 
         // 分离色调：暗部偏冷、亮部偏暖
@@ -113,6 +135,11 @@ export function createGradePass(config: GradeConfig = {}): ShaderPass {
         float g = hash12(gl_FragCoord.xy + fract(uTime) * 311.0) - 0.5;
         c += g * uGrain * (0.3 + 0.7 * smoothstep(0.02, 0.4, luma));
 
+        // 三角抖动：把 8bit 量化台阶打散成随机噪声，暗部渐变更干净（防色带）
+        float d1 = hash12(gl_FragCoord.xy + 17.0);
+        float d2 = hash12(gl_FragCoord.xy * 1.37 + 53.0);
+        c += ((d1 + d2) - 1.0) * (uDither / 255.0);
+
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }
     `,
@@ -133,4 +160,6 @@ export function applyGradeConfig(pass: ShaderPass, config: GradeConfig): void {
   if (config.highlightTint !== undefined) {
     (u.uHighlightTint.value as THREE.Color).set(config.highlightTint);
   }
+  if (config.chromatic !== undefined) u.uChromatic.value = config.chromatic;
+  if (config.dither !== undefined) u.uDither.value = config.dither;
 }

@@ -9,20 +9,22 @@
     "typecheck": "tsc --noEmit",
     "fit": "node scripts/fit-subject.mjs --subject tiger",
     "extract": "node scripts/extract-contour.mjs",
+    "extract-tree": "node scripts/extract-tree.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "gaussian-splat-lite": "^1.11.1",
     "jszip": "^3.10.1",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "three": "^0.175.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@types/three": "^0.175.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.4",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.0",

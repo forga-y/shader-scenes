@@ -12,10 +12,10 @@ import {
   SILK_PARAMS,
 } from '../scenes/silk-wave/config';
 import {
-  LOTUS_CAMERA_PRESETS,
-  LOTUS_PALETTES,
-  LOTUS_PARAMS,
-} from '../scenes/crystal-lotus/config';
+  SKYLIGHT_CAMERA_PRESETS,
+  SKYLIGHT_PALETTES,
+  SKYLIGHT_PARAMS,
+} from '../scenes/mud-and-skylight/config';
 import {
   TIGER_CAMERA_PRESETS,
   TIGER_PALETTES,
@@ -41,6 +41,22 @@ import {
   FOUNTAIN_PALETTES,
   FOUNTAIN_PARAMS,
 } from '../scenes/particle-fountain/config';
+import {
+  BUTTERFLY_CAMERA_PRESETS,
+  BUTTERFLY_PALETTES,
+  BUTTERFLY_PARAMS,
+} from '../scenes/butterfly-starmap/config';
+import {
+  FIRE_BLOOM_CAMERA_PRESETS,
+  FIRE_BLOOM_PALETTES,
+  FIRE_BLOOM_PARAMS,
+} from '../scenes/fire-silver-bloom/config';
+import {
+  WIND_MAPLE_CAMERA_PRESETS,
+  WIND_MAPLE_PARAMS,
+  WIND_MAPLE_PALETTES,
+  toWindMapleScenePalettes,
+} from '../scenes/wind-maple/config';
 import {
   WINGS_CAMERA_PRESETS,
   WINGS_PALETTES,
@@ -70,6 +86,7 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     // 封面取自该场景真实渲染帧（1440×1080，4:3 与画廊卡一致），
     // 不再使用矢量重绘——矢量无法承载丝绒花瓣、曲面水珠与泛光的真实质感。
     coverImage: '/assets/images/effect_peony_glow_cover.jpg',
+    cursor: 'petal',
     coverCaption: '50 片程序化花瓣 · 曲面锚定折射露珠',
     description:
       '基于黄金角叶序构建 5 层 50 片非对称丝绸花瓣，并补齐主茎、可见叶柄、五出复叶、侧生花苞与顶生花冠的完整植株结构。结合 GLSL 微晶丝绒闪烁、极光光浪脉络、曲面锚定折射露珠、共享风场与叶片弹簧阻尼，辅以 HDR 半浮点 UnrealBloom 泛光管线。',
@@ -102,6 +119,7 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     year: '2026',
     techStack: ['Three.js', 'Thin-Film Iridescence', 'Vertex Wave', 'Fresnel'],
     coverImage: '/assets/images/effect_silk_wave.svg',
+    cursor: 'wave',
     description:
       '高密度双面参数绸带网格结合顶点多频谐波扰动与物理薄膜干涉（Iridescence），在暗夜摄影棚反射环境中呈现珍珠母贝般的边缘流光。',
     highlights: [
@@ -120,30 +138,49 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     },
   },
   {
-    id: 'crystal-lotus',
+    id: 'mud-and-skylight',
     indexLabel: '03',
-    title: '琉璃光核莲华',
-    subtitle: 'Optical Crystal Lotus',
+    title: '淤泥与天光',
+    subtitle: 'Mud & Skylight · Ink Lotus',
     category: 'optics',
-    categoryLabel: '光学折射与焦散',
+    categoryLabel: '天光、焦散与水墨',
     year: '2026',
-    techStack: ['Three.js', 'Optical Transmission', 'PMREM IBL', 'ACESFilmic'],
-    coverImage: '/assets/images/effect_crystal_lotus.svg',
-    description:
-      '复用植物学花瓣几何生成器构造三层光学玻璃莲瓣（IOR 1.54），内部嵌套脉冲自发光星核与暗金拉丝底座，呈现高对比冷暖折射质感。',
-    highlights: [
-      '跨效果复用共享 createPetalGeometry 参数化几何引擎',
-      'Transmission 折射透光与衰减色散效果',
-      '软件光栅自动降级兼容（zero-stall fallback）',
+    techStack: [
+      'Physical Lotus Subject',
+      'Ink-Wash Petal Shader',
+      'Underwater Silt & Rhizome View',
+      'Analytic Ripple Field',
+      'Double-Layer Caustics',
+      'Tyndall Gauze Shafts',
+      'Low Water Mist',
+      'Layered Withered Silhouettes',
+      '8-Shot Loop Camera',
     ],
-    detail: SCENE_DETAILS['crystal-lotus'],
-    palettes: LOTUS_PALETTES,
-    defaultPaletteId: LOTUS_PALETTES[0].id,
-    params: LOTUS_PARAMS,
-    defaultCameraPresetId: LOTUS_CAMERA_PRESETS[0].id,
+    coverImage: '/assets/images/effect_mud_and_skylight_cover.jpg',
+    cursor: 'ripple',
+    description:
+      '泥与天光之间的一次交换：泥给了莲暖，光给了莲亮，莲把亮还给了泥。画面是竖直三层——水下是透过近处水面可见的淤泥世界：墨褐的沉积垄、横卧的赭石藕节主链（4 节、节间收腰）与两条侧节、五条细根、泥雾与沉积微粒，泥的琥珀底暖常驻呼吸；荷梗穿过水线继续向下没入泥里的藕节。水面是墨色的膜：墨纹法线、解析涟漪、花脚遮罩与毛细弯月面、双层 ridged 焦散细丝、被涟漪拉长错位的倒影残线、波峰高光与软噪点露珠微光。水上：一朵半开素白淡青、瓣尖微绯的莲，三层共 30 片带厚度的薄壳花瓣（外 12 / 中 10 / 内 8），竖向纤维与叶脉、逆光叶脉挡光、冷青菲涅尔边、琥珀暖蜡内芯，没有塑料高光与彩虹干涉。低机位水面切分构图：下约 55% 墨青水面、上约 45% 沉雾青黛天幕，主体偏右三分线、留白 65–80%，后方 4 层极淡的残荷、枯苇与水草剪影。30 秒八幕无缝闭环：泥中·未明（近乎墨黑，先见水下藕节琥珀底暖，再见莲的半开剪影）→ 天光·落缝（左上云隙裂开，薄纱斜切穿雾，浮尘入光，剪影渐显，泥面焦散由散点聚成细丝）→ 莲开·承光（光束沿花轴横向扫掠，外瓣外张，右瓣尖露珠 A 凝出）→ 露成·初坠（主涟漪出生，露 A 坠落触发偏心微澜 A 与主涟漪干涉，莲心第一轮呼吸峰值，波前扫过泥面）→ 泥应·悬停（花瓣悬停，左瓣凝出露 B；泥醒：琥珀沿藕节与根扩散、泥雾被搅起）→ 露落·泥明（侧逆低机位，露 B 坠落触发微澜 B，低雾被推成白气环，泥醒达峰——藕节与根最亮，水底第一次比水面更亮）→ 光收·花合（镜头回退，天光与暖芯收暗，花瓣按余弦回合，涟漪与泥醒衰减）→ 归泥·待明（一切回到初始底噪，只余泥的底暖，首尾导数一致可无限循环）。后处理：高阈值柔光只抓最亮边缘、露珠与藕节琥珀高光，径向色差、梯度抖动防色带、随光强呼吸的暗角。8 镜头硬切分镜，3 个机位预设，6 个实时参数与 4 套克制配色（青黛·月白 / 苍蓝·霜白 / 残照·灰金 / 绯莲·粉霞）；露珠落水瞬间向声音层发出 cue。',
+    highlights: [
+      '故事母本：`docs/creative/mud-and-skylight.md`（v2.0）——「泥给了莲暖，光给了莲亮，莲把亮还给了泥」，水下淤泥世界是故事的另一半；高潮在 23.4s 的「泥明」而非莲开最大处',
+      '物理主体轨道：莲花独立于效果层，`src/subjects/flora/lotus` 提供形态数据、水墨纤维花瓣着色器、莲蓬与雄蕊环、出水荷梗、两滴主露珠、4 层残荷枯苇剪影；场景只做编排',
+      '水下淤泥世界（水面着色器内的视见绘制）：视线被涟漪法线折射后与泥面相交，绘制沉积垄淤泥、节间收腰的藕节主链与侧节、五条细根、泥雾与沉积微粒；近清远浊、天光越强越清；荷梗水下段用视线-圆柱求交接回藕节',
+      '泥的因果：底暖常驻呼吸（开场即有、归寂仍在）+ 泥醒包络（露 A 涟漪传到泥里后 0.447 起，露 B 落水后 0.78 达峰）；泥面受光 = 水下焦散细丝 + 涟漪波峰聚光亮环 + 琥珀底暖 + 泥醒',
+      '因果联动：天光轴线只有一处事实来源（SKYLIGHT_BEAM），天幕裂隙、丁达尔薄纱、浮尘受光与花瓣受光共用同一方向；光束横向扫掠同时驱动花瓣、尘埃与水面受光池',
+      '解析涟漪：主涟漪（花脚）与两次露珠偏心微澜由进度解析求值（出生淡入、指数衰减、寿命末段归零），水面法线、波峰高光、低雾推挤、白气环与泥面聚光亮环全部读同一组事件，循环无缝、seek 不跳',
+      '墨色水面着色器：方向性墨纹法线、花托遮罩与毛细弯月面、双层 ridged 焦散细丝（由散点聚成细丝、被涟漪打碎重组）、被涟漪拉长错位的水下倒影残线、波峰瞬时露珠微光',
+      '丁达尔体积光束：沿光束轴线的多层加法薄纱面片，指数羽化 + 噪声撕边 + 云隙遮罩条纹缓动 + 视角防穿帮淡出 + 亮度上限，不是硬边圆锥',
+      '贴水低雾：0–0.4m 指数衰减的多层雾面，近厚远散、屏幕空间抖动防色带，受涟漪推挤并在花脚外侧形成白气环',
+      '后处理：高阈值 Bloom 只抓最亮边缘、露珠与藕节琥珀高光；GradePass 径向色差与三角抖动；暗角随天光/暖芯呼吸微幅收拢',
+      '30 秒八幕闭环分镜与无缝循环：所有动画由归一化进度驱动，F0001 与 F1800 机位、光束、低雾、花瓣姿态、涟漪与泥醒完全一致；露珠落水跨过进度时触发 dew 声音提示',
+    ],
+    detail: SCENE_DETAILS['mud-and-skylight'],
+    palettes: SKYLIGHT_PALETTES,
+    defaultPaletteId: SKYLIGHT_PALETTES[0].id,
+    params: SKYLIGHT_PARAMS,
+    defaultCameraPresetId: SKYLIGHT_CAMERA_PRESETS[0].id,
     load: async () => {
-      const mod = await import('../scenes/crystal-lotus');
-      return mod.createCrystalLotusEffect();
+      const mod = await import('../scenes/mud-and-skylight');
+      return mod.createMudAndSkylightEffect();
     },
   },
   {
@@ -154,14 +191,17 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     category: 'particles',
     categoryLabel: '图像粒子雕刻',
     year: '2026',
-    techStack: ['SDF Surface Nets', 'Additive Point Cloud', 'Beam Sculpture', 'Nocturnal Stage'],
-    coverImage: '/assets/images/effect_tiger_awakening.svg',
+    techStack: ['SDF Surface Nets', 'Additive Point Cloud', 'Beam Sculpture', 'Rim Light', 'Layered Stars', 'Nocturnal Stage'],
+    coverImage: '/assets/images/effect_tiger_awakening_cover.jpg',
+    cursor: 'spark',
     description:
-      '以轮廓拟合的 SDF 虎首为形体，经 Surface Nets 提取表面后按投影面积采样 30 万枚金色光点，并叠一层正常混合的全息壳体承载体色与明暗；扫描光带自上而下显形、双眸随后点燃，背景是退到主体之后的淡金光柱与浮尘，尾声化作余烬上浮飘散，配 12 秒循环运镜。',
+      '以轮廓拟合的 SDF 虎首为形体，经 Surface Nets 提取表面后按投影面积采样 30 万枚金色光点，并叠一层正常混合的全息壳体承载体色与明暗；一束暖金主光从左上斜穿虎首、一束窄弱辅光自右上落下，丁达尔噪声柔化光柱，耳沿与颊侧亮起菲涅尔轮廓光；扫描显形、双眸点燃、余烬上浮，配 12 秒循环运镜。',
     highlights: [
       '轮廓拟合 SDF 虎首（IoU 0.92）+ Surface Nets 提取，侧视角仍是完整体积',
       '30 万枚加法光点负责纹理、正常混合壳体负责体色：金毛不再被背景染紫',
-      '扫描显形 → 鎏金双眸点燃 → 余烬上浮的 12 秒叙事，含推近凝视的长镜头',
+      '不对称斜射聚光 + 丁达尔噪声柔光柱，照亮虎首的耳沿 / 颊侧轮廓光与空气尘埃',
+      '远中近三层星空（近层景深虚化）+ 虎首下方暗蓝星云承托，统一胶片颗粒',
+      '扫描显形 → 双眸点燃并眨眼 → 余烬回流后睁眼定格；柔边竖瞳随鼠标扫视、点击眨眼（停止后仍有效）',
       '默认鎏金配色，另有寒蓝鎏金 / 星渊紫晶可切换',
     ],
     detail: SCENE_DETAILS['tiger-awakening'],
@@ -184,6 +224,7 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     year: '2026',
     techStack: ['Vascular Petal', 'mergeGeometries', 'InstancedMesh', 'TubeGeometry'],
     coverImage: '/assets/images/effect_vesper_bloom.svg',
+    cursor: 'petal',
     description:
       '构建带脉络通道的参数化植物花瓣，每片花瓣内嵌合并式 TubeGeometry 发光微管脉络，搭配 38 根弧形花蕊与可调开合呼吸动画，再现生物发光夜花的静谧生命力。',
     highlights: [
@@ -209,18 +250,21 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     category: 'botanical',
     categoryLabel: '生成树与粒子光流',
     year: '2026',
-    techStack: ['Field Subject', 'Willow Contour Field', 'Additive Filaments', 'Ignition Wavefront', 'Island & Water Plane', 'Effects Layer Library', '8-Shot Camera Cuts'],
-    coverImage: '/assets/images/effect_memory_tree.svg',
+    techStack: ['Field Subject', 'Extracted Skeleton Tree', 'Additive Filaments', 'Macro Trunk Occluder', 'Ignition Wavefront', 'Procedural Root System', 'Island & Water Plane', 'Effects Layer Library', '8-Shot Camera Cuts'],
+    coverImage: '/assets/images/effect_memory_tree_cover.jpg',
+    cursor: 'ember',
     description:
-      '场主体：6 级递归柳枝是能量拓扑，能量丝按圆管截面受光（N·V 亮芯 + 定向高光脊）。30 秒演一次「唤醒」：开场整棵树沉在黑暗里，画面里只有洲顶那一点火种与它照亮的暖光池；火种先亮一下把能量送出去，炽金波前自根颈沿主干快速上冲、火种在身后逐渐熄灭，波前掠过主枝直抵冠梢，光叶自下而上燃起，整棵树炽亮如金，最后在水镜里映出倒影、熄灭、回到只有火种的黑夜。树长在一座低矮平顶岩洲上（洲顶 −0.10、水线 −0.38、半径 2.0），根系是平滑的根颈—板根—侧根系统（连续管、根颈处截面椭圆化的“肋”、侧根与根须、末段扎进土里），火种落在离全部根段最远的空地上；树皮带沿管轴延伸的纵向纤维纹理，洲面有土粒、小石子与干裂纹；水面带与洲岸同起伏的环岸柔光与掠射光泽，近相机渐隐。8 镜头硬切分镜——静水定场、火种微距、根脉上行、枝桠穿行、冠下仰望、冠层共鸣、英雄全景、俯视水镜；水面涟漪、镜像倒影、月光束与月晕、贴水薄雾、柔光晕、氛围雾、萤火与飘落光粒全部来自可复用的 src/effects 图层库。',
+      '场主体：树形来自参考剪影自动采集的骨架（正面骨架去投影 + 绕主干 ±120° 径向外扩枝 + 3D 补充分叉；折线统一圆角化并等弧长重采样，主干链合并成一条从根颈到分叉的连续管），能量丝按圆管截面受光（N·V 亮芯 + 定向高光脊 + 管径门：细枝不承载波前与高光脊，只留暗骨架）。30 秒演一次「唤醒」：开场整棵树沉在黑暗里，画面里只有洲顶那一点火种与它照亮的暖光池；火种先亮一下把能量送出去，炽金波前自根颈沿主干快速上冲、火种在身后逐渐熄灭，波前掠过主枝直抵冠梢，光叶自下而上燃起，整棵树炽亮如金，最后在水镜里映出倒影，定格在整树燃尽的金色终帧（默认单次播放，演完停在最终效果；循环可选）。树长在一座低矮平顶岩洲上（洲顶 −0.10、水线 −0.38、半径 2.0），根系是共享模块程序化生成的根颈—板根—侧根系统（连续管、根颈处截面椭圆化的“肋”、侧根与根须、末段扎进土里），火种落在离全部根段最远的空地上；微距（S2）里主干由共用同一份几何的不透明近黑遮挡体读成实体，火种点光只照亮靠近它的那一段。水面带与洲岸同起伏的环岸柔光与掠射光泽，近相机渐隐；远处有夜的地平线、远岸山脊、月轮与星壳。8 镜头硬切分镜——静水定场、火种微距、根脉上行、枝桠穿行、冠下仰望、冠层共鸣、英雄全景、俯视水镜；水面涟漪、镜像倒影、月光束与月晕、贴水薄雾、柔光晕、氛围雾、萤火与飘落光粒全部来自可复用的 src/effects 图层库。',
     highlights: [
       '「只有火种 → 上行波前 → 逐步点亮」的完整叙事：已点亮区域由波前位置截断（litGate），头前全黑、头后留亮，波前不经过根系；光叶等波前抵达枝梢后才自下而上燃起',
       '高对比 HDR 亮部：点亮态枝干、波前、光叶与冠层雾抬到 HDR 量级，由 ACES + Bloom 压出白热管芯与琥珀边缘，同时压低雾、光幕、柔光与尘埃让黑场保持干净',
-      '真实形态的根系与树皮纹理：根颈外扩 + 连续管板根（截面椭圆化读成“肋”）+ 侧根 / 根须 + 末段入土、根尖收细闭合，不再是折线分段管；周向坐标 aAngle 驱动纵向树皮纤维与局部裂纹，洲面有土粒 / 小石子 / 干裂纹',
+      '真实形态的根系：共享根系模块程序化生成的根颈外扩 + 连续管板根（截面椭圆化读成“肋”）+ 侧根 / 根须 + 末段入土、根尖收细闭合，不再是折线分段管；火种落点按全部贴地枝段求解',
+      '参考剪影骨架 + 圆角化建管（v7.3）：Chaikin 圆角 / 两点贝塞尔缓弧 + 等弧长重采样 + 主干链合并连续管，径向段数按半径加密（10 / 16 / 22 边），近景不再有长直“铁丝”与竹节折点',
+      '微距主干遮挡体 + 管径门（v7.3 / v7.4）：主干实体只在相机中心距 < 4.9 时出现、可见性与 litGate 同源；细枝的波前 / 电流 / 高光按管径衰减，S3 里不再有横穿画面的细亮“划痕”',
       '低矮平顶岩洲 + 火种暖光池：根贴洲面、末段埋入不透明洲体；洲面只留月光岸线、水线湿边与火种紧支撑暖光三层光，微距下读作湖心礁而非沙丘',
-      '突出的水平面：与洲岸同系数的环岸柔光、被水纹打碎的周期涟漪、掠射光泽与近相机渐隐，让水线在低机位远景里可读',
+      '突出的水平面与夜的纵深：与洲岸同系数的环岸柔光、被水纹打碎的周期涟漪、掠射光泽与近相机渐隐，加上地平线、远岸山脊、月轮与星壳，低机位远景里水线可读',
       '30 秒 8 镜头剪辑：每镜 3.75s 与音乐小节对齐，镜头内起停有度、镜间硬切；S2 是压在火种上的真正微距，推拉、环绕、升降、变焦、滚转全部按真实几何校核',
-      '氛围层来自 src/effects 图层库（EffectLayer 契约）：水面涟漪 + shore/sheen、镜像倒影、月光束、薄雾、柔光晕（可选 depthTest）、氛围雾、萤火、飘落光粒，其它场景可直接复用',
+      '氛围层来自 src/effects 图层库（EffectLayer 契约）：水面涟漪 + shore/sheen、镜像倒影、月光束、薄雾、柔光晕（可选 depthTest）、氛围雾、萤火、飘落光粒、夜景地平线，其它场景可直接复用',
     ],
     detail: SCENE_DETAILS['memory-tree'],
     palettes: TREE_PALETTES,
@@ -240,15 +284,16 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     category: 'botanical',
     categoryLabel: '东方意境粒子',
     year: '2026',
-    techStack: ['Three.js', 'Lathe Porcelain', 'GLSL Water Ripples', 'Raycaster'],
-    coverImage: '/assets/images/effect_plum_rain.svg',
+    techStack: ['Three.js', 'Instanced Blossoms', 'GLSL Mirror Water', 'Analytic Ripples'],
+    coverImage: '/assets/images/effect_plum_rain_cover.jpg',
+    cursor: 'ripple',
     description:
-      '融汇东方留白夜韵与星雨涟漪意象：以车削玉瓷花瓶、6 支弯曲梅枝与 108 朵实例化五瓣梅花构筑三维主体，落花拖尾触水瞬间精准触发 GLSL 多重同心涟漪，并支持点击或轻拂水面实时惊澜。',
+      '瓶中一枝梅，把 108 朵花交给夜雨：花整朵翻转落在自己正下方的水面，一直平躺浮着、随水流缓缓漂散而不消失；它的光在倒影处亮成一颗星，星子沿倒影连成一株发光的星枝。雨歇后星光收回，浮花从水面沿原路归枝。30 秒八幕、首尾闭环，落花、涟漪、星枝与运镜全部由时间轴解析求值。',
     highlights: [
-      'LatheGeometry 东方玉瓷瓶身 + GLSL 菲涅尔白描光边与瓶口光环',
-      'CatmullRom 梅枝曲线精确锚定 108 朵五瓣梅花与确定性星雨尾迹',
-      '18 槽位 GLSL 镜面水池，支持时间轴回溯与点击/轻拂水面互动涟漪',
-      '三套东方夜色配色（藏青夜梅 / 青瓷霜雪 / 朱砂墨韵）',
+      '108 朵实例化五瓣梅：薄瓣双面透光、淡绯瓣缘、暖金花蕊，整朵翻转离枝、落水后一直漂浮并从水面归位',
+      '落点与星位分离：花落在枝位正下方的水面并随水流漂散，星亮在按当前机位算出的镜像落点，108 颗星自然排成枝形',
+      'GLSL 镜面水池 + 18 槽位解析涟漪：落花涟漪从真实落点撕碎倒影，雨点雨纹小如溅点并随距离淡出，点击 / 轻拂水面惊澜',
+      '可复用氛围层（镜面水池 / 雨丝 / 阴夜天幕）与四套配色（藏青夜梅 / 青瓷霜雪 / 朱砂墨韵 / 月白素影）',
     ],
     detail: SCENE_DETAILS['plum-rain'],
     palettes: PLUM_PALETTES,
@@ -263,20 +308,25 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
   {
     id: 'particle-fountain',
     indexLabel: '08',
-    title: '闪耀粒子喷泉 · 星屑琉璃瓶',
-    subtitle: 'Sparkling Particle Fountain',
+    title: '星屑琉璃瓶 · 倒出一片星海',
+    subtitle: 'Stardust Vessel · A Galaxy Poured Out',
     category: 'particles',
     categoryLabel: '实时粒子特效',
     year: '2026',
-    techStack: ['Ribbon Trails', 'Curl Noise', 'Sparkle Bokeh', 'Crystal Vessel'],
-    coverImage: '/assets/images/effect_particle_fountain.svg',
+    techStack: ['Analytic Particles', 'GLSL Light Plume', 'Lathe Glass', 'UnrealBloom'],
+    // 封面取自该场景真实渲染帧（1440×1080，与画廊卡一致）；旧矢量 SVG 无法承载粒子与泛光的质感
+    coverImage: '/assets/images/effect_particle_fountain_cover.jpg',
+    cursor: 'spark',
+    coverCaption: '约 26,000 颗同一批粒子 · 涌泉 / 星海 / 漏斗三形态',
     description:
-      '基于升级后粒子特效骨架构建的旗舰示例：透明折射琉璃瓶中喷涌出 76 束面向相机的体积丝带拖尾，叠加 2,200 颗受三维 Curl Noise 扰动的四芒星闪耀火花与 360 颗前后景深度散景（Depth Bokeh）微粒。',
+      '一只琉璃瓶里养着一汪会发光的星屑：光海涨到瓶口、涌出来，先是一束泉，再是一团悬停的雾，最后旋成一片有核球与两条旋臂的星海——瓶子空了，星海满了；随后星海被瓶口吸回成一道漏斗，瓶里重新盈满。瓶内液面高度始终是「还剩多少光」的读数，约 26,000 颗粒子的涌泉 / 星海 / 漏斗是同一批粒子的三种形态，全部按归一化进度解析求值。',
     highlights: [
-      'Volumetric Ribbon Trails：单 DrawCall 相机面向丝带拖尾（支持时间轴双向回溯）',
-      'GPU Curl Noise + 4-Point Sparkle 衍射星芒 + 距离散景 DOF 着色器',
-      '透明折射琉璃瓶身（IOR 1.48）+ 独立场景灯光/雾效隔离，无暖粉偏色',
-      '三套星穹夜色主题（星穹蔚蓝 / 香槟金雨 / 紫晶幻昼）',
+      '同一批约 26,000 颗粒子的三种形态：涌泉（指数阻力升腾）→ 星海（槽位展开）→ 漏斗（内旋回收）',
+      '平滑轮廓的有壁厚琉璃瓶（前后两层玻璃 + 真实光向高光 + 细口沿厚度环）+ 瓶内深蓝半透光海 + 瓶脚薄砚石台（近黑青灰、倒角、径向冷蓝焦散）：体积液体 / 软边弯月面 / 内嵌暖白光核 / 悬浮星屑，液面高度即读数',
+      '倾斜星海盘面：核球 + 两条对数旋臂 + 盘面散点，内快外慢自转（角速度 ∝ 1/√r）',
+      '30 秒八幕无缝闭环：所有运动按进度解析求值，拖动 / 暂停 / 循环落在同一帧',
+      '粒子着色器内完成弥散圆散景（能量守恒：越虚越暗），不依赖后处理 Bokeh',
+      '四套配色（星穹蔚蓝 / 香槟金雨 / 紫晶幻昼 / 霜白月海）与 6 个实时参数',
     ],
     detail: SCENE_DETAILS['particle-fountain'],
     palettes: FOUNTAIN_PALETTES,
@@ -298,6 +348,7 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     year: '2026',
     techStack: ['Mechanical Rigging', 'InstancedMesh Swarm', 'Chromium Metal', 'Rim Lighting'],
     coverImage: '/assets/images/effect_nocturnal_wings.svg',
+    cursor: 'spark',
     description:
       '黑暗中的几何生命演变。以极简黑色空间、极细银色金属线、多边形几何切面机械蝶翼与 180 只巨大球形蝶群风暴，完整演绎从结构诞生、振翅、分裂到秩序重构解体的 12 秒未来主义艺术雕塑。',
     highlights: [
@@ -326,6 +377,7 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     year: '2026',
     techStack: ['Translucent Petals', 'Instanced Butterfly Swarm', 'Morning Mist Fog', 'Morning SunBeam'],
     coverImage: '/assets/images/effect_garden_of_light.svg',
+    cursor: 'petal',
     description:
       '沉睡的花园逐渐苏醒。以深蓝灰墨绿晨雾、半透明白色渐变花瓣逐层绽放、淡金色花蕊与 300 只珍珠粉紫微观蝴蝶的共舞，完整演绎 15 秒超现实自然主义微观梦境。',
     highlights: [
@@ -342,6 +394,106 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     load: async () => {
       const mod = await import('../scenes/garden-of-light');
       return mod.createGardenOfLightEffect();
+    },
+  },
+  {
+    id: 'butterfly-starmap',
+    indexLabel: '11',
+    title: '霜蝶 · 翅上的星图',
+    subtitle: 'Frost Butterfly · A Map Written on Its Wings',
+    category: 'particles',
+    categoryLabel: '夜色叙事粒子',
+    year: '2026',
+    techStack: ['Procedural Wing Membrane', 'Vein-Topology Field', 'Analytic Star Map', 'UnrealBloom'],
+    // 封面取自该场景真实渲染帧（高潮 F1013，进度 0.5625）
+    coverImage: '/assets/images/effect_butterfly_starmap_cover.jpg',
+    cursor: 'petal',
+    coverCaption: '320 颗星点 · 翅上霜晶 / 夜空星图 / 回脉暖线三形态',
+    description:
+      '寒夜里，一只翅上结霜的蝶飞向一盏将熄的灯。暖沿翅脉把霜化成星，星在夜空排成它翅脉的图；它循着这张图飞回灯下，星又收进翅脉，霜重新盖上——只留下那条旧暖线。星图不是贴在夜空里的背景板，而是翅纹被放大之后的样子；回收不是消失，是路重新变成纹。',
+    highlights: [
+      '同一批 320 颗星点的三种形态：翅上霜晶 → 夜空星图 → 回脉暖线，全部按归一化进度解析求值',
+      '四翅物理主体：杯曲半透翅膜、分叉翅脉、贴脉霜晶、六足与触角齐全；一条旧暖线首尾都在',
+      '星图拓扑来自翅脉采样：2 主干 + 6 侧支，内快外慢自转，回收按距脉距离倒序归位',
+      '将熄的灯是暖源与归途地标，交换完成后熄灭；开场与结尾都未点燃',
+      '30 秒八幕无缝闭环：翅纹变成路，路再把翅纹还回来；F1801 ≡ F0001',
+      '四套配色（霜白月海 / 铜绿月灰 / 烛暖纸白 / 紫晶幻昼）与 6 个实时参数',
+    ],
+    detail: SCENE_DETAILS['butterfly-starmap'],
+    palettes: BUTTERFLY_PALETTES,
+    defaultPaletteId: BUTTERFLY_PALETTES[0].id,
+    params: BUTTERFLY_PARAMS,
+    defaultCameraPresetId: BUTTERFLY_CAMERA_PRESETS[0].id,
+    load: async () => {
+      const mod = await import('../scenes/butterfly-starmap');
+      return mod.createButterflyStarmapEffect();
+    },
+  },
+  {
+    id: 'fire-silver-bloom',
+    indexLabel: '12',
+    title: '火树银花 · 灰烬里的春',
+    subtitle: 'Fire Tree, Silver Bloom · Spring Inside the Ashes',
+    category: 'particles',
+    categoryLabel: '夜色叙事粒子',
+    year: '2026',
+    techStack: ['Charred Bark Subject', 'Crack-Sampled Field', 'Analytic Firework / Ash / Bloom', 'UnrealBloom'],
+    // 封面取自该场景真实渲染帧（高潮 F1013，进度 0.5625）
+    coverImage: '/assets/images/effect_fire_silver_bloom_cover.jpg',
+    cursor: 'ember',
+    coverCaption: '432 颗粒子 · 烟花 / 银灰 / 银花三形态 · 12 簇与焦树同框',
+    description:
+      '一场大火过后，树只剩焦枝与裂纹，枝上还留着上一夜的几点银芽。元宵夜，烟花在它头顶炸开，银灰像雪一样落进裂纹；焦枝开出银花，又在天亮前谢成灰，灰渗进树皮，芽亮了一档——火没有毁掉它，只是把春天烧进了骨头里。',
+    highlights: [
+      '同一批 432 颗粒子的三种形态：升空炸开的烟花 → 贴枝飘降的银灰 → 沿裂纹生长的银花，全部按归一化进度解析求值',
+      '物理主体焦树：主干 + 六主枝 + 十二细枝的连续渐细管，树皮裂纹是银花的落点与灰的入口，六处旧银芽首尾都在',
+      '花长在疤上：粒子来源每帧由焦树裂纹采样传入，花是灰的读数，不是新对象，也不遮住伤痕',
+      '花谢后灰不消失，沿裂纹渗回树皮；F1463 旧芽比开场亮一档，随后收敛回开场值',
+      '30 秒八幕无缝闭环：焦枝余烬 → 引线升空 → 炸开银花 → 落灰栖枝 → 焦枝银花 → 花谢化灰 → 灰入芽醒 → 夜尽待明；F1801 ≡ F0001',
+      '四套配色（烛暖纸白 / 香槟金雨 / 霜白月海 / 紫晶幻昼）与 6 个实时参数（烟花亮度 / 银灰密度 / 花簇大小 / 旧芽亮度 / 散景强度 / 泛光强度）',
+    ],
+    detail: SCENE_DETAILS['fire-silver-bloom'],
+    palettes: FIRE_BLOOM_PALETTES,
+    defaultPaletteId: FIRE_BLOOM_PALETTES[0].id,
+    params: FIRE_BLOOM_PARAMS,
+    defaultCameraPresetId: FIRE_BLOOM_CAMERA_PRESETS[0].id,
+    load: async () => {
+      const mod = await import('../scenes/fire-silver-bloom');
+      return mod.createFireSilverBloomEffect();
+    },
+  },
+  {
+    id: 'wind-maple',
+    indexLabel: '13',
+    title: '风过枫林',
+    subtitle: 'Maple in the Wind',
+    category: 'botanical',
+    categoryLabel: '程序化植物学',
+    year: '2026',
+    techStack: ['Reference-ported Maple Subject', 'Shared Breeze Field', 'Display-Space Lighting', 'Instanced Leaves & Grass', 'UnrealBloom'],
+    coverImage: '/assets/images/effect_wind_maple_cover.jpg',
+    cursor: 'petal',
+    coverCaption: '红枫 · 草浪 · 落叶：颜色从枝头交给地面，再被光读回天空',
+    description:
+      '秋日林间空地，一棵红枫把一整个季节交给地面。风从远林来，草浪先动、树冠后动，叶柄一片片松开；斜阳穿过倾斜的树冠，把空中的红与地上的红读成同一个颜色。风停时树空了一角、地多了一层红，余风再把红色轻轻翻起。',
+    highlights: [
+      '直接移植参考 wind-maple 的树皮、抽枝、五裂叶、四层草与风场公式，两张真实素材图集复用',
+      '可复用枫树主体：中脊 + 六主枝 + 二十一细枝、约 58,000 片五裂叶；枝梢先动、主干不动',
+      '同一份 256² breezeMap 贯穿草浪、树冠与落叶：波从右缘经草面传到树干，比树冠早一拍',
+      '离枝叶来自同一组树冠锚点，数量守恒；飞行相位取整数圈，F0001 ≡ F1801',
+      '参考显示域颜色经 ACES 逆映射进入线性管线：红叶、金草、雾天不被色调映射洗暗',
+      '低角度斜阳与 11 条窄光柱：高潮时地上红点与空中叶带同框，红色被读回天空',
+      '30 秒八幕无缝闭环：静林 → 风起 → 离枝 → 漫天 → 掠光 → 归根 → 余响 → 归',
+      '四套配色与 6 个实时参数（风力 / 落叶密度 / 阳光角度 / 薄雾 / 浮尘 / 泛光）',
+    ],
+    detail: SCENE_DETAILS['wind-maple'],
+    palettes: toWindMapleScenePalettes(WIND_MAPLE_PALETTES),
+    defaultPaletteId: WIND_MAPLE_PALETTES[0].id,
+    params: WIND_MAPLE_PARAMS,
+    defaultCameraPresetId: WIND_MAPLE_CAMERA_PRESETS[0].id,
+    load: async () => {
+      const mod = await import('../scenes/wind-maple');
+      return mod.createWindMapleEffect();
     },
   },
 ];

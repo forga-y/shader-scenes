@@ -134,7 +134,7 @@ export const PROJECT_TREE = `luminaria-studio/
     │   ├── trails/createParticleRibbonTrails.ts
     │   └── beams/createBeam.ts
     ├── components/
-    │   ├── SiteHeader.tsx             # 全站路由导航与源码导出
+    │   ├── SiteHeader.tsx             # 全站路由导航（场景内操作不在此处）
     │   ├── HomePortal.tsx             # 首页：作品发现
     │   ├── SceneDetailPage.tsx       # 详情：创作设定与提示词
     │   ├── StudioPage.tsx             # 工程说明

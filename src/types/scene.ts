@@ -3,6 +3,9 @@ import type { GradeConfig } from '../rendering/post/createGradePass';
 
 export type SceneCategory = 'botanical' | 'shader' | 'optics' | 'particles';
 
+/** 视口内画布上的指针语言：与作品材质/运动气质同源，不喧宾夺主 */
+export type SceneCursorVariant = 'ember' | 'petal' | 'ripple' | 'spark' | 'wave';
+
 export interface CameraPreset {
   id: string;
   label: string;
@@ -107,7 +110,8 @@ export type LightingMood =
   | 'nocturnal-cool'
   | 'neutral-gallery'
   | 'abyssal-minimal'
-  | 'velvet-nocturnal';
+  | 'velvet-nocturnal'
+  | 'ink-dawn';
 
 /**
  * 运镜关键帧：所有通道都是相对「预设基准机位」的偏移量，而不是绝对坐标。
@@ -307,6 +311,8 @@ export interface SceneRegistryEntry {
   year: string;
   techStack: string[];
   coverImage: string;
+  /** 画布上的专属指针效果；省略时使用 ember */
+  cursor?: SceneCursorVariant;
   /** 首页精选大图上的效果规格短句（可选，仅用于门户展示） */
   coverCaption?: string;
   description: string;

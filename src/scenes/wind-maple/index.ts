@@ -1,0 +1,362 @@
+import * as THREE from 'three';
+import {
+  createAutumnSky,
+  createMapleFall,
+  createMistBank,
+  createSunShafts,
+  type AutumnSkyLayer,
+  type MapleFallLayer,
+  type SunShaftsLayer,
+} from '../../effects';
+import { createMapleSubject, createMeadowSubject, type MapleSubject, type MeadowSubject } from '../../subjects';
+import { loadSurfacesAtlas } from '../../subjects/flora/shared/surfaces';
+import type { EffectLayer } from '../../effects/types';
+import type {
+  CameraMove,
+  SceneContext,
+  SceneModule,
+  SceneParamValue,
+  SceneTimelineSpec,
+  SubjectFrame,
+  TimelineSnapshot,
+} from '../../types/scene';
+import { createWindMapleCameraMove } from './cameraMove';
+import { evaluateWindMaple, sunDirection } from './choreography';
+import {
+  DEFAULT_WIND_MAPLE_CONFIG,
+  WIND_MAPLE_CAMERA_PRESETS,
+  WIND_MAPLE_PALETTES,
+  WIND_MAPLE_SUBJECT_FRAME,
+  type WindMaplePaletteSpec,
+  type WindMapleRuntimeConfig,
+} from './config';
+
+const DURATION = 30;
+const LEAF_DETACH_AT = 0.25;
+const LIGHT_READS_AT = 0.5;
+const LEAF_LANDS_AT = 0.625;
+
+const TIMELINE: SceneTimelineSpec = {
+  duration: DURATION,
+  phases: [
+    { id: 'still-grove', label: '静林', start: 0, end: 0.125 },
+    { id: 'wind-arrives', label: '风起', start: 0.125, end: 0.25 },
+    { id: 'leaves-let-go', label: '离枝', start: 0.25, end: 0.375 },
+    { id: 'airborne-band', label: '漫天', start: 0.375, end: 0.5 },
+    { id: 'light-reads-back', label: '掠光', start: 0.5, end: 0.625 },
+    { id: 'return-to-earth', label: '归根', start: 0.625, end: 0.75 },
+    { id: 'afterwind', label: '余响', start: 0.75, end: 0.875 },
+    { id: 'home', label: '归', start: 0.875, end: 1 },
+  ],
+};
+
+/**
+ * 《风过枫林》场景：物理主体（红枫 + 地面）+ 场层（草浪 / 落叶 / 浮尘 / 光柱）。
+ *
+ * 场景只负责编排：风、雾、光、叶的位置都按归一化进度解析求值，暂停、回帧与
+ * 循环落在同一帧；指针只给一个真实时钟衰减的局部轻拂，不改变全局风相位。
+ */
+export class WindMapleEffect implements SceneModule {
+  public readonly id = 'wind-maple';
+
+  private context: SceneContext | null = null;
+  private config: WindMapleRuntimeConfig = { ...DEFAULT_WIND_MAPLE_CONFIG };
+  private palette: WindMaplePaletteSpec = WIND_MAPLE_PALETTES[0];
+  private cameraMove: CameraMove = createWindMapleCameraMove(4 / 3);
+  private lastProgress = 0;
+  private pointerBoostAt = -1e9;
+
+  private maple: MapleSubject | null = null;
+  private meadow: MeadowSubject | null = null;
+  private sky: AutumnSkyLayer | null = null;
+  private shafts: SunShaftsLayer | null = null;
+  private fall: MapleFallLayer | null = null;
+  private mist: EffectLayer<THREE.Mesh> | null = null;
+  private sun: THREE.DirectionalLight | null = null;
+  private fill: THREE.HemisphereLight | null = null;
+
+  public async init(context: SceneContext): Promise<void> {
+    this.context = context;
+    const palette = this.palette;
+    const lowPower = context.isSoftwareGl;
+    this.cameraMove = createWindMapleCameraMove(context.camera.aspect);
+
+    context.setLightingMood('abyssal-minimal');
+
+    // 直接复用参考实现的素材图集（树皮 / 腐殖土 / 落叶层）
+    const surfaces = await loadSurfacesAtlas();
+
+    // ---- 主体：红枫（枝梢先动，主干不动）与林间空地（风的另一极） ----
+    // 参考实现约 5.8 万片五裂叶、3.4 万根草叶；低配（软件 GL）按 0.5 细节降采样。
+    const detail = lowPower ? 0.5 : 1;
+    const maple = await createMapleSubject({
+      palette: palette.maple,
+      seed: 20261221,
+      detail,
+      surfaces,
+    });
+    this.maple = maple;
+    context.scene.add(maple.object);
+    context.disposables.trackObject(maple.object);
+    context.disposables.defer(() => maple.dispose());
+
+    const meadow = await createMeadowSubject({
+      palette: palette.meadow,
+      seed: 20261221,
+      detail,
+      surfaces,
+    });
+    this.meadow = meadow;
+    context.scene.add(meadow.object);
+    context.disposables.trackObject(meadow.object);
+    context.disposables.defer(() => meadow.dispose());
+
+    // ---- 场层：天幕、光柱、离枝叶与浮尘、贴地薄雾 ----
+    const sky = await createAutumnSky({ ...palette.sky, radius: 90 });
+    this.sky = sky;
+    context.scene.add(sky.object);
+    context.disposables.trackObject(sky.object);
+    context.disposables.defer(() => sky.dispose());
+
+    const shafts = createSunShafts({
+      color: palette.shafts,
+      ribbons: lowPower ? 5 : 11,
+      opacity: 0.15,
+      sunDirection: sunDirection(this.config.sunAngle),
+    });
+    this.shafts = shafts;
+    context.scene.add(shafts.object);
+    context.disposables.trackObject(shafts.object);
+    context.disposables.defer(() => shafts.dispose());
+
+    const fall = createMapleFall({
+      anchors: maple.getLeafAnchors(),
+      palette: palette.maple,
+      leafCount: lowPower ? 220 : 560,
+      dustCount: lowPower ? 140 : 300,
+    });
+    this.fall = fall;
+    context.scene.add(fall.object);
+    context.disposables.trackObject(fall.object);
+    context.disposables.defer(() => fall.dispose());
+
+    const mist = createMistBank({
+      color: new THREE.Color(palette.sky.haze).getHex(),
+      y: 0.16,
+      radius: 27,
+      density: 0.22,
+      beltFalloff: 0.028,
+      stretch: 1.5,
+    });
+    this.mist = mist;
+    context.scene.add(mist.object);
+    context.disposables.trackObject(mist.object);
+    context.disposables.defer(() => mist.dispose());
+
+    // ---- 太阳：42.5° 高度角方向光，树冠与草面的斑驳影落在地面上 ----
+    const sun = new THREE.DirectionalLight(new THREE.Color(palette.maple.sun), lowPower ? 1.6 : 2.4);
+    sun.name = 'maple-low-sun';
+    sun.castShadow = !lowPower;
+    sun.shadow.mapSize.set(lowPower ? 512 : 2048, lowPower ? 512 : 2048);
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far = 44;
+    sun.shadow.camera.left = -9.5;
+    sun.shadow.camera.right = 9.5;
+    sun.shadow.camera.top = 9.5;
+    sun.shadow.camera.bottom = -9.5;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.025;
+    this.sun = sun;
+    context.scene.add(sun);
+    context.disposables.trackObject(sun);
+
+    // 薄雾天光：阴天林间的主填充来自整片天空，不能让树干与石面掉进纯黑
+    const fill = new THREE.HemisphereLight(0xd7dfdc, 0x4a4030, lowPower ? 0.7 : 0.95);
+    fill.name = 'maple-overcast-fill';
+    this.fill = fill;
+    context.scene.add(fill);
+    context.disposables.trackObject(fill);
+
+    // ---- 指针：只在画布上轻拂草面与浮尘，不改全局风相位 ----
+    const dom = context.renderer.domElement;
+    let lastHoverAt = 0;
+    const handlePointer = (event: PointerEvent): void => {
+      if (event.buttons !== 0) return;
+      const now = performance.now();
+      if (now - lastHoverAt < 150) return;
+      lastHoverAt = now;
+      this.pointerBoostAt = now;
+    };
+    dom.addEventListener('pointermove', handlePointer);
+    context.disposables.defer(() => dom.removeEventListener('pointermove', handlePointer));
+
+    context.setBloom({
+      enabled: true,
+      strength: this.config.bloomStrength,
+      radius: 0.55,
+      threshold: 0.9,
+    });
+    context.setExposure(1.0);
+    context.setGrade({
+      vignette: 0.2,
+      grain: 0.025,
+      contrast: 0.06,
+      lift: 0.02,
+      saturation: 1.02,
+      shadowTint: palette.gradeShadow,
+      highlightTint: palette.gradeHighlight,
+      chromatic: 0,
+      dither: 1,
+    });
+    context.setBackground(palette.sky.horizon);
+    context.setFog(palette.sky.haze, 0.006);
+
+    this.lastProgress = 0;
+    this.pointerBoostAt = -1e9;
+  }
+
+  public getTimelineSpec(): SceneTimelineSpec {
+    return TIMELINE;
+  }
+
+  public getCameraMove(): CameraMove {
+    return this.cameraMove;
+  }
+
+  public getSubjectFrame(): SubjectFrame {
+    return WIND_MAPLE_SUBJECT_FRAME;
+  }
+
+  public getCameraPresets() {
+    return WIND_MAPLE_CAMERA_PRESETS;
+  }
+
+  public update(elapsed: number, _delta: number, timeline?: TimelineSnapshot): void {
+    const context = this.context;
+    if (!context || !this.maple || !this.meadow || !this.fall) return;
+
+    const progress = timeline ? timeline.progress : (elapsed % DURATION) / DURATION;
+    const playing = timeline ? timeline.isPlaying : true;
+    const boost = Math.max(0, 1 - (performance.now() - this.pointerBoostAt) / 900);
+    const frame = evaluateWindMaple(progress, this.config.sunAngle, this.config.wind);
+    const wind = frame.wind + 0.1 * boost;
+
+    // 太阳：位置随阳光角度变化；造型、雾与光柱读同一方向
+    this.sun?.position.copy(frame.sunDirection).multiplyScalar(24);
+    this.sun?.target.position.set(0, 2.6, 0);
+    this.sun?.target.updateMatrixWorld();
+    this.sky?.setSunDirection(frame.sunDirection);
+    this.shafts?.setSunDirection(frame.sunDirection);
+
+    this.maple.update({
+      phase: frame.phase,
+      wind,
+      sunDirection: frame.sunDirection,
+      reducedMotion: context.reducedMotion,
+    });
+    this.meadow.update({
+      phase: frame.phase,
+      wind: frame.grassWind + 0.1 * boost,
+      sunDirection: frame.sunDirection,
+      reducedMotion: context.reducedMotion,
+    });
+    this.sky?.update({ elapsed, progress, energy: frame.light, camera: context.camera });
+    this.shafts?.setEnergy(0.32 + 0.68 * frame.light + 0.1 * boost);
+    this.shafts?.update({ elapsed, progress, energy: frame.light, camera: context.camera });
+    this.mist?.update({ elapsed, progress, energy: frame.mist * (0.45 + this.config.mist), camera: context.camera });
+
+    this.fall.setState({
+      progress,
+      phase: frame.phase,
+      wind,
+      flight: frame.shed * this.config.leafDensity,
+      light: (0.35 + 0.65 * frame.light) * this.config.dust,
+      sunDirection: frame.sunDirection,
+      viewportHeight: context.renderer.domElement.height || 1080,
+      reducedMotion: context.reducedMotion,
+    });
+
+    context.setFog(this.palette.sky.haze, 0.006 + frame.mist * this.config.mist * 0.004);
+    context.setGrade({ vignette: 0.18 + 0.06 * (1 - frame.light) });
+
+    // 画面事件：只在连续正向播放跨锚点时触发一次
+    const step = progress - this.lastProgress;
+    if (playing && step > 0 && step < 0.02) {
+      if (this.lastProgress < LEAF_DETACH_AT && progress >= LEAF_DETACH_AT) {
+        context.emitCue('petal', 0.7);
+      }
+      if (this.lastProgress < LIGHT_READS_AT && progress >= LIGHT_READS_AT) {
+        context.emitCue('chime', 0.6);
+      }
+      if (this.lastProgress < LEAF_LANDS_AT && progress >= LEAF_LANDS_AT) {
+        context.emitCue('petal', 0.45);
+      }
+    }
+    this.lastProgress = progress;
+  }
+
+  public setParam(key: string, value: SceneParamValue): void {
+    if (typeof value !== 'number') return;
+    switch (key) {
+      case 'wind':
+        this.config.wind = value;
+        break;
+      case 'leafDensity':
+        this.config.leafDensity = value;
+        break;
+      case 'sunAngle':
+        this.config.sunAngle = value;
+        break;
+      case 'mist':
+        this.config.mist = value;
+        break;
+      case 'dust':
+        this.config.dust = value;
+        break;
+      case 'bloomStrength':
+        this.config.bloomStrength = value;
+        this.context?.setBloom({ strength: value });
+        break;
+      default:
+        break;
+    }
+  }
+
+  public applyPalette(paletteId: string): void {
+    const found = WIND_MAPLE_PALETTES.find((item) => item.id === paletteId);
+    if (!found) return;
+    this.palette = found;
+    this.maple?.applyPalette(found.maple);
+    this.meadow?.applyPalette(found.meadow);
+    this.sky?.setPalette(found.sky);
+    this.shafts?.setPalette(found.shafts);
+    this.fall?.setPalette(found.maple);
+    this.mist?.setColor?.(new THREE.Color(found.sky.haze).getHex());
+    if (this.sun) {
+      this.sun.color.set(found.maple.sun);
+      this.sun.intensity = this.context?.isSoftwareGl ? 1.6 : 2.4;
+    }
+    this.context?.setBackground(found.sky.horizon);
+    this.context?.setFog(found.sky.haze, 0.006);
+    this.context?.setGrade({
+      shadowTint: found.gradeShadow,
+      highlightTint: found.gradeHighlight,
+    });
+  }
+
+  public dispose(): void {
+    this.maple = null;
+    this.meadow = null;
+    this.sky = null;
+    this.shafts = null;
+    this.fall = null;
+    this.mist = null;
+    this.sun = null;
+    this.fill = null;
+    this.context = null;
+  }
+}
+
+export function createWindMapleEffect(): SceneModule {
+  return new WindMapleEffect();
+}

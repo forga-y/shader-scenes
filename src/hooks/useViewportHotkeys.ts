@@ -7,12 +7,14 @@ export interface ViewportHotkeyActions {
   onToggleAudio: () => void;
   /** F：进入 / 退出聚焦模式（全屏 + 隐藏 HUD + 电影黑边） */
   onToggleFocus: () => void;
+  /** C：显示 / 隐藏画面字幕（当前幕名称） */
+  onToggleSubtitles: () => void;
   onEscape: () => void;
 }
 
 /**
  * 全屏视口快捷键：Space 播放/暂停、H 纯净预览、S 参数面板、M 配乐开关、
- * F 聚焦模式、Esc 关闭浮层 / 退出聚焦。输入框聚焦时不拦截按键，避免影响可访问性。
+ * F 聚焦模式、C 字幕开关、Esc 关闭浮层 / 退出聚焦。输入框聚焦时不拦截按键，避免影响可访问性。
  */
 export function useViewportHotkeys(actions: ViewportHotkeyActions): void {
   const actionsRef = useRef(actions);
@@ -47,6 +49,8 @@ export function useViewportHotkeys(actions: ViewportHotkeyActions): void {
             actionsRef.current.onToggleAudio();
           } else if (event.key === 'f' || event.key === 'F') {
             actionsRef.current.onToggleFocus();
+          } else if (event.key === 'c' || event.key === 'C') {
+            actionsRef.current.onToggleSubtitles();
           }
       }
     };

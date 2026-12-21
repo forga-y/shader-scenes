@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUpRight, LayoutGrid, Rows3 } from 'lucide-react';
 import type { SceneCategory, SceneRegistryEntry } from '../../types/scene';
 import { routeHref } from '../../routing';
@@ -24,131 +24,111 @@ function readStoredView(): GalleryView {
   }
 }
 
-function PaletteSwatches({ entry, className = '' }: { entry: SceneRegistryEntry; className?: string }) {
-  return (
-    <span className={`flex -space-x-1 ${className}`} aria-hidden="true">
-      {entry.palettes.slice(0, 3).map((palette) => (
-        <span
-          key={palette.id}
-          title={palette.name}
-          className="h-2.5 w-2.5 rounded-full border border-black/50"
-          style={{ backgroundColor: palette.swatch }}
-        />
-      ))}
-    </span>
-  );
+interface HoverPreview {
+  entry: SceneRegistryEntry;
+  x: number;
+  y: number;
 }
 
-function GridCard({ entry }: { entry: SceneRegistryEntry }) {
+function GridTile({ entry }: { entry: SceneRegistryEntry }) {
   return (
     <a
       href={routeHref.detail(entry.id)}
-      className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0a0810] transition-colors hover:border-rose-400/40"
+      className="group flex h-full flex-col bg-[#050408] p-4 transition-colors hover:bg-white/[0.025]"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#110d1a]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0d0a14]">
         <SceneCover
           src={entry.coverImage}
           alt={entry.title}
-          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
           fallback={
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-950/50 to-zinc-900 px-6">
-              <span className="font-display text-xl text-zinc-200">{entry.title}</span>
+              <span className="ui-cjk-title text-xl text-zinc-200">{entry.title}</span>
             </div>
           }
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-
-        <div className="absolute left-3 top-3 flex items-center gap-2">
-          <span className="rounded-full border border-white/15 bg-black/55 px-2.5 py-1 font-mono text-[10px] tabular-nums text-white/90 backdrop-blur-sm">
-            {entry.indexLabel}
-          </span>
-          <span className="rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[10px] font-medium text-zinc-200 backdrop-blur-sm">
-            {entry.categoryLabel}
-          </span>
-        </div>
-
-        <span className="absolute bottom-3 right-3 flex h-9 w-9 translate-y-1 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+        <span className="absolute bottom-3 right-3 flex h-8 w-8 translate-y-1 items-center justify-center text-white opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           <ArrowUpRight className="h-4 w-4" />
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+      <div className="mt-4 flex flex-1 flex-col justify-between gap-4">
         <div>
-          <h3 className="font-display text-[1.35rem] font-semibold leading-tight text-zinc-50 transition-colors group-hover:text-rose-100">
+          <h3 className="ui-cjk-title text-lg leading-tight text-zinc-50 transition-colors group-hover:text-rose-100">
             {entry.title}
           </h3>
-          <p className="mt-1 truncate text-xs text-zinc-400">{entry.subtitle}</p>
+          <p className="mt-1 truncate text-xs text-zinc-500">{entry.subtitle}</p>
         </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[11px] tabular-nums text-zinc-500">{entry.year}</span>
-          <PaletteSwatches entry={entry} />
+        <div className="flex items-center justify-between border-t border-white/8 pt-3">
+          <span className="ui-num text-[11px] text-zinc-500">{entry.year}</span>
+          <span className="text-[11px] text-zinc-500">{entry.categoryLabel}</span>
         </div>
       </div>
     </a>
   );
 }
 
-function ListRow({ entry }: { entry: SceneRegistryEntry }) {
+function ListRow({
+  entry,
+  onPreview,
+  onHidePreview,
+}: {
+  entry: SceneRegistryEntry;
+  onPreview: (event: ReactPointerEvent<HTMLAnchorElement>, entry: SceneRegistryEntry) => void;
+  onHidePreview: () => void;
+}) {
   return (
     <li>
       <a
         href={routeHref.detail(entry.id)}
-        className="group grid grid-cols-[2.25rem_1fr_auto] items-center gap-4 py-4 sm:grid-cols-[2.5rem_7.5rem_1fr_auto] sm:gap-5"
+        onPointerMove={(event) => onPreview(event, entry)}
+        onPointerLeave={onHidePreview}
+        className="group grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 py-5 transition-colors hover:bg-white/[0.025] sm:grid-cols-[2.75rem_9rem_1fr_7rem_auto] sm:gap-5"
       >
-        <span className="font-mono text-xs tabular-nums text-zinc-500 transition-colors group-hover:text-rose-300">
+        <span className="ui-num text-xs text-zinc-500 transition-colors group-hover:text-rose-300">
           {entry.indexLabel}
         </span>
 
-        <div className="hidden aspect-[4/3] w-full overflow-hidden rounded-md border border-white/8 bg-[#110d1a] sm:block">
+        <div className="hidden aspect-[4/3] w-full overflow-hidden bg-[#0d0a14] sm:block">
           <SceneCover
             src={entry.coverImage}
             alt={entry.title}
             className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             fallback={
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-950/50 to-zinc-900">
-                <span className="font-display text-sm text-zinc-300">{entry.indexLabel}</span>
+                <span className="ui-num text-xs text-zinc-300">{entry.indexLabel}</span>
               </div>
             }
           />
         </div>
 
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h3 className="font-display text-xl font-semibold text-zinc-50 transition-colors group-hover:text-rose-100">
-              {entry.title}
-            </h3>
-            <span className="hidden truncate text-xs text-zinc-500 md:inline">{entry.subtitle}</span>
-          </div>
-          <p className="mt-0.5 text-xs text-zinc-400">
-            {entry.categoryLabel}
-            <span aria-hidden="true" className="mx-1.5 text-zinc-600">
-              ·
-            </span>
-            <span className="tabular-nums">{entry.year}</span>
-          </p>
+          <h3 className="ui-cjk-title truncate text-xl text-zinc-50 transition-colors group-hover:text-rose-100">
+            {entry.title}
+          </h3>
+          <p className="mt-1 truncate text-xs text-zinc-500">{entry.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-4">
-          <PaletteSwatches entry={entry} className="hidden md:flex" />
-          <ArrowUpRight className="h-4 w-4 text-zinc-500 transition-colors group-hover:text-rose-300" />
+        <div className="hidden sm:block">
+          <p className="text-xs text-zinc-400">{entry.categoryLabel}</p>
+          <p className="ui-num mt-1 text-[11px] text-zinc-600">{entry.year}</p>
         </div>
+
+        <ArrowUpRight className="h-4 w-4 text-zinc-600 transition-colors group-hover:text-rose-300" />
       </a>
     </li>
   );
 }
 
-interface SceneGalleryProps {
-  effects: SceneRegistryEntry[];
-}
-
 /**
- * 作品发现区：网格用于快速浏览封面，列表用于安静地扫描标题与分类。
- * 两种视图都只承载作品识别信息，不重复详情页的技术说明。
+ * 作品发现区：网格用于快速扫封面，列表用于安静地扫描标题。
+ * 列表模式加入跟随指针的封面预览，避免点开前无法判断作品气质。
  */
-export function SceneGallery({ effects }: SceneGalleryProps) {
+export function SceneGallery({ effects }: { effects: SceneRegistryEntry[] }) {
   const [filter, setFilter] = useState<'all' | SceneCategory>('all');
   const [view, setView] = useState<GalleryView>(readStoredView);
+  const [preview, setPreview] = useState<HoverPreview | null>(null);
 
   useEffect(() => {
     try {
@@ -165,113 +145,148 @@ export function SceneGallery({ effects }: SceneGalleryProps) {
 
   const activeFilterLabel = FILTER_OPTIONS.find((option) => option.id === filter)?.label;
 
+  const handlePreview = (event: ReactPointerEvent<HTMLAnchorElement>, entry: SceneRegistryEntry) => {
+    if (window.innerWidth < 1280) return;
+    setPreview({ entry, x: event.clientX, y: event.clientY });
+  };
+
+  const previewLeft = preview
+    ? Math.min(Math.max(preview.x + 28, 24), window.innerWidth - 288)
+    : 0;
+  const previewTop = preview
+    ? Math.min(Math.max(preview.y - 96, 88), window.innerHeight - 240)
+    : 0;
+
   return (
-    <section id="gallery" className="scroll-mt-24 border-t border-white/8 pt-12">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-rose-300/80">
-            作品索引 / {String(effects.length).padStart(2, '0')}
-          </p>
-          <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">
-            浏览作品
-          </h2>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
-            点击作品进入详情，了解创作设定、实现要点与可直接复用的生成提示词。
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div role="group" aria-label="按系列筛选作品" className="flex flex-wrap items-center gap-1.5">
-            {FILTER_OPTIONS.map((option) => {
-              const active = filter === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setFilter(option.id)}
-                  className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors ${
-                    active
-                      ? 'border-rose-400/40 bg-rose-500/15 text-rose-100'
-                      : 'border-white/10 text-zinc-400 hover:border-white/20 hover:text-zinc-100'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
+    <section id="gallery" className="scroll-mt-24 border-t border-white/10 pt-14">
+      <div className="mx-auto max-w-[1600px] px-5 sm:px-8">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="ui-eyebrow">Index · {String(effects.length).padStart(2, '0')}</p>
+            <h2 className="ui-cjk-title mt-3 text-3xl sm:text-4xl">浏览作品</h2>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-zinc-500">
+              每件作品都包含创作陈述、实现要点与结构化提示词；进入详情页后再决定是否打开实时场景。
+            </p>
           </div>
 
-          <div
-            role="group"
-            aria-label="切换浏览模式"
-            className="inline-flex h-9 shrink-0 items-center rounded-lg border border-white/10 bg-[#0b0912] p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={view === 'grid'}
-              onClick={() => setView('grid')}
-              title="网格视图"
-              className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                view === 'grid'
-                  ? 'bg-white/10 text-zinc-50'
-                  : 'text-zinc-400 hover:text-zinc-100'
-              }`}
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+            <div role="group" aria-label="按系列筛选作品" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              {FILTER_OPTIONS.map((option) => {
+                const active = filter === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilter(option.id)}
+                    className={`border-b pb-1 text-xs transition-colors ${
+                      active
+                        ? 'border-rose-400/80 text-zinc-50'
+                        : 'border-transparent text-zinc-500 hover:text-zinc-200'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="切换浏览模式"
+              className="flex items-center gap-3 border-l border-white/10 pl-6"
             >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">网格</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === 'list'}
-              onClick={() => setView('list')}
-              title="列表视图"
-              className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                view === 'list'
-                  ? 'bg-white/10 text-zinc-50'
-                  : 'text-zinc-400 hover:text-zinc-100'
-              }`}
-            >
-              <Rows3 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">列表</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={view === 'grid'}
+                onClick={() => setView('grid')}
+                title="网格视图"
+                className={`inline-flex items-center gap-1.5 text-xs transition-colors ${
+                  view === 'grid' ? 'text-rose-200' : 'text-zinc-500 hover:text-zinc-200'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>网格</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'list'}
+                onClick={() => setView('list')}
+                title="列表视图"
+                className={`inline-flex items-center gap-1.5 text-xs transition-colors ${
+                  view === 'list' ? 'text-rose-200' : 'text-zinc-500 hover:text-zinc-200'
+                }`}
+              >
+                <Rows3 className="h-3.5 w-3.5" />
+                <span>列表</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-3 text-[11px] text-zinc-500">
-        <span aria-live="polite">
-          {visibleEffects.length} 件作品
-          {filter !== 'all' && activeFilterLabel ? ` · ${activeFilterLabel}` : ' · 全部系列'}
-        </span>
-        <span className="hidden sm:inline">当前为{view === 'grid' ? '网格' : '列表'}视图</span>
-      </div>
-
-      {visibleEffects.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-dashed border-white/12 px-6 py-16 text-center">
-          <p className="font-display text-xl text-zinc-200">该系列暂无作品</p>
-          <button
-            type="button"
-            onClick={() => setFilter('all')}
-            className="mt-4 text-sm font-medium text-rose-300 transition-colors hover:text-rose-200"
-          >
-            查看全部作品
-          </button>
+        <div className="mt-10 flex items-center justify-between border-y border-white/10 py-3 text-[11px] text-zinc-500">
+          <span aria-live="polite">
+            <span className="ui-num text-zinc-300">{String(visibleEffects.length).padStart(2, '0')}</span>
+            {' 件作品'}
+            {filter !== 'all' && activeFilterLabel ? ` · ${activeFilterLabel}` : ' · 全部系列'}
+          </span>
+          <span className="hidden sm:inline">当前为{view === 'grid' ? '网格' : '列表'}视图</span>
         </div>
-      ) : view === 'grid' ? (
-        <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:gap-6">
-          {visibleEffects.map((entry) => (
-            <li key={entry.id} className="h-full">
-              <GridCard entry={entry} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="mt-3 divide-y divide-white/8 border-b border-white/8">
-          {visibleEffects.map((entry) => (
-            <ListRow key={entry.id} entry={entry} />
-          ))}
-        </ul>
+
+        {visibleEffects.length === 0 ? (
+          <div className="border-b border-white/10 py-20 text-center">
+            <p className="ui-cjk-title text-xl text-zinc-200">该系列暂无作品</p>
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className="ui-quiet mt-5"
+            >
+              查看全部作品
+            </button>
+          </div>
+        ) : view === 'grid' ? (
+          <ul className="mt-8 grid grid-cols-1 border-l border-t border-white/10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {visibleEffects.map((entry) => (
+              <li key={entry.id} className="h-full border-b border-r border-white/10">
+                <GridTile entry={entry} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="mt-2 divide-y divide-white/8 border-b border-white/10">
+            {visibleEffects.map((entry) => (
+              <ListRow
+                key={entry.id}
+                entry={entry}
+                onPreview={handlePreview}
+                onHidePreview={() => setPreview(null)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {view === 'list' && preview && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-40 hidden xl:block"
+          style={{ left: previewLeft, top: previewTop }}
+        >
+          <div className="ui-hud relative h-[168px] w-[264px] overflow-hidden">
+            <SceneCover
+              src={preview.entry.coverImage}
+              alt=""
+              className="h-full w-full object-cover"
+              fallback={<div className="h-full w-full bg-[#0d0a14]" />}
+            />
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-3 pb-2 pt-8">
+              <p className="ui-cjk-title truncate text-sm text-zinc-50">{preview.entry.title}</p>
+              <p className="ui-num mt-0.5 text-[10px] text-zinc-400">
+                {preview.entry.indexLabel} · {preview.entry.categoryLabel}
+              </p>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

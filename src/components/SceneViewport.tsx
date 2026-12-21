@@ -9,7 +9,9 @@ import type {
   SceneRegistryEntry,
 } from '../types/scene';
 import { PlaybackDock } from './PlaybackDock';
+import { SceneSubtitle } from './SceneSubtitle';
 import { SettingsDrawer } from './SettingsDrawer';
+import { SceneCursor } from './viewport/SceneCursor';
 import { ViewportStatusOverlay } from './viewport/ViewportStatusOverlay';
 import { ViewportTopBar } from './viewport/ViewportTopBar';
 
@@ -25,6 +27,8 @@ interface SceneViewportProps {
 const FOCUS_IDLE_MS = 2600;
 /** 进入聚焦模式后底部提示停留时长 */
 const FOCUS_HINT_MS = 5200;
+/** 字幕显隐偏好（全局，跨场景保留） */
+const SUBTITLE_STORAGE_KEY = 'luminaria:subtitles-visible';
 
 export function SceneViewport({
   entry,
@@ -56,6 +60,25 @@ export function SceneViewport({
   const [focusMode, setFocusMode] = useState<boolean>(false);
   const [focusChromeVisible, setFocusChromeVisible] = useState<boolean>(true);
   const [focusHintVisible, setFocusHintVisible] = useState<boolean>(false);
+  const [pointerOverCanvas, setPointerOverCanvas] = useState<boolean>(false);
+  const [subtitlesVisible, setSubtitlesVisible] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SUBTITLE_STORAGE_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleSubtitles = useCallback(() => {
+    setSubtitlesVisible((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SUBTITLE_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // 隐私模式下 localStorage 不可用：仅本次会话生效
+      }
+      return next;
+    });
+  }, []);
   const focusModeRef = useRef(focusMode);
   focusModeRef.current = focusMode;
   const enteredFullscreenRef = useRef(false);
@@ -71,6 +94,7 @@ export function SceneViewport({
     setSettingsOpen(false);
     setHudHidden(false);
     setFocusMode(false);
+    setPointerOverCanvas(false);
   }, [entry, initialValues]);
 
   // 时间轴快照 → 配乐引擎：进度驱动段落能量，播放态驱动暂停淡出
@@ -171,6 +195,7 @@ export function SceneViewport({
     },
     onToggleAudio: toggleAudio,
     onToggleFocus: toggleFocus,
+    onToggleSubtitles: toggleSubtitles,
     onEscape: () => {
       if (focusModeRef.current) {
         exitFocus();
@@ -221,15 +246,30 @@ export function SceneViewport({
   };
 
   const showHud = !hudHidden && !focusMode;
-  const cursorHidden = focusMode && !focusChromeVisible;
+  const focusIdle = focusMode && !focusChromeVisible;
+  const customCursorActive = pointerOverCanvas && !focusIdle;
+  const cursorAccent = entry.palettes[0]?.swatch ?? '#fb7185';
 
   return (
     <div
       className="relative h-screen w-screen overflow-hidden bg-[#050308]"
-      style={cursorHidden ? { cursor: 'none' } : undefined}
+      style={focusIdle || customCursorActive ? { cursor: 'none' } : undefined}
     >
       {/* 与 React HUD 完全隔离的 WebGL 挂载容器 */}
-      <div ref={mountRef} className="absolute inset-0 h-full w-full" />
+      <div
+        ref={mountRef}
+        className="absolute inset-0 h-full w-full"
+        onPointerEnter={() => setPointerOverCanvas(true)}
+        onPointerMove={() => setPointerOverCanvas((previous) => (previous ? previous : true))}
+        onPointerLeave={() => setPointerOverCanvas(false)}
+      />
+
+      {/* 场景专属指针：只覆盖画布，HUD 控件仍使用系统光标 */}
+      <SceneCursor
+        variant={entry.cursor ?? 'ember'}
+        accent={cursorAccent}
+        active={customCursorActive}
+      />
 
       {/* 摄影式暗角：压低边缘、保留花心亮度，比纯黑背景更有空间层次 */}
       <div
@@ -298,8 +338,18 @@ export function SceneViewport({
 
       {/* 底部纯粹时间轴与圆形媒体播放控制栏 */}
       {showHud && (
-        <PlaybackDock host={host} focusMode={focusMode} onToggleFocus={toggleFocus} />
+        <PlaybackDock
+          host={host}
+          focusMode={focusMode}
+          settingsOpen={settingsOpen}
+          onToggleFocus={toggleFocus}
+          subtitlesVisible={subtitlesVisible}
+          onToggleSubtitles={toggleSubtitles}
+        />
       )}
+
+      {/* 画面字幕：当前幕名称（左下角，不挡内容；纯净预览与聚焦模式仍可显示，可用播放条开关或 C 键隐藏） */}
+      <SceneSubtitle host={host} visible={subtitlesVisible} focusMode={focusMode} />
 
       {/* 聚焦模式：随鼠标显隐的退出按钮 + 底部提示 */}
       {focusMode && (

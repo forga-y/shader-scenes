@@ -94,7 +94,7 @@ The peony scene is the reference implementation for the current pilot:
 - `src/scenes/peony-glow/config.ts` — palettes, params, camera presets,
   including the full-plant preset;
 - `src/registry/sceneDetails.ts` — peony statement and v2 prompt;
-- `docs/09-procedural-flower-quality-standard.md` — full visual quality checklist
+- `docs/guides/09-procedural-flower-quality-standard.md` — full visual quality checklist
   and current audit.
 
 Implemented in this pass:

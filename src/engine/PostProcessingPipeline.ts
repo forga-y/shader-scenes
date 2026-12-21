@@ -21,6 +21,19 @@ export class PostProcessingPipeline {
   private bloomPass: UnrealBloomPass | null = null;
   private gradePass: ShaderPass | null = null;
   private enabled = true;
+  /** 场景侧（旧版 three 语义）的泛光强度；写入 pass 时按 r187 合成公式换算。 */
+  private legacyBloomStrength = 0.78;
+
+  /**
+   * three r187 重写了 UnrealBloomPass 的合成：旧版是 alpha 调制的加色叠加，
+   * 实际增益约为 `3·strength²`（与 radius 无关）；新版改为预乘加色并乘 3 做“兼容”，
+   * 增益变成 `3·strength`，只有 strength=1 时与旧版相等，低强度时明显更亮更晕。
+   * 各场景的泛光参数都按旧版观感调过，这里保持场景侧接口不变，写入时换算成等价强度
+   * `strength²`（实测 0.5→0.25、0.68→0.4624、0.78→0.6084 的亮度与旧版误差 <3%）。
+   */
+  private static toR187BloomStrength(legacyStrength: number): number {
+    return legacyStrength * legacyStrength;
+  }
 
   constructor(
     renderer: THREE.WebGLRenderer,
@@ -56,7 +69,7 @@ export class PostProcessingPipeline {
       // 高亮度阈值 (0.72) 确保仅花蕊、边缘散射与水珠高光触发柔和光晕
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, width), Math.max(1, height)),
-        0.78,
+        PostProcessingPipeline.toR187BloomStrength(this.legacyBloomStrength),
         0.62,
         0.72,
       );
@@ -77,7 +90,10 @@ export class PostProcessingPipeline {
       this.enabled = config.enabled;
     }
     if (!this.bloomPass) return;
-    if (config.strength !== undefined) this.bloomPass.strength = config.strength;
+    if (config.strength !== undefined) {
+      this.legacyBloomStrength = config.strength;
+      this.bloomPass.strength = PostProcessingPipeline.toR187BloomStrength(config.strength);
+    }
     if (config.radius !== undefined) this.bloomPass.radius = config.radius;
     if (config.threshold !== undefined) this.bloomPass.threshold = config.threshold;
     this.bloomPass.enabled = this.enabled;

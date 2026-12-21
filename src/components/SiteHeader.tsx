@@ -1,21 +1,19 @@
-import { Download, Loader2, Volume2, VolumeX } from 'lucide-react';
-import { useAmbientAudio } from '../audio/AmbientAudioProvider';
 import { routeHref } from '../routing';
 
 interface SiteHeaderProps {
   current: 'home' | 'detail' | 'studio';
-  onDownloadZip: () => void;
-  isExporting: boolean;
 }
 
 /**
  * 全站路由型顶栏：作品与工程说明是两个稳定的页面目的地，
  * 不再依赖首页内的分区滚动，保证任意页面都能快速切换上下文。
+ *
+ * v7.9：这里只保留站点级导航。配乐 / 音量与源码 ZIP 是**场景内**操作：
+ * 配乐静音在视口底部播放条（曲目切换在视口顶栏展签），源码 ZIP 在视口右上工具条；
+ * 首页 / 详情页 / 工程说明页 / 404 不出现这两个按钮，配乐也不会在这些页面发声。
  */
-export function SiteHeader({ current, onDownloadZip, isExporting }: SiteHeaderProps) {
+export function SiteHeader({ current }: SiteHeaderProps) {
   const isWorkPage = current !== 'studio';
-  const { enabled: audioEnabled, supported: audioSupported, toggle: onToggleAudio } =
-    useAmbientAudio();
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/8 bg-[#050408]/90 backdrop-blur-md">
@@ -69,44 +67,8 @@ export function SiteHeader({ current, onDownloadZip, isExporting }: SiteHeaderPr
           </a>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {audioSupported && (
-            <button
-              type="button"
-              onClick={onToggleAudio}
-              aria-label={audioEnabled ? '关闭配乐' : '开启配乐'}
-              aria-pressed={audioEnabled}
-              title={audioEnabled ? '关闭配乐' : '开启配乐'}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
-                audioEnabled
-                  ? 'border-rose-500/45 bg-rose-600/15 text-rose-100'
-                  : 'border-white/12 bg-white/4 text-zinc-200 hover:border-white/25 hover:bg-white/8'
-              }`}
-            >
-              {audioEnabled ? (
-                <Volume2 className="h-3.5 w-3.5" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
-              )}
-              <span className="hidden md:inline">配乐</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onDownloadZip}
-            disabled={isExporting}
-            aria-label="导出完整工程源码 ZIP"
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-white/12 bg-white/4 px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/8 disabled:opacity-60"
-          >
-            {isExporting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Download className="h-3.5 w-3.5" />
-            )}
-            <span className="hidden sm:inline">{isExporting ? '打包中' : '源码 ZIP'}</span>
-          </button>
-        </div>
+        {/* 右侧留空：配乐与源码 ZIP 只在进入某个场景后的视口工具条里出现 */}
+        <div aria-hidden="true" className="hidden w-24 shrink-0 md:block" />
       </div>
     </header>
   );

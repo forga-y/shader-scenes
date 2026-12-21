@@ -21,6 +21,10 @@ import type { EffectLayer } from '../types';
  *
  * 支持镜像的材质需在片元里声明 `uMirrorY / uMirrorEnergy`（以及可选的 `uDepthFade`）
  * 并按世界 y 做渐隐——`effects/` 里的水面 / 光点 / 薄雾图层都遵守这个约定。
+ *
+ * 可选的水纹扰动（v7）：材质在**顶点着色器**里声明 `uMirrorY / uMirrorWobble / uMirrorTime`
+ * 并对世界坐标做水平位移（越深越宽），倒影才会读成"水里的影子"而不是一张贴图。
+ * 本体材质 `uMirrorWobble = 0` 时位移为零，行为不变。
  */
 
 export interface WaterMirrorSource {
@@ -44,6 +48,8 @@ export interface WaterMirrorOptions {
   energy?: number;
   /** 纵深压缩系数，1 = 物理正确；0.3–0.5 用于把倒影收进画幅，默认 1 */
   compress?: number;
+  /** 水纹扰动幅度（世界单位），默认 0 = 不扰动；需要材质支持 uMirrorWobble */
+  wobble?: number;
   name?: string;
 }
 
@@ -56,6 +62,7 @@ export function createWaterMirror(options: WaterMirrorOptions): WaterMirrorLayer
   const waterY = options.waterY;
   const compress = options.compress ?? 1;
   const energy = options.energy ?? 0.42;
+  const wobble = options.wobble ?? 0;
 
   const group = new THREE.Group();
   group.name = options.name ?? 'water-mirror';
@@ -64,6 +71,8 @@ export function createWaterMirror(options: WaterMirrorOptions): WaterMirrorLayer
 
   const ownedMaterials: THREE.Material[] = [];
   const energyUniforms: THREE.IUniform<number>[] = [];
+  // 所有克隆体共用同一个时间 uniform：update 只写一次
+  const wobbleTime: THREE.IUniform<number> = { value: 0 };
 
   for (const source of options.sources) {
     const cloned = source.material.clone();
@@ -75,6 +84,9 @@ export function createWaterMirror(options: WaterMirrorOptions): WaterMirrorLayer
         uMirrorEnergy: { value: energy },
         // 倒影不是"更远的物体"：关闭大气透视，否则镜像会被 depthFade 再压暗一次
         uDepthFade: { value: 0 },
+        // 只有当本体材质声明了这两个 uniform 时才覆盖（没声明的材质不受影响）
+        ...(shared.uMirrorWobble ? { uMirrorWobble: { value: wobble } } : {}),
+        ...(shared.uMirrorTime ? { uMirrorTime: wobbleTime } : {}),
       };
       const energyUniform = cloned.uniforms.uMirrorEnergy as THREE.IUniform<number> | undefined;
       if (energyUniform) energyUniforms.push(energyUniform);
@@ -95,8 +107,10 @@ export function createWaterMirror(options: WaterMirrorOptions): WaterMirrorLayer
 
   return {
     object: group,
-    update() {
-      // 能量 / 波前 / 时间 / 配色都通过共享 uniform 引用自动同步，无需逐帧写入
+    update({ elapsed }) {
+      // 能量 / 波前 / 配色都通过共享 uniform 引用自动同步，无需逐帧写入；
+      // 只有水纹扰动的时间是图层自己推进的（自由时间，不参与循环相位）
+      wobbleTime.value = elapsed;
     },
     setEnergy(value: number) {
       for (const uniform of energyUniforms) uniform.value = value;

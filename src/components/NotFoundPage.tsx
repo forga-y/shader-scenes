@@ -1,34 +1,24 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { routeHref } from '../routing';
 import { SiteHeader } from './SiteHeader';
 
-interface NotFoundPageProps {
-  onDownloadZip: () => void;
-  isExporting: boolean;
-}
-
-export function NotFoundPage({ onDownloadZip, isExporting }: NotFoundPageProps) {
+export function NotFoundPage() {
   return (
     <div className="min-h-screen bg-[#050408] text-zinc-100">
-      <SiteHeader current="home" onDownloadZip={onDownloadZip} isExporting={isExporting} />
+      <SiteHeader current="home" />
 
-      <main className="mx-auto flex max-w-[1280px] flex-col items-start px-5 pb-24 pt-24 sm:px-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-rose-300/80">
-          404 · Route Not Found
-        </p>
-        <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">
-          这件作品不存在
-        </h1>
-        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-zinc-400">
-          地址可能已被修改，或作品尚未注册。回到作品集，继续浏览当前可用的实时场景。
-        </p>
-        <a
-          href={routeHref.home}
-          className="mt-8 inline-flex h-11 items-center gap-2 rounded-lg bg-rose-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-rose-500"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          返回作品集
-        </a>
+      <main className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-[1600px] flex-col justify-center px-5 py-20 sm:px-8">
+        <p className="ui-eyebrow">404 · Route Not Found</p>
+        <h1 className="ui-cjk-title mt-6 text-[4rem] leading-none sm:text-[7rem]">这件作品不存在</h1>
+        <div className="mt-8 max-w-xl border-t border-white/10 pt-6">
+          <p className="text-sm leading-relaxed text-zinc-500">
+            地址可能已被修改，或作品尚未注册。回到作品集，继续浏览当前可用的实时场景。
+          </p>
+          <a href={routeHref.home} className="ui-primary mt-8">
+            返回作品集
+            <ArrowUpRight className="h-4 w-4" />
+          </a>
+        </div>
       </main>
     </div>
   );

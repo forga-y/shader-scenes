@@ -1,38 +1,58 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
+  ArrowRightToLine,
+  CaptionsOff,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   Repeat,
   RotateCcw,
+  Subtitles,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { useAmbientAudio } from '../audio/AmbientAudioProvider';
 import type { EngineHost } from '../engine/EngineHost';
 import type { TimelinePhase } from '../types/scene';
 import { clamp } from '../utils/math';
 
 interface PlaybackDockProps {
   host: EngineHost | null;
-  /** 是否处于聚焦模式（全屏 + 隐藏 HUD + 电影黑边） */
   focusMode: boolean;
+  settingsOpen: boolean;
   onToggleFocus: () => void;
+  subtitlesVisible: boolean;
+  onToggleSubtitles: () => void;
 }
 
 const PLAYBACK_RATES = [0.5, 1, 1.5, 2] as const;
 
 /**
- * 底部纯粹播放与时间轴控制条（Playback & Timeline Transport）：
- * 与右上角“参数设置面板”彻底解耦，仅保留时间轴进度条与圆形媒体播放控制组，
- * 高频进度更新通过 DOM Ref 直写，保证 60fps 渲染与零 React 抖动。
+ * 底部播放条：媒体播放器语汇，平板化的磨砂 HUD。
+ * 没有径向渐变、投影和 scale 按压反馈；状态只靠颜色与 1px 边界表达。
  */
-export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockProps) {
+export function PlaybackDock({
+  host,
+  focusMode,
+  settingsOpen,
+  onToggleFocus,
+  subtitlesVisible,
+  onToggleSubtitles,
+}: PlaybackDockProps) {
   const [isPlaying, setIsPlaying] = useState(true);
-  const [loop, setLoop] = useState(true);
+  const [loop, setLoop] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [duration, setDuration] = useState(12);
   const [phases, setPhases] = useState<TimelinePhase[]>([]);
-  const [activePhaseId, setActivePhaseId] = useState('');
-  const [activePhaseLabel, setActivePhaseLabel] = useState('主态演化');
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const {
+    enabled: audioEnabled,
+    supported: audioSupported,
+    toggle: toggleAudio,
+    volume,
+    setVolume,
+  } = useAmbientAudio();
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
@@ -41,13 +61,43 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
   const isScrubbingRef = useRef(false);
   const hostRef = useRef<EngineHost | null>(host);
   hostRef.current = host;
+  const volumeRef = useRef<HTMLDivElement | null>(null);
+  const volumeCloseTimerRef = useRef<number | null>(null);
+  const volumeDraggingRef = useRef(false);
+
+  const openVolume = () => {
+    if (volumeCloseTimerRef.current !== null) {
+      window.clearTimeout(volumeCloseTimerRef.current);
+      volumeCloseTimerRef.current = null;
+    }
+    setVolumeOpen(true);
+  };
+
+  const closeVolumeSoon = () => {
+    if (volumeDraggingRef.current) return;
+    if (volumeCloseTimerRef.current !== null) window.clearTimeout(volumeCloseTimerRef.current);
+    volumeCloseTimerRef.current = window.setTimeout(() => {
+      volumeCloseTimerRef.current = null;
+      setVolumeOpen(false);
+    }, 180);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (volumeCloseTimerRef.current !== null) window.clearTimeout(volumeCloseTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!host) return;
 
     return host.subscribeTimeline((snap) => {
       const pct = `${(snap.progress * 100).toFixed(3)}%`;
-      if (fillRef.current) fillRef.current.style.width = pct;
+      // 填充用整条轨道宽度的渐变 + clip-path 裁切：每个时刻位置的颜色固定，
+      // 不会因为进度条变长而把 rose→amber 的渐变压缩/拉伸。
+      if (fillRef.current) {
+        fillRef.current.style.clipPath = `inset(0 ${((1 - snap.progress) * 100).toFixed(3)}% 0 0)`;
+      }
       if (thumbRef.current) thumbRef.current.style.left = pct;
       if (timeTextRef.current) {
         timeTextRef.current.textContent = `${snap.currentTime.toFixed(1)}s / ${snap.duration.toFixed(0)}s`;
@@ -57,10 +107,6 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
       setLoop((prev) => (prev === snap.loop ? prev : snap.loop));
       setPlaybackRate((prev) => (prev === snap.playbackRate ? prev : snap.playbackRate));
       setDuration((prev) => (prev === snap.duration ? prev : snap.duration));
-      setActivePhaseId((prev) => (prev === snap.activePhaseId ? prev : snap.activePhaseId));
-      setActivePhaseLabel((prev) =>
-        prev === snap.activePhaseLabel ? prev : snap.activePhaseLabel,
-      );
       setPhases((prev) => (prev === snap.phases ? prev : snap.phases));
     });
   }, [host]);
@@ -74,9 +120,9 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
   };
 
   useEffect(() => {
-    const handlePointerMove = (e: PointerEvent) => {
+    const handlePointerMove = (event: PointerEvent) => {
       if (!isScrubbingRef.current) return;
-      seekAtClientX(e.clientX);
+      seekAtClientX(event.clientX);
     };
     const handlePointerUp = () => {
       isScrubbingRef.current = false;
@@ -92,34 +138,36 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
     };
   }, []);
 
-  const handleTrackPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
+  const handleTrackPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
     isScrubbingRef.current = true;
-    seekAtClientX(e.clientX);
+    seekAtClientX(event.clientX);
   };
 
   const handleCycleRate = () => {
     if (!host) return;
-    const idx = PLAYBACK_RATES.indexOf(playbackRate as (typeof PLAYBACK_RATES)[number]);
-    const nextRate = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
+    const index = PLAYBACK_RATES.indexOf(playbackRate as (typeof PLAYBACK_RATES)[number]);
+    const nextRate = PLAYBACK_RATES[(index + 1) % PLAYBACK_RATES.length];
     host.setPlaybackRate(nextRate);
   };
 
-  const circularBtnBase =
-    'inline-flex items-center justify-center rounded-full border border-white/14 text-zinc-100 shadow-[0_4px_14px_rgba(0,0,0,0.45)] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 active:scale-95 shrink-0';
+  const hudButton =
+    'inline-flex shrink-0 items-center justify-center rounded-full border border-white/12 text-zinc-300 transition-colors hover:border-white/25 hover:bg-white/6 hover:text-white';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-3 sm:px-6">
-      {/* 单行拉长影院级时间轴播放条：左侧播控 + 中间自适应长进度条 + 右侧循环/倍速/全屏 */}
-      <div className="pointer-events-auto flex w-full max-w-[920px] items-center gap-3 rounded-full border border-white/12 bg-[#0b0c13]/90 px-2.5 py-2 shadow-[0_16px_42px_rgba(0,0,0,0.62)] sm:gap-4 sm:px-3.5">
-        {/* 左侧核心播控：播放/暂停 + 重播 */}
-        <div className="flex items-center gap-1.5 shrink-0">
+    <div
+      className={`pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-3 transition-[padding] duration-300 sm:px-6 ${
+        settingsOpen ? 'lg:pr-[384px]' : ''
+      }`}
+    >
+      <div className="ui-hud pointer-events-auto flex w-full max-w-[900px] items-center gap-2.5 rounded-full px-3 py-2 sm:gap-3.5 sm:px-4">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             title={isPlaying ? '暂停动效 (Space)' : '播放动效 (Space)'}
             aria-label={isPlaying ? '暂停' : '播放'}
             onClick={() => host?.togglePlay()}
-            className={`${circularBtnBase} h-9 w-9 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.22),rgba(24,27,36,0.94))] hover:border-white/35 hover:scale-105`}
+            className={`${hudButton} h-9 w-9 border-white/20 bg-white/8 text-zinc-100`}
           >
             {isPlaying ? (
               <Pause className="h-3.5 w-3.5 fill-current" />
@@ -133,56 +181,13 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
             title="从 0.0s 重播开场"
             aria-label="重播"
             onClick={() => host?.restartTimeline()}
-            className={`${circularBtnBase} h-8 w-8 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.15),rgba(22,25,33,0.92))] hover:border-white/30 hover:scale-105`}
+            className={`${hudButton} hidden h-8 w-8 sm:inline-flex`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        {/* 中间弹性拉长进度条：单行分幕导航 + 60fps 进度轨道 + 时刻读数 */}
-        <div className="min-w-0 flex-1 px-0.5">
-          <div className="mb-1 flex items-center justify-between gap-2 text-[11px] leading-none">
-            {/* 小屏显示当前幕名称，桌面端展示完整四幕（无重复前缀） */}
-            <span className="font-medium text-rose-300 truncate sm:hidden">
-              {activePhaseLabel}
-            </span>
-
-            {phases.length > 0 && (
-              <div className="hidden sm:flex items-center gap-1.5 overflow-hidden text-zinc-500">
-                {phases.map((phase, idx) => {
-                  const isCurrent = phase.id === activePhaseId;
-                  return (
-                    <span key={phase.id} className="inline-flex items-center gap-1.5 shrink-0">
-                      {idx > 0 && (
-                        <span aria-hidden="true" className="text-zinc-600">
-                          ·
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => host?.seekTimelineProgress(phase.start + 0.001)}
-                        className={`transition-colors cursor-pointer whitespace-nowrap ${
-                          isCurrent
-                            ? 'font-semibold text-rose-300'
-                            : 'text-zinc-400 hover:text-zinc-100'
-                        }`}
-                      >
-                        {phase.label}
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-
-            <span
-              ref={timeTextRef}
-              className="font-mono text-[11px] tabular-nums text-zinc-400 whitespace-nowrap shrink-0 ml-auto"
-            >
-              0.0s / {duration.toFixed(0)}s
-            </span>
-          </div>
-
+        <div className="flex min-w-0 flex-1 items-center gap-3 px-0.5">
           <div
             ref={trackRef}
             role="slider"
@@ -191,46 +196,58 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
             aria-valuemax={duration}
             tabIndex={0}
             onPointerDown={handleTrackPointerDown}
-            className="group relative flex h-3.5 w-full items-center cursor-pointer select-none touch-none"
+            className="group relative flex h-4 min-w-0 flex-1 cursor-pointer select-none touch-none items-center"
           >
-            <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/16 transition-all group-hover:h-[5px]">
+            {/* 轨道与滑块共用同一个垂直中心：h-4 容器 items-center，滑块 top-1/2 */}
+            <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/12 transition-[height] duration-150 group-hover:h-[4px]">
               <div
                 ref={fillRef}
-                className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-300"
-                style={{ width: '0%' }}
+                className="absolute inset-0 rounded-full bg-gradient-to-r from-rose-400 via-rose-300 to-amber-200"
+                style={{ clipPath: 'inset(0 100% 0 0)' }}
               />
               {phases.slice(1).map((phase) => (
                 <span
                   key={phase.id}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 w-px bg-[#0b0c13]"
+                  className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-[#08080c]/90"
                   style={{ left: `${phase.start * 100}%` }}
                 />
               ))}
             </div>
             <div
               ref={thumbRef}
-              className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-rose-400 bg-white shadow transition-transform group-hover:scale-125"
+              className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-rose-300/90 bg-zinc-50 shadow-[0_0_6px_rgba(253,164,175,0.45)] transition-transform duration-150 group-hover:scale-110 group-active:scale-125"
               style={{ left: '0%' }}
             />
           </div>
+
+          <span
+            ref={timeTextRef}
+            className="ui-num hidden w-[84px] shrink-0 text-right text-[11px] leading-none text-zinc-400 sm:block"
+          >
+            0.0s / {duration.toFixed(0)}s
+          </span>
         </div>
 
-        {/* 右侧辅助控制：循环 + 倍速 + 全屏 */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            title={loop ? '循环播放中（点击切换为单次播放）' : '单次播放（点击开启循环）'}
+            title={
+              loop
+                ? '循环播放中（点击切换为单次播放）'
+                : '单次播放：演完停在最终效果（点击切换为循环播放）'
+            }
             aria-label={loop ? '循环播放' : '单次播放'}
             aria-pressed={loop}
             onClick={() => host?.setLoop(!loop)}
-            className={`${circularBtnBase} h-8 w-8 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.15),rgba(22,25,33,0.92))] hover:scale-105 ${
-              loop
-                ? 'border-rose-400/55 text-rose-200 hover:border-rose-300'
-                : 'text-zinc-400 hover:border-white/30 hover:text-zinc-100'
+            className={`${hudButton} h-8 gap-1.5 rounded-full px-2 sm:px-2.5 ${
+              loop ? 'border-rose-400/60 text-rose-200' : 'text-zinc-500'
             }`}
           >
-            <Repeat className="h-3.5 w-3.5" />
+            {loop ? <Repeat className="h-3.5 w-3.5" /> : <ArrowRightToLine className="h-3.5 w-3.5" />}
+            <span className="font-cn hidden text-[11px] font-medium leading-none tracking-[0.08em] sm:inline">
+              {loop ? '循环' : '单次'}
+            </span>
           </button>
 
           <button
@@ -238,9 +255,100 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
             title="切换播放倍速 (0.5x / 1x / 1.5x / 2x)"
             aria-label={`播放倍速 ${playbackRate}x`}
             onClick={handleCycleRate}
-            className={`${circularBtnBase} h-8 min-w-[36px] px-2 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.15),rgba(22,25,33,0.92))] font-mono text-[11px] font-semibold tabular-nums hover:border-white/30 hover:scale-105`}
+            className={`${hudButton} ui-num hidden h-8 min-w-[36px] px-2 text-[11px] font-semibold sm:inline-flex`}
           >
             {playbackRate}x
+          </button>
+
+          {audioSupported && (
+            <div
+              ref={volumeRef}
+              className="relative flex shrink-0 items-center"
+              onPointerEnter={openVolume}
+              onPointerLeave={closeVolumeSoon}
+              onFocusCapture={openVolume}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  closeVolumeSoon();
+                }
+              }}
+            >
+              <button
+                type="button"
+                title={
+                  audioEnabled
+                    ? `静音 (M) · 当前音量 ${Math.round(volume * 100)}%`
+                    : '取消静音 (M)'
+                }
+                aria-label={audioEnabled ? '静音' : '取消静音'}
+                aria-pressed={!audioEnabled}
+                aria-expanded={volumeOpen}
+                onClick={toggleAudio}
+                className={`${hudButton} h-8 w-8 ${audioEnabled ? 'text-zinc-200' : 'text-zinc-600'}`}
+              >
+                {audioEnabled && volume > 0 ? (
+                  <Volume2 className="h-3.5 w-3.5" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              {/* 竖向音量：弹出层自带 12px 桥接区，鼠标从按钮移到面板不会掉出 hover */}
+              <div
+                aria-hidden={!volumeOpen}
+                className={`absolute bottom-full left-1/2 z-10 -translate-x-1/2 pb-3 transition-all duration-200 ${
+                  volumeOpen
+                    ? 'pointer-events-auto translate-y-0 opacity-100'
+                    : 'pointer-events-none translate-y-1 opacity-0'
+                }`}
+              >
+                <div className="ui-hud flex h-[132px] w-11 flex-col items-center justify-center rounded-md py-2">
+                  <span className="ui-num text-[10px] text-zinc-400">
+                    {Math.round(volume * 100)}
+                  </span>
+                  <div className="relative mt-1 h-24 w-8">
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={volume}
+                      onChange={(event) => setVolume(parseFloat(event.target.value))}
+                      onPointerDown={() => {
+                        volumeDraggingRef.current = true;
+                        openVolume();
+                      }}
+                      onPointerUp={() => {
+                        volumeDraggingRef.current = false;
+                        closeVolumeSoon();
+                      }}
+                      onPointerCancel={() => {
+                        volumeDraggingRef.current = false;
+                      }}
+                      aria-label="配乐音量"
+                      className="studio-slider absolute left-1/2 top-1/2 w-24 -translate-x-1/2 -translate-y-1/2 -rotate-90 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            title={subtitlesVisible ? '隐藏字幕 (C)' : '显示字幕 (C)'}
+            aria-label={subtitlesVisible ? '隐藏字幕' : '显示字幕'}
+            aria-pressed={subtitlesVisible}
+            onClick={onToggleSubtitles}
+            className={`${hudButton} h-8 w-8 ${
+              subtitlesVisible ? 'border-amber-200/50 text-amber-100' : 'text-zinc-500'
+            }`}
+          >
+            {subtitlesVisible ? (
+              <Subtitles className="h-3.5 w-3.5" />
+            ) : (
+              <CaptionsOff className="h-3.5 w-3.5" />
+            )}
           </button>
 
           <button
@@ -249,9 +357,7 @@ export function PlaybackDock({ host, focusMode, onToggleFocus }: PlaybackDockPro
             aria-label={focusMode ? '退出聚焦模式' : '进入聚焦模式'}
             aria-pressed={focusMode}
             onClick={onToggleFocus}
-            className={`${circularBtnBase} h-8 w-8 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.15),rgba(22,25,33,0.92))] hover:border-white/30 hover:scale-105 ${
-              focusMode ? 'border-rose-400/55 text-rose-200' : ''
-            }`}
+            className={`${hudButton} h-8 w-8 ${focusMode ? 'border-rose-400/60 text-rose-200' : ''}`}
           >
             {focusMode ? (
               <Minimize2 className="h-3.5 w-3.5" />
