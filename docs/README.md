@@ -26,7 +26,7 @@
 | — | [`creative/particle-fountain.md`](creative/particle-fountain.md) | 《星屑琉璃瓶 · 倒出一片星海》故事与逐帧效果脚本 v2（30s 八幕：倒出与收回） |
 | — | [`creative/butterfly-starmap.md`](creative/butterfly-starmap.md) | 《霜蝶 · 翅上的星图》故事与逐帧效果脚本 v1（30s 八幕：翅纹变成路，路再把翅纹还回来） |
 | — | [`creative/fire-silver-bloom.md`](creative/fire-silver-bloom.md) | 《火树银花 · 灰烬里的春》故事与逐帧效果脚本 v1（30s 八幕：火把春天烧进疤里） |
-| — | [`creative/wind-maple.md`](creative/wind-maple.md) | 《风过枫林》故事与逐帧效果脚本 v1.1（30s 八幕：风把一树的红交给草地，光又把它读回天空） |
+| — | [`creative/wind-maple.md`](creative/wind-maple.md) | 《风过枫林》故事与逐帧效果脚本 v1.3（30s 八幕：风把一树的红交给草地，光又把它读回天空；悬停笔画采样） |
 
 ### architecture — 架构
 
@@ -63,7 +63,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的 A/B/C 档复用清单、wakeField / 草叶弧线 / rollOff / 薄膜色 / 离轴平面镜落地记录、生命周期与模块规范 |
+| — | [`gaussian-splat-lite.md`](research/gaussian-splat-lite.md) | Gaussian-Splat-Lite 研究：渲染管线/排序/格式/流式 LOD/WASM、wind-maple 源码复用、21 个示例的 A/B/C 档复用清单、wakeField / 草叶弧线 / rollOff / 薄膜色 / 离轴平面镜 / 指针笔刷采样落地记录、生命周期与模块规范 |
 
 ### scenes — 单作品记录
 
@@ -134,7 +134,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| 40 | [`40-wind-maple.md`](scenes/wind-maple/40-wind-maple.md) | 30s 八幕「风把一树的红交给草地，光又把它读回天空」：红枫 / 草面物理主体 + 统一风场、落叶、光柱、悬停尾迹（按创作母本 v1.1，参考 GSL wind-maple） |
+| 40 | [`40-wind-maple.md`](scenes/wind-maple/40-wind-maple.md) | 30s 八幕「风把一树的红交给草地，光又把它读回天空」：红枫 / 草面物理主体 + 统一风场、落叶、光柱、悬停尾迹（按创作母本 v1.3，逐段屏幕采样，参考 GSL wind-maple / storm-meadow） |
 
 ## 约定
 

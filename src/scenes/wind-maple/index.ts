@@ -190,8 +190,9 @@ export class WindMapleEffect implements SceneModule {
 
     const dom = context.renderer.domElement;
     const ray = new THREE.Vector3();
+    type StrokeHit = { x: number; z: number; distance: number; u: number; v: number };
     let lastHoverAt = 0;
-    let lastHit: ({ x: number; z: number; distance: number } & { u: number; v: number }) | null = null;
+    let lastHit: StrokeHit | null = null;
     let lastWakeAt = performance.now();
 
     // 屏幕坐标 → 地面命中点：沿视线步进求交，复用共享 floorY 地形
@@ -228,8 +229,23 @@ export class WindMapleEffect implements SceneModule {
       const now = performance.now();
       const hit = groundAt(u, v);
       if (hit && lastHit && now - lastHoverAt < 400) {
-        const firm = 0.34 + 0.66 * Math.min(1, 1000 * Math.hypot(u - (lastHit.u ?? u), v - (lastHit.v ?? v)) / Math.max(4, now - lastHoverAt));
-        wake.comb(lastHit, hit, firm);
+        // 参考 storm-meadow/hand.js：先在屏幕空间按 0.018 归一化步长插值，
+        // 再逐段打到地形，让笔画跟着山脊走；横向乘 aspect 保证步长等距。
+        const du = u - lastHit.u;
+        const dv = v - lastHit.v;
+        const travel = Math.hypot(du * context.camera.aspect, dv);
+        const speed = (1000 * travel) / Math.max(4, Math.min(80, now - lastHoverAt));
+        const firm = 0.34 + 0.66 * Math.min(1, speed / 0.85);
+        const steps = Math.max(1, Math.ceil(travel / 0.018));
+        let a: StrokeHit | null = lastHit;
+        for (let i = 1; i <= steps; i += 1) {
+          const su = lastHit.u + (du * i) / steps;
+          const sv = lastHit.v + (dv * i) / steps;
+          const sample = groundAt(su, sv);
+          const b: StrokeHit | null = sample ? { ...sample, u: su, v: sv } : null;
+          if (a && b) wake.comb(a, b, firm);
+          a = b;
+        }
       }
       if (hit) lastHit = { ...hit, u, v };
       if (!hit) lastHit = null;

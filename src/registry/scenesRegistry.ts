@@ -476,7 +476,7 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     category: 'botanical',
     categoryLabel: '程序化植物学',
     year: '2026',
-    techStack: ['Reference-ported Maple Subject', 'Shared Breeze Field', 'Display-Space Lighting', 'Instanced Leaves & Grass', 'UnrealBloom'],
+    techStack: ['Reference-ported Maple Subject', 'Shared Breeze Field', 'Hover Wake Field', 'Display-Space Lighting', 'Instanced Leaves & Grass'],
     coverImage: '/assets/images/effect_wind_maple_cover.jpg',
     cursor: 'petal',
     coverCaption: '红枫 · 草浪 · 落叶：颜色从枝头交给地面，再被光读回天空',
@@ -485,7 +485,7 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     highlights: [
       '直接移植参考 wind-maple 的树皮、抽枝、五裂叶、四层草与风场公式，两张真实素材图集复用',
       '可复用枫树主体：中脊 + 六主枝 + 二十一细枝、约 58,000 片五裂叶；枝梢先动、主干不动',
-      '同一份 256² breezeMap 贯穿草浪、树冠与落叶：波从右缘经草面传到树干，比树冠早一拍',
+      '同一份 256² breezeMap 贯穿草浪、树冠与落叶：波从右缘经草面传到树干，比树冠早一拍；悬停尾迹按屏幕距离插值逐段压过草面，快速掠过也不跳笔',
       '离枝叶来自同一组树冠锚点，数量守恒；飞行相位取整数圈，F0001 ≡ F1801',
       '参考显示域颜色经 ACES 逆映射进入线性管线：红叶、金草、雾天不被色调映射洗暗',
       '低角度斜阳与 11 条窄光柱：高潮时地上红点与空中叶带同框，红色被读回天空',

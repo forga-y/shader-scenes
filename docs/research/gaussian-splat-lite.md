@@ -292,7 +292,7 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 | 线性→显示的软滚降 `rollOff` | `water-simulation/display.js` | 直接落在 `src/subjects/objects/starBottle/index.ts` 的 `GLASS_FRAGMENT` | `min(c,0.85) + over/(over/0.15+1)`；比硬 clamp 更接近胶片高光，且和现有 `wmDisplay()` 的逆 ACES 互补（一个管光照反解，一个管最终亮部压缩） |
 | 薄膜干涉色 | `bubble-portals/bubble/filmColor.js` `thinFilm()` | `src/rendering/materials/createGlassVesselMaterial.ts` 或新 `thinFilm.ts` | 厚度随高度变薄 + 双正弦涡旋 + 折射角修正 `sqrt(facing²-1/1.769)`；可以做出真实肥皂泡/油膜边缘色，比彩虹渐变可靠 |
 | 按弧长分数播种的可逆光轨粒子 | `reveal/lightTrails.js` `emitSpecks()` + `trailModifier.js` | `src/rendering/trails/createParticleRibbonTrails.ts` 或新 `lightTrail.ts` | 出生时刻用 `curve.getPointAt(birth)`（弧长参数）而不是时间参数，正向/倒放采样同一批粒子；三层 core/inner/outer 辉光 + 头部光斑。闭环时间轴（Home/End 严格同帧）正好需要这种可逆播种 |
-| 手写指针笔刷采样节奏 | `paint/brushInput.js`、`storm-meadow/hand.js` | `src/components/viewport/SceneCursor.tsx` 的交互通道 | 3px 起笔阈值、按距离 6px 插值、指针捕获、屏幕→地面射线步进采样；现有 pointer 契约可以复用这套节奏而不新增全局监听 |
+| 手写指针笔刷采样节奏 | `paint/brushInput.js`、`storm-meadow/hand.js` | `src/scenes/wind-maple/index.ts` 的悬停尾迹采样 | 按距离插值、时间戳求力度、屏幕→地面逐段射线采样；已在 wind-maple 落地，不需要新增全局 pointer 契约 |
 
 ### 14.2 B 档：思路值得借，但必须按本项目管道重写
 
@@ -365,5 +365,12 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 - **UV 契约**：参考面片用 `repeat.x = -1 / offset.x = 1` 修正左右镜像；本项目是自定义 `sampler2D`，repeat/offset 不会自动生效，所以在片元里显式写 `u = 1 − ((worldX − centerX)/width + 0.5)`、`v = (centerZ − worldZ)/height + 0.5`。纹理保持 `NoColorSpace`（线性），由 `mirrorPool` 混进墨色基底后再走统一显示映射；镜外由 `inside` 门限归零，不拉伸边缘。
 - **取舍**：低强度（0.22）混入，不替换旧镜像克隆——旧克隆仍承担星枝的帧精确因果与锚点；捕获时隐藏它以免双重倒影。水面浮花 intentionally 不隐藏：它们本来就贴在水面，关闭反射后仍在，不是二次镜像。
 - **验证**：`npm run typecheck` / `npm run build` 通过；`plum-loopdiff.mjs` 的 `p0_vs_p1`、`p0999_vs_p1`、`p0_vs_p0` 均为 mean/max/changedPct = 0。同帧 1440×1080 截图：开场 0.05 反射贴合瓶与枝；高潮 0.767 反射开/关 mean 2.918、changed 6.79%，放大后未见浮花重复；与错误投影版相比 mean 5.261、changed 8.7%。调试探针与临时参数改动均已移除。
+
+### 14.9 指针笔刷采样节奏落地（2026-12-22）
+
+- **边界**：只落在 `src/scenes/wind-maple/index.ts` 的 `handlePointer()`，没有新建共享输入模块——当前只有一个真实消费者。wakeField 继续只接收 `comb(a, b, firm)` 的世界命中点；屏幕坐标、时间戳与相机 aspect 都属于场景编排。
+- **采样公式**：逐行取 `storm-meadow/hand.js` 的节奏，`du/dv` 为上一点到当前点的归一化屏幕位移，`travel = hypot(du * camera.aspect, dv)`，`speed = 1000*travel / max(4, min(80, dt))`，`firm = 0.34 + 0.66*min(1, speed/0.85)`，再按 `steps = ceil(travel/0.018)` 插值；每一段都重新做屏幕→地面射线求交，再交给 `wake.comb()`。
+- **未照搬部分**：`paint/brushInput.js` 的 3px 起笔阈值、指针捕获与拖拽状态属于「按住绘制」；本项目尾迹只订阅悬停 `pointermove`，主键拖拽归 `CameraController`，所以不抢指针、不存 `dragging`。
+- **验证**：`npm run typecheck` / `npm run build` 通过；`wm-loopdiff.mjs` 的 `p0_vs_p1`、`p0999_vs_p1` changedPct 均 0（max 0.3 来自真实时钟呼吸，不是时间轴漂移）。1440×1080 快速掠过 A/B（10 段 × 105px，间隔 8ms）在草面笔画带形成连续亮差带，笔画带相对对照区 +4/+3/+2 RGB；逐段 raycast 后快速笔画不再因单次命中间距过大而断笔。
 
 审查基线：上游 `main` = `f2e9f70`（v2.0.0），本地研究仓库 checkout = `36731fd`（v1.11.1）。A/B 项的源码路径以 `D:/tmp/gsl-main` worktree 为准；该 worktree 与 `research/` 一样是本地参考，不入库。
