@@ -111,7 +111,8 @@ const FRAGMENT = /* glsl */ `
     float raw = (spec * 1.9 + pow(ndh, 24.0) * 0.05 + pow(ndh, 9.0) * 0.03) * breakUp * pool * uLightEnergy;
     // 窄阈值几乎二值化：浪尖要么是亮金闪点，要么不亮（中低亮度暖色叠在蓝海上会发绿）
     float glint = smoothstep(0.4, 0.47, raw) * (1.0 - farT * 0.6);
-    col += uGlint * glint * 0.95;
+    // 高光色往暖白拉一点：纯暖金加法在 R 通道先饱和，剩下的 G 会把亮点染成黄绿
+    col += mix(uGlint, vec3(1.0), 0.3) * glint * 0.78;
 
     col = mix(col, mix(uHaze, uSkyReflect, 0.5), clamp(farT * 0.62, 0.0, 1.0));
     gl_FragColor = vec4(wmDisplay(col), 1.0);

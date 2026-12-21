@@ -1,6 +1,6 @@
 # 41 · 云隙 `cloud-rift`：风暴海岸草甸与云隙体积光
 
-> 30s / 60fps / 1800 帧 / 八幕不等长 / 首尾无缝闭环 · 创作母本 `docs/creative/cloud-rift.md` v1.0 · 实现记录 v1.0（2026-12-22）
+> 30s / 60fps / 1800 帧 / 八幕不等长 / 首尾无缝闭环 · 创作母本 `docs/creative/cloud-rift.md` v1.0 · 实现记录 v1.1（2026-12-22，新增「氛围调色」开关）
 
 ## 1. 这个作品回答什么
 
@@ -21,7 +21,8 @@
 | 效果 | `src/effects/atmosphere/riftBeam.ts` | 云隙体积光：5 条错开的光柱 ribbon，`setOrigin / setTarget / setEnergy / setNarrow` |
 | 效果 | `src/effects/atmosphere/coastSea.ts` | 远海：解析波浪 + 菲涅尔 + 光池内的破碎金色浪尖高光 |
 | 效果 | `src/effects/atmosphere/coastMist.ts` | 低空海雾 / 贴地薄雾（普通透明混合，受风偏移，光池内被照亮） |
-| 场景 | `src/scenes/cloud-rift/config.ts` | 4 套配色、5 个参数、3 个机位、取景框、默认配置 |
+| 场景 | `src/scenes/cloud-rift/config.ts` | 4 套配色、5 个 range 参数 + 1 个 `look` toggle、3 个机位、取景框、默认配置 |
+| 场景 | `src/scenes/cloud-rift/look.ts` | `CLOUD_RIFT_LOOKS`（natural / cinematic）+ `tintColor()` + `transformPalette()`：只换"胶片"不换内容 |
 | 场景 | `src/scenes/cloud-rift/choreography.ts` | 7 条包络 + 光落点扫掠路径 `LIGHT_PATH` + `evaluateCloudRift()` |
 | 场景 | `src/scenes/cloud-rift/cameraMove.ts` | 8 个连续镜头（无硬切）+ 呼吸 |
 | 场景 | `src/scenes/cloud-rift/index.ts` | `CloudRiftEffect`：编排、灯光、指针尾迹、cue、参数 / 配色 |
@@ -74,7 +75,7 @@
 
 - `PlaneGeometry(700, 336)` 绕 X 转 -90°，中心 z=-184（覆盖 z ∈ [-352, -16]），y = 海平面 -0.9，`renderOrder -2`。
 - 波浪：4 条斜向正弦（幅 0.4 / 0.28 / 0.17 / 0.1，相位 `ph, 2ph+1.3, 3ph+2.4, 4ph+0.7`）+ 两层噪声细纹求法线；`fres = (1-ndv)^4`；`farT = smoothstep(190, 340, dist)` 混向 `mix(haze, skyReflect, 0.5)·0.62`。
-- 浪尖高光：`raw = (spec·1.9 + ndh^24·0.05 + ndh^9·0.03) · breakUp · pool · lightEnergy`，`breakUp = smoothstep(0.5, 0.78, 三层噪声)`（第三层高频把连续镜面亮带打碎成点），`glint = smoothstep(0.40, 0.47, raw)·(1-farT·0.6)`，`col += uGlint·glint·0.95`。
+- 浪尖高光：`raw = (spec·1.9 + ndh^24·0.05 + ndh^9·0.03) · breakUp · pool · lightEnergy`，`breakUp = smoothstep(0.5, 0.78, 三层噪声)`（第三层高频把连续镜面亮带打碎成点），`glint = smoothstep(0.40, 0.47, raw)·(1-farT·0.6)`，`col += mix(uGlint, vec3(1.0), 0.3)·glint·0.78`（往暖白拉一点，且降系数：纯暖金加法在 R 先饱和，剩下的 G 会把亮点染成黄绿）。
 - 光池半径用 `frame.lightRadius·1.2`（比草甸宽）。
 
 ### 4.4 低空雾（`coastMist`）
@@ -107,14 +108,29 @@
 
 ### 5.3 场景级参数与配色
 
-- 参数：`wind / light / mist / wave / bloom`（默认 1 / 1 / 0.55 / 1 / 0.22；bloom 走 `setBloom({strength})`）。
-- 配色 4 套：`storm-front`（默认）、`after-rain`、`dusk-siege`、`snow-coming`；`applyPalette()` 同步主体、天幕、海、光、雾、灯、背景 / 雾 / 调色。
-- 灯光：`setLightingMood('abyssal-minimal')` + `HemisphereLight(hemiSky, hemiGround, 0.9)` + `DirectionalLight(fill, 0.35)` + `SpotLight(sun, 0 → 2.4·lightEnergy, angle 0.115)`，spot 位置随 `frame.lightOrigin`、目标随落点。
+- 参数：`wind / light / mist / wave / bloom`（默认 1 / 1 / 0.55 / 1 / 0.22；bloom 走 `setBloom({strength})`）+ `look`（toggle，默认 `true` = `cinematic`）。
+- 配色 4 套：`storm-front`（默认）、`after-rain`、`dusk-siege`、`snow-coming`；`applyPalette()` 先换基础配色再走 `applyLook()`，同步主体、天幕、海、光、雾、灯、背景 / 雾 / 调色。
+- 灯光：`setLightingMood('abyssal-minimal')` + `HemisphereLight(hemiSky, hemiGround, 0.9·hemiScale)` + `DirectionalLight(fill, 0.35·fillScale)` + `SpotLight(sun, 0 → 2.4·lightScale·lightEnergy, angle 0.115)`，spot 位置随 `frame.lightOrigin`、目标随落点。
 - 指针：`createWakeField({pivot:[0,6], shore:9})`，屏幕 → 地面射线步进 + 二分求交，`travel/0.018` 分段 `wake.comb()`；`groundAt` 在 `z < -23` 返回 null；悬停时 `wind += 0.08·boost`（900ms 真实时钟衰减），不改全局相位。
 - Cue：跨 0.2333 → `petal`，跨 0.3333 → `chime`，跨 0.6 → `dew`。
-- 雾 / 调色随帧：`setFog(haze, 0.0042 + mist·config.mist·0.0016)`、`vignette = 0.22 + 0.05·(1-light)`。
+- 雾 / 调色随帧：`setFog(haze, (0.0042 + mist·config.mist·0.0016)·fogScale)`、`vignette = look.grade.vignette + 0.05·(1-light)`。
 
-### 5.4 配乐（`scores.ts`）
+### 5.4 氛围调色开关（`look.ts`）
+
+「氛围感」与「视觉方向」分离：题材、主体、构图、运镜、时间轴因果、风 / 云 / 光 / 浪的运动属于**视觉方向层**，开关一概不动；影调分布、主色相集中度、光比、介质、后期属于**氛围层**，由 `look` 一次性切换。
+
+| 项 | `natural`（关，"写实风光"） | `cinematic`（开，默认，"胶片调色"） |
+| :--- | :--- | :--- |
+| 后期 grade | vignette 0.22 / contrast 0.07 / lift 0.018 / saturation 1.0 / chromatic 0 / shadow `#141c24` / highlight `#e8e2d4` | vignette 0.45 / grain 0.04 / contrast 0.20 / lift 0.056 / saturation 1.28 / chromatic 0.0012 / shadow `#0c2a38` / highlight `#ffe3ae` |
+| 泛光 / 曝光 | threshold 0.86 / strengthScale 1 / exposure 1.0 | threshold 0.58 / strengthScale 1.65 / exposure 0.98 |
+| 色板变换 | 逐项恒等 | 冷色槽 `tintColor(sat 1.55, gain 0.68, shift [0.86,1,1.08])` 压暗偏青；暖色槽 `sat 1.30, gain 1.0, shift [1.06,0.96,0.84]` 提纯偏金 |
+| 灯光 / 介质倍率 | 全 1 | hemi 0.5 / fill 0.3 / spot 1.3 / beam 1.2 / mist 0.85 / fog 1.9 —— 环境光压低，把云隙光柱与金色浪尖提成唯一亮部 |
+
+- `tintColor()` 在**显示域**做「按 luma 饱和拉伸 → 乘亮度 → 通道偏移」再编码回 `#rrggbb`：`natural` 时 sat/gain=1、shift=[1,1,1] 逐项恒等；`cinematic` 时确实改变色板（如 sky.zenith `#2f3c49 → #18293b`、grassDry `#8c825e → #555938`、sky.warm `#f2c98a → #ffc46e`），不是近似恒等。
+- `applyLook()` 是切换的唯一入口：`setParam('look', bool)` 与 `applyPalette(id)` 都调它，把 `transformPalette()` 结果写回所有图层、灯光、背景 / 雾 / 曝光 / 泛光 / 调色；`update()` 中的 spot / beam / mist / fog / vignette 均乘 `this.look` 的倍率，所以切换即时生效且不破坏后续帧求值。
+- 量化对照（`D:/tmp/img-stats.mjs`，480 宽）：同一帧 p=0.02 由 natural 的 meanLuma 0.19 / darkPct 22.7 / meanSat 0.339 / edge 0.0527 → cinematic 的 0.061 / 88.5 / 0.870 / 0.0156；p=0.6833 由 0.229 / 20.0 / 0.293 → 0.109 / 72.1 / 0.722，主色相集中到蓝青（61%）+ 暖金（7%），与《淤泥与天光》白莲（0.076 / 80 / 0.833）、《夜色红玫瑰》（0.157 / 40.4 / 0.808）同属"深暗部 + 单主色 + 低细节密度"的一路。
+
+### 5.5 配乐（`scores.ts`）
 
 `SCENE_PLAYLISTS['cloud-rift']` 两首，8 段 energy 与八幕对齐（0.2 / 0.42 / 0.56 / 0.72 / 0.88 / 1.0 / 0.6 / 0.24）：
 
@@ -138,16 +154,18 @@
 | 项目 | 结果 |
 | :--- | :--- |
 | `npm run typecheck` | 通过 |
-| `npm run build` | 通过（`cloud-rift` chunk 42.57 kB / gzip 16.35 kB） |
-| 闭环 `D:/tmp/cr-loopdiff.mjs`（键盘 Home / End 精确 0 / 1） | `p0_vs_p1` mean 0 / max 0 / changedPct 0；`p0_vs_p0` 同样为 0（已存首帧确认渲染正常） |
-| 同帧截图对照 | `D:/tmp/cr-shots2` → `cr-shots15` 共 14 轮，锚点 0.02 / 0.2333 / 0.3333 / 0.45 / 0.55 / 0.6 / 0.6833 / 0.7333 / 0.9 |
-| 竖屏 810×1440 | 云隙、光柱、海带、前景草四层同框，地平线约 62% 高度，无裁切 |
-| 封面 | `public/assets/images/effect_cloud_rift_cover.jpg`（p=0.6833，1440×1080，无 HUD） |
-| 降级路径 | `isSoftwareGl` → 草叶 detail 0.4、光带 3 条；`reducedMotion` → 风 ×0.55（代码路径，未单独截图） |
+| `npm run build` | 通过（`cloud-rift` chunk 45.98 kB / gzip 17.49 kB） |
+| 闭环 `D:/tmp/cr-loopdiff-look.mjs`（键盘 Home / End 精确 0 / 1，带中点 sanity 校验） | `cinematic` 与 `natural` 两种状态均 `p0_vs_p1` / `p0999_vs_p1` / `p0_vs_p0` mean 0 / max 0 / changedPct 0；中点对照 mean 21.5 / 24.5 确认进度条确实移动 |
+| 同帧截图对照 | `D:/tmp/cr-shots2` → `cr-shots15` 共 14 轮（v1.0 调参）；`cr-look2 / cr-look3 / cr-look4` 共 3 轮（look 调参，锚点 0.02 / 0.1333 / 0.2333 / 0.3333 / 0.45 / 0.55 / 0.6 / 0.6833 / 0.7333 / 0.8667） |
+| 氛围量化 | `D:/tmp/img-stats.mjs`：natural 帧与调色前基线同帧一致（0.02 meanLuma 0.19 / darkPct 22.7 / sat 0.339 vs 0.19 / 22.6 / 0.339）；cinematic 帧暗部 52–89%、meanSat 0.65–0.88、主色相集中蓝青 + 暖金 |
+| 开关与配色联动 | `cr-look.mjs` 两种状态四帧对照；`D:/tmp/cr-palettes/` 三套非默认配色（雨后初晴 / 暮色压境 / 薄雪将至）在 cinematic 下、暮色压境在 natural 下均已截图检查 |
+| 竖屏 810×1440 | 云隙、光柱、海带、前景草四层同框，地平线约 62% 高度，无裁切（`D:/tmp/cr-look4-portrait/`） |
+| 封面 | `public/assets/images/effect_cloud_rift_cover.jpg`（p=0.6833，1440×1080，无 HUD，新默认 cinematic） |
+| 降级路径 | `isSoftwareGl` → 草叶 detail 0.4、光带 3 条、无后期（软件 GL 冒烟截图 `D:/tmp/cr-swgl.jpg` + look 切换正常）；`reducedMotion` → 风 ×0.55（look 开关冒烟通过） |
 
 ### 已知不足（后续可打磨）
 
 - 云隙开口仍是"云被剪掉"的柔性轮廓，缺少体积云的内部层次与边缘翻卷；`storm-meadow` 的 7 层域扭曲积分（`docs/plan/README.md` P1 待办）接上后应替换。
 - 海面高光在小光池（p≈0.45，半径 7m）时较稀疏，只有零星闪点；可加一层极窄的镜面"金线"随波峰移动。
 - 草甸前景与中景的交界处仍能看出土壤底色（受光时偏褐），可再加密 B 层靠近 z≈4–6 的过渡带。
-- 4 套配色只做了色槽切换，`after-rain` / `dusk-siege` / `snow-coming` 未逐一截图验收。
+- 软件 GL 跳过后期管线（`PostProcessingPipeline` 在软件 GL 直出），因此 cinematic 的 grade / bloom 在降级路径不生效，仅色板与灯光倍率生效；opening p=0.02 在 cinematic 下 darkPct 88.5%，比《淤泥与天光》白莲（80%）更暗，如需更强开场可读性可微抬 `lift`。

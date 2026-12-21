@@ -180,6 +180,7 @@ export const CLOUD_RIFT_PARAMS: SceneParamSchema[] = [
   { type: 'range', key: 'mist', label: '雾浓度', min: 0, max: 1, step: 0.01, defaultValue: 0.55 },
   { type: 'range', key: 'wave', label: '浪高', min: 0.2, max: 1.6, step: 0.01, defaultValue: 1.0 },
   { type: 'range', key: 'bloom', label: '泛光强度', min: 0, max: 0.5, step: 0.01, defaultValue: 0.22 },
+  { type: 'toggle', key: 'look', label: '氛围调色', defaultValue: true },
 ];
 
 /** 默认机位：低机位（视高约 1.3m）望向远海，地平线在画面上部 */
@@ -227,6 +228,8 @@ export interface CloudRiftRuntimeConfig {
   mist: number;
   wave: number;
   bloom: number;
+  /** 氛围调色开关：true = cinematic（深暗部 + 单主色 + 强后期），false = natural（写实风光） */
+  look: boolean;
 }
 
 export const DEFAULT_CLOUD_RIFT_CONFIG: CloudRiftRuntimeConfig = {
@@ -235,6 +238,7 @@ export const DEFAULT_CLOUD_RIFT_CONFIG: CloudRiftRuntimeConfig = {
   mist: 0.55,
   wave: 1,
   bloom: 0.22,
+  look: true,
 };
 
 export function toCloudRiftScenePalettes(palettes: CloudRiftPaletteSpec[]): ScenePalette[] {

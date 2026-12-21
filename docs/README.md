@@ -28,7 +28,7 @@
 | — | [`creative/butterfly-starmap.md`](creative/butterfly-starmap.md) | 《霜蝶 · 翅上的星图》故事与逐帧效果脚本 v1（30s 八幕：翅纹变成路，路再把翅纹还回来） |
 | — | [`creative/fire-silver-bloom.md`](creative/fire-silver-bloom.md) | 《火树银花 · 灰烬里的春》故事与逐帧效果脚本 v1（30s 八幕：火把春天烧进疤里） |
 | — | [`creative/wind-maple.md`](creative/wind-maple.md) | 《风过枫林》故事与逐帧效果脚本 v1.3（30s 八幕：风把一树的红交给草地，光又把它读回天空；悬停笔画采样） |
-| — | [`creative/cloud-rift.md`](creative/cloud-rift.md) | 《云隙 · WHERE THE SKY BREATHES》故事与逐帧效果脚本 v1.0（30s 八幕：风先到 → 草浪 → 云隙 → 暖金光掠过沙丘 / 草尖 / 远海浪尖 → 云合拢；首尾无缝闭环） |
+| — | [`creative/cloud-rift.md`](creative/cloud-rift.md) | 《云隙 · WHERE THE SKY BREATHES》故事与逐帧效果脚本 v1.1（30s 八幕：风先到 → 草浪 → 云隙 → 暖金光掠过沙丘 / 草尖 / 远海浪尖 → 云合拢；首尾无缝闭环；增补氛围调色开关） |
 
 ### architecture — 架构
 
@@ -149,7 +149,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| 41 | [`41-cloud-rift.md`](scenes/cloud-rift/41-cloud-rift.md) | 30s 八幕「风经过大地，光曾来过，万物记住了那一瞬」：海岸草甸物理主体（沙丘-海岸-浅海地形 + 四层 11 万草叶）+ 风暴天幕 / 撕裂状云隙 / 5 条错开光柱 / 破碎金色浪尖 / 普通混合低空雾（按创作母本 v1.0；含"加法雾色经 ACES 偏绿"等 9 条踩坑） |
+| 41 | [`41-cloud-rift.md`](scenes/cloud-rift/41-cloud-rift.md) | 30s 八幕「风经过大地，光曾来过，万物记住了那一瞬」：海岸草甸物理主体（沙丘-海岸-浅海地形 + 四层 11 万草叶）+ 风暴天幕 / 撕裂状云隙 / 5 条错开光柱 / 破碎金色浪尖 / 普通混合低空雾 + `look` 氛围调色开关（cinematic 默认 / natural 写实，按创作母本 v1.1；含"加法雾色经 ACES 偏绿"等 9 条踩坑） |
 
 ## 约定
 

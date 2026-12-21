@@ -23,6 +23,7 @@ import type {
 } from '../../types/scene';
 import { createCloudRiftCameraMove } from './cameraMove';
 import { evaluateCloudRift } from './choreography';
+import { CLOUD_RIFT_LOOKS, transformPalette, type CloudRiftLook } from './look';
 import {
   CLOUD_RIFT_CAMERA_PRESETS,
   CLOUD_RIFT_PALETTES,
@@ -63,7 +64,10 @@ export class CloudRiftEffect implements SceneModule {
 
   private context: SceneContext | null = null;
   private config: CloudRiftRuntimeConfig = { ...DEFAULT_CLOUD_RIFT_CONFIG };
+  /** 基础配色（母本色槽）与按 look 变换后的实际色板 */
   private palette: CloudRiftPaletteSpec = CLOUD_RIFT_PALETTES[0];
+  private activePalette: CloudRiftPaletteSpec = CLOUD_RIFT_PALETTES[0];
+  private look: CloudRiftLook = CLOUD_RIFT_LOOKS.cinematic;
   private cameraMove: CameraMove = createCloudRiftCameraMove(4 / 3);
   private lastProgress = 0;
   private pointerBoostAt = -1e9;
@@ -83,7 +87,9 @@ export class CloudRiftEffect implements SceneModule {
 
   public async init(context: SceneContext): Promise<void> {
     this.context = context;
-    const palette = this.palette;
+    this.look = CLOUD_RIFT_LOOKS[this.config.look ? 'cinematic' : 'natural'];
+    const palette = transformPalette(this.palette, this.look);
+    this.activePalette = palette;
     const lowPower = context.isSoftwareGl;
     this.cameraMove = createCloudRiftCameraMove(context.camera.aspect);
 
@@ -136,13 +142,18 @@ export class CloudRiftEffect implements SceneModule {
     context.disposables.defer(() => mist.dispose());
 
     // ---- 灯光：冷天光 + 弱方向补光 + 云隙暖色聚光（随光束落点扫过沙丘） ----
-    const hemi = new THREE.HemisphereLight(palette.hemiSky, palette.hemiGround, lowPower ? 0.8 : 0.9);
+    const look = this.look;
+    const hemi = new THREE.HemisphereLight(
+      palette.hemiSky,
+      palette.hemiGround,
+      (lowPower ? 0.8 : 0.9) * look.hemiScale,
+    );
     hemi.name = 'coast-overcast-sky';
     this.hemi = hemi;
     context.scene.add(hemi);
     context.disposables.trackObject(hemi);
 
-    const fill = new THREE.DirectionalLight(palette.fill, lowPower ? 0.3 : 0.35);
+    const fill = new THREE.DirectionalLight(palette.fill, (lowPower ? 0.3 : 0.35) * look.fillScale);
     fill.name = 'coast-cold-fill';
     fill.position.set(-9, 16, 8);
     this.fill = fill;
@@ -239,24 +250,24 @@ export class CloudRiftEffect implements SceneModule {
 
     context.setBloom({
       enabled: true,
-      strength: this.config.bloom,
-      radius: 0.6,
-      threshold: 0.86,
+      strength: this.config.bloom * look.bloom.strengthScale,
+      radius: look.bloom.radius,
+      threshold: look.bloom.threshold,
     });
-    context.setExposure(1.0);
+    context.setExposure(look.exposure);
     context.setGrade({
-      vignette: 0.22,
-      grain: 0.03,
-      contrast: 0.07,
-      lift: 0.018,
-      saturation: 1.0,
-      shadowTint: palette.gradeShadow,
-      highlightTint: palette.gradeHighlight,
-      chromatic: 0,
+      vignette: look.grade.vignette,
+      grain: look.grade.grain,
+      contrast: look.grade.contrast,
+      lift: look.grade.lift,
+      saturation: look.grade.saturation,
+      shadowTint: look.grade.shadowTint,
+      highlightTint: look.grade.highlightTint,
+      chromatic: look.grade.chromatic,
       dither: 1,
     });
     context.setBackground(palette.sky.horizon);
-    context.setFog(palette.sky.haze, 0.0044);
+    context.setFog(palette.sky.haze, 0.0044 * look.fogScale);
 
     this.lastProgress = 0;
     this.pointerBoostAt = -1e9;
@@ -317,7 +328,7 @@ export class CloudRiftEffect implements SceneModule {
       this.spot.position.copy(frame.lightOrigin);
       this.spot.target.position.set(tx, ty, tz);
       this.spot.target.updateMatrixWorld();
-      this.spot.intensity = (context.isSoftwareGl ? 2.0 : 2.4) * lightEnergy;
+      this.spot.intensity = (context.isSoftwareGl ? 2.0 : 2.4) * this.look.lightScale * lightEnergy;
     }
 
     // 天幕：云隙张开 + 云后暖光
@@ -336,7 +347,7 @@ export class CloudRiftEffect implements SceneModule {
     // 体积光：能量随光包络，宽度随云隙收窄
     this.beam?.setOrigin(frame.lightOrigin);
     this.beam?.setTarget(this.tmpTarget.set(tx, ty, tz));
-    this.beam?.setEnergy(lightEnergy * (0.55 + 0.45 * frame.rift));
+    this.beam?.setEnergy(lightEnergy * (0.55 + 0.45 * frame.rift) * this.look.beamScale);
     this.beam?.setNarrow(frame.beamNarrow);
     this.beam?.update({ elapsed, progress, energy: 1, camera: context.camera });
 
@@ -346,12 +357,15 @@ export class CloudRiftEffect implements SceneModule {
     this.mist?.update({
       elapsed,
       progress,
-      energy: frame.mist * this.config.mist * 1.2,
+      energy: frame.mist * this.config.mist * 1.2 * this.look.mistScale,
       camera: context.camera,
     });
 
-    context.setFog(this.palette.sky.haze, 0.0042 + frame.mist * this.config.mist * 0.0016);
-    context.setGrade({ vignette: 0.22 + 0.05 * (1 - frame.light) });
+    context.setFog(
+      this.activePalette.sky.haze,
+      (0.0042 + frame.mist * this.config.mist * 0.0016) * this.look.fogScale,
+    );
+    context.setGrade({ vignette: this.look.grade.vignette + 0.05 * (1 - frame.light) });
 
     // 画面事件：只在连续正向播放跨锚点时触发一次
     const step = progress - this.lastProgress;
@@ -370,6 +384,12 @@ export class CloudRiftEffect implements SceneModule {
   }
 
   public setParam(key: string, value: SceneParamValue): void {
+    if (key === 'look') {
+      if (typeof value !== 'boolean' || value === this.config.look) return;
+      this.config.look = value;
+      this.applyLook();
+      return;
+    }
     if (typeof value !== 'number') return;
     switch (key) {
       case 'wind':
@@ -386,7 +406,7 @@ export class CloudRiftEffect implements SceneModule {
         break;
       case 'bloom':
         this.config.bloom = value;
-        this.context?.setBloom({ strength: value });
+        this.context?.setBloom({ strength: value * this.look.bloom.strengthScale });
         break;
       default:
         break;
@@ -397,6 +417,15 @@ export class CloudRiftEffect implements SceneModule {
     const found = CLOUD_RIFT_PALETTES.find((item) => item.id === paletteId);
     if (!found) return;
     this.palette = found;
+    this.applyLook();
+  }
+
+  /** 把当前配色按 look 变换后写进所有图层、灯光与后处理；时间轴 / 运镜 / 风不受影响 */
+  private applyLook(): void {
+    this.look = CLOUD_RIFT_LOOKS[this.config.look ? 'cinematic' : 'natural'];
+    const look = this.look;
+    const found = transformPalette(this.palette, look);
+    this.activePalette = found;
     this.meadow?.applyPalette(found.meadow);
     this.sky?.setPalette(found.sky);
     this.sea?.setPalette(found.sea);
@@ -405,14 +434,31 @@ export class CloudRiftEffect implements SceneModule {
     if (this.hemi) {
       this.hemi.color.set(found.hemiSky);
       this.hemi.groundColor.set(found.hemiGround);
+      this.hemi.intensity = (this.context?.isSoftwareGl ? 0.8 : 0.9) * look.hemiScale;
     }
-    if (this.fill) this.fill.color.set(found.fill);
+    if (this.fill) {
+      this.fill.color.set(found.fill);
+      this.fill.intensity = (this.context?.isSoftwareGl ? 0.3 : 0.35) * look.fillScale;
+    }
     if (this.spot) this.spot.color.set(found.meadow.sun);
     this.context?.setBackground(found.sky.horizon);
-    this.context?.setFog(found.sky.haze, 0.0044);
+    this.context?.setFog(found.sky.haze, 0.0044 * look.fogScale);
+    this.context?.setExposure(look.exposure);
+    this.context?.setBloom({
+      strength: this.config.bloom * look.bloom.strengthScale,
+      radius: look.bloom.radius,
+      threshold: look.bloom.threshold,
+    });
     this.context?.setGrade({
-      shadowTint: found.gradeShadow,
-      highlightTint: found.gradeHighlight,
+      vignette: look.grade.vignette,
+      grain: look.grade.grain,
+      contrast: look.grade.contrast,
+      lift: look.grade.lift,
+      saturation: look.grade.saturation,
+      shadowTint: look.grade.shadowTint,
+      highlightTint: look.grade.highlightTint,
+      chromatic: look.grade.chromatic,
+      dither: 1,
     });
   }
 
