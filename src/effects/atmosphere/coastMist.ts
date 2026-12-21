@@ -1,0 +1,134 @@
+import * as THREE from 'three';
+import { WIND_GLSL } from '../../subjects/flora/maple/shaders';
+import { displayColor } from '../../subjects/flora/shared/display';
+import { getTileNoiseTexture } from '../../subjects/flora/shared/tileNoise';
+import { getBreezeTexture } from '../../subjects/flora/shared/windField';
+import type { EffectLayer } from '../types';
+
+/**
+ * 低空海雾与贴地薄雾：一层贴着海岸与草甸的水平雾带（普通透明混合）。
+ *
+ * 远海一侧更浓、草甸一侧更薄，贴镜头处淡出；风把噪声域整体推向一侧
+ * （`uWindShift` 由场景按风包络给出，首尾为 0），光束穿过时在落点附近
+ * 被照亮并染上暖色。雾不会完全吞没地形，光走后雾仍在。
+ *
+ * 注意：不用加法混合——把中性灰雾色加到蓝海上再经 ACES 会偏绿；普通混合只
+ * 用雾色本身替换海面，色相稳定。
+ */
+const VERTEX = /* glsl */ `
+  varying vec3 vWorld;
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vWorld = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  uniform vec3 uLightColor;
+  uniform vec2 uLightTarget;
+  uniform float uLightEnergy;
+  uniform float uLightRadius;
+  uniform float uPhase;
+  uniform float uEnergy;
+  uniform float uDensity;
+  uniform vec2 uWindShift;
+  uniform sampler2D uNoiseMap;
+  varying vec3 vWorld;
+  ${WIND_GLSL}
+
+  void main() {
+    vec2 p = vWorld.xz * 0.024 + uWindShift + vec2(cos(uPhase), sin(uPhase)) * 0.055;
+    float n = texture2D(uNoiseMap, p).r * 0.55
+            + texture2D(uNoiseMap, p * 2.1 + vec2(3.7, 1.9)).g * 0.29
+            + texture2D(uNoiseMap, p * 4.3 - vec2(1.9, 4.1)).b * 0.16;
+    float mist = smoothstep(0.42, 0.86, n);
+
+    // 远海雾带更浓，草甸贴地薄雾更轻
+    float sea = smoothstep(-22.0, -38.0, vWorld.z) * (1.0 - smoothstep(90.0, 190.0, -vWorld.z)) * 0.62;
+    float land = smoothstep(-22.0, -13.0, vWorld.z) * 0.4;
+    float nearFade = smoothstep(2.5, 9.0, distance(cameraPosition, vWorld));
+
+    vec2 dl = vWorld.xz - uLightTarget;
+    float r2 = max(uLightRadius * uLightRadius, 1.0);
+    float pool = exp(-dot(dl, dl) / (r2 * 4.5)) * uLightEnergy;
+
+    vec3 display = mix(uColor, uLightColor, clamp(pool * 0.7, 0.0, 1.0)) * (0.72 + 0.5 * pool);
+    float alpha = mist * (sea + land) * uDensity * uEnergy * nearFade * (1.0 + 0.9 * pool);
+    gl_FragColor = vec4(wmDisplay(display), clamp(alpha, 0.0, 0.55));
+  }
+`;
+
+export interface CoastMistLayer extends EffectLayer<THREE.Mesh> {
+  setPalette(color: string, lightColor: string): void;
+  /** 风把雾推向一侧的噪声域偏移（首尾为 0） */
+  setWindShift(x: number, y: number): void;
+  setLight(target: readonly [number, number], energy: number, radius: number): void;
+}
+
+export interface CoastMistOptions {
+  color?: string;
+  lightColor?: string;
+  density?: number;
+  y?: number;
+  name?: string;
+}
+
+export function createCoastMist(options: CoastMistOptions = {}): CoastMistLayer {
+  const uniforms = {
+    uColor: { value: displayColor(options.color ?? '#a9b6bd') },
+    uLightColor: { value: displayColor(options.lightColor ?? '#f2c98a') },
+    uLightTarget: { value: new THREE.Vector2(0, -40) },
+    uLightEnergy: { value: 0 },
+    uLightRadius: { value: 8 },
+    uPhase: { value: 0 },
+    uEnergy: { value: 1 },
+    uDensity: { value: options.density ?? 0.34 },
+    uWindShift: { value: new THREE.Vector2(0, 0) },
+    uNoiseMap: { value: getTileNoiseTexture() },
+    uWindMap: { value: getBreezeTexture() },
+  };
+  const geometry = new THREE.PlaneGeometry(520, 320, 1, 1);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.NormalBlending,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = options.name ?? 'coast-mist';
+  mesh.position.set(0, options.y ?? 0.55, -120);
+  mesh.renderOrder = 3;
+  mesh.frustumCulled = false;
+
+  return {
+    object: mesh,
+    update(frame) {
+      uniforms.uPhase.value = frame.progress * Math.PI * 2 * 3;
+      uniforms.uEnergy.value = frame.energy ?? 1;
+    },
+    setPalette(color, lightColor) {
+      displayColor(color, uniforms.uColor.value);
+      displayColor(lightColor, uniforms.uLightColor.value);
+    },
+    setWindShift(x, y) {
+      uniforms.uWindShift.value.set(x, y);
+    },
+    setLight(target, energy, radius) {
+      uniforms.uLightTarget.value.set(target[0], target[1]);
+      uniforms.uLightEnergy.value = energy;
+      uniforms.uLightRadius.value = radius;
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}

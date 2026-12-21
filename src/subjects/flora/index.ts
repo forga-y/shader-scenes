@@ -16,3 +16,4 @@ export * from './tree';
 export * from './charredTree';
 export * from './maple';
 export * from './meadow';
+export * from './coastMeadow';

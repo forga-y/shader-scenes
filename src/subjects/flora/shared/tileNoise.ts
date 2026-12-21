@@ -69,3 +69,14 @@ export function createTileNoiseTexture(data: Uint8Array): THREE.DataTexture {
 export function cellsPer(length: number, cells = TILE_NOISE_CELLS): number {
   return 1 / (cells * length);
 }
+
+let sharedNoise: THREE.DataTexture | null = null;
+
+/**
+ * 共享噪声贴图单例（512² / 8 格基础倍频 / 4 倍频）：云层、海面、低空雾共用一张，
+ * 四通道是四组独立无缝噪声，按不同尺度与通道混合即可得到多尺度形态。
+ */
+export function getTileNoiseTexture(): THREE.DataTexture {
+  if (!sharedNoise) sharedNoise = createTileNoiseTexture(bakeTileNoise(512, 8, 4));
+  return sharedNoise;
+}

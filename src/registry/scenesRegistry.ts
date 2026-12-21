@@ -58,6 +58,12 @@ import {
   toWindMapleScenePalettes,
 } from '../scenes/wind-maple/config';
 import {
+  CLOUD_RIFT_CAMERA_PRESETS,
+  CLOUD_RIFT_PALETTES,
+  CLOUD_RIFT_PARAMS,
+  toCloudRiftScenePalettes,
+} from '../scenes/cloud-rift/config';
+import {
   WINGS_CAMERA_PRESETS,
   WINGS_PALETTES,
   WINGS_PARAMS,
@@ -500,6 +506,40 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     load: async () => {
       const mod = await import('../scenes/wind-maple');
       return mod.createWindMapleEffect();
+    },
+  },
+  {
+    id: 'cloud-rift',
+    indexLabel: '14',
+    title: '云隙 · 天光呼吸之处',
+    subtitle: 'Where the Sky Breathes',
+    category: 'shader',
+    categoryLabel: '天光、云隙与海岸',
+    year: '2026',
+    techStack: ['Coast Meadow Subject', 'Storm Sky & Cloud Rift', 'Volumetric Rift Beam', 'Spectral Ocean Glints', 'Hover Wake Field', 'Display-Space Lighting'],
+    // 封面取自该场景真实渲染帧（高潮 F1231，进度 0.6833）
+    coverImage: '/assets/images/effect_cloud_rift_cover.jpg',
+    cursor: 'wave',
+    coverCaption: '11 万片草叶 · 三层体积云与云隙 · 一线暖光掠过草甸与远海',
+    description:
+      '风暴来临前，风先于雨抵达海岸。草甸从远处开始伏倒，整片大地出现连续的波浪；低云向两侧错开一道窄缝，暖金色光穿过湿润空气，依次照亮雾、沙丘、草尖与远海的浪尖。光最终被重新合拢的云收回，世界回到湿冷的灰蓝，但草仍朝风的方向轻轻偏着——万物用姿态记住了那一瞬。',
+    highlights: [
+      '海岸草甸物理主体：沙丘 0–2.4m 向海下降成海岸线与浅海底，约 11 万片三节草叶分前景 / 中景 / 远景 / 沙丘外缘四层，叶尖枯金、逆光薄边、前景露珠只在受光时短暂高光',
+      '风是第一个角色：统一风向的风场带空间传播前沿，草浪由远及近约 3 秒扫过草甸，雾被推向一侧、海面波纹同步增强，不是全场同步摆动',
+      '云隙来自云体错开：三层体积云不同速度漂移，低层两片暗云向两侧退让露出暖金天空，云隙边缘叠暖色逆光轮廓，不是局部透明遮罩',
+      '一线体积光按进度扫掠：远海 → 海岸线 → 远处沙丘 → 中景草尖 → 近景露珠 → 转向远海，光池决定草叶高光、沙丘受光与浪尖金色反射',
+      '远海多尺度波浪 + 菲涅尔天空反射：浪尖高光由镜面项 × 光池 × 噪声破碎决定，随波峰移动、破碎、收缩，海面反射先于环境暗下',
+      '30 秒八幕无缝闭环：寂静之前 → 风的来信 → 天幕低垂 → 云隙初现 → 光经过大地 → 海的回应（高潮）→ 光的离去 → 风仍记得；F1801 ≡ F0001',
+      '四套配色（风暴前 / 雨后初晴 / 暮色压境 / 薄雪将至）与 5 个实时参数（风力 / 光强 / 雾浓度 / 浪高 / 泛光强度）',
+    ],
+    detail: SCENE_DETAILS['cloud-rift'],
+    palettes: toCloudRiftScenePalettes(CLOUD_RIFT_PALETTES),
+    defaultPaletteId: CLOUD_RIFT_PALETTES[0].id,
+    params: CLOUD_RIFT_PARAMS,
+    defaultCameraPresetId: CLOUD_RIFT_CAMERA_PRESETS[0].id,
+    load: async () => {
+      const mod = await import('../scenes/cloud-rift');
+      return mod.createCloudRiftEffect();
     },
   },
 ];

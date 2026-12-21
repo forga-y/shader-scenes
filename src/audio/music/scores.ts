@@ -115,6 +115,22 @@ const WIND_MAPLE_SECTIONS: MusicScore['sections'] = [
   { range: [0.875, 1.0], energy: 0.24 },
 ];
 
+/**
+ * 《云隙》八幕 30 秒闭环的段落能量（与母本 §5 八幕严格对齐，不等长）：
+ * 寂静最轻 → 风来信蓄力 → 天幕低垂累积 → 云隙初现打开 → 光经过大地推高 →
+ * 海的回应（高潮）到顶 → 光的离去回落 → 风仍记得归静。
+ */
+const CLOUD_RIFT_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.1333], energy: 0.2 },
+  { range: [0.1333, 0.2333], energy: 0.42 },
+  { range: [0.2333, 0.3333], energy: 0.56 },
+  { range: [0.3333, 0.4667], energy: 0.72 },
+  { range: [0.4667, 0.6], energy: 0.88 },
+  { range: [0.6, 0.7333], energy: 1.0 },
+  { range: [0.7333, 0.8667], energy: 0.6 },
+  { range: [0.8667, 1.0], energy: 0.24 },
+];
+
 const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
   'peony-glow': [
     {
@@ -731,6 +747,55 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
       space: 2.2,
       seed: 20261222,
       timbre: 'musicbox',
+    },
+  ],
+
+  'cloud-rift': [
+    {
+      id: 'cloud-rift',
+      title: '潮前 · D 小调低弦',
+      subtitle: 'D minor · 60 BPM',
+      bpm: 60,
+      beatsPerBar: 4,
+      rootMidi: 50,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节 4s，7.5 小节覆盖 30s；i9 – VImaj7 – IIImaj7 – iv7 的风暴前低弦
+      progression: [
+        { degree: 0, quality: 'min9', beats: 4 },
+        { degree: 5, quality: 'maj7', beats: 4 },
+        { degree: 2, quality: 'maj7', beats: 4 },
+        { degree: 3, quality: 'min7', beats: 4 },
+      ],
+      sections: CLOUD_RIFT_SECTIONS,
+      layers: { pad: 0.86, bass: 0.62, arp: 0.34, bell: 0.3, air: 0.28 },
+      arpPattern: [0, 1, 2, 4, 3, 2, 1, 0, 2, 4, 5, 4, 3, 2, 1, 0],
+      melody: [4, 5, 7, 6, 4, 2, 3, 0, 4, 7, 8, 7, 5, 4, 2, 0],
+      space: 3.0,
+      seed: 20261223,
+      timbre: 'strings',
+    },
+    {
+      id: 'cloud-rift-ray',
+      title: '一线光 · G 大调风琴',
+      subtitle: 'G major · 64 BPM',
+      bpm: 64,
+      beatsPerBar: 4,
+      rootMidi: 55,
+      scale: [0, 2, 4, 5, 7, 9, 11],
+      // 每小节 3.75s，8 小节 = 30s；I – V – vi – IV 的一线天光
+      progression: [
+        { degree: 0, quality: 'maj7', beats: 4 },
+        { degree: 4, quality: 'maj', beats: 4 },
+        { degree: 5, quality: 'min7', beats: 4 },
+        { degree: 3, quality: 'maj7', beats: 4 },
+      ],
+      sections: CLOUD_RIFT_SECTIONS,
+      layers: { pad: 0.8, bass: 0.5, arp: 0.54, bell: 0.52, air: 0.26 },
+      arpPattern: [0, 2, 4, 6, 4, 2, 1, 3, 5, 4, 2, 0, 2, 4, 3, 1],
+      melody: [4, 7, 9, 7, 5, 4, 2, 4, 7, 9, 11, 9, 7, 5, 4, 2],
+      space: 2.8,
+      seed: 20261224,
+      timbre: 'choir',
     },
   ],
 };
