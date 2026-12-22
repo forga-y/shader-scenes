@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COAST_SEA_LEVEL, coastHeight } from '../../subjects/flora/coastMeadow/geometry';
 import { WIND_GLSL } from '../../subjects/flora/maple/shaders';
 import { displayColor } from '../../subjects/flora/shared/display';
 import { getTileNoiseTexture } from '../../subjects/flora/shared/tileNoise';
@@ -28,6 +29,45 @@ export const DEFAULT_COAST_SEA_PALETTE: CoastSeaPalette = {
   haze: '#a9b6bd',
 };
 
+/**
+ * 地形高度查找表（x∈[-84,84], z∈[-62,44] → 世界 y），与地形 coastHeight 逐点一致。
+ * 海面着色器据此求真实水深（COAST_SEA_LEVEL - 地形高），浅水透明带严格贴合真实海岸交线，
+ * 即使地形外缘 coastMask 下沉导致水线偏离 shoreZ(x) 也不会出现错位亮块。
+ */
+const HEIGHT_X_MIN = -84;
+const HEIGHT_X_MAX = 84;
+const HEIGHT_Z_MIN = -62;
+const HEIGHT_Z_MAX = 44;
+// 只编码潮线附近的窄高度带（±0.3m），8-bit 单通道即可有 ~2mm 精度，线性过滤无跨字节断层
+const HEIGHT_Y_MIN = COAST_SEA_LEVEL - 0.3;
+const HEIGHT_Y_RANGE = 0.6;
+
+function createHeightLookupTexture(): THREE.DataTexture {
+  const width = 256;
+  const height = 192;
+  const data = new Uint8Array(width * height * 4);
+  for (let j = 0; j < height; j++) {
+    const z = HEIGHT_Z_MIN + ((j + 0.5) / height) * (HEIGHT_Z_MAX - HEIGHT_Z_MIN);
+    for (let i = 0; i < width; i++) {
+      const x = HEIGHT_X_MIN + ((i + 0.5) / width) * (HEIGHT_X_MAX - HEIGHT_X_MIN);
+      const encoded = Math.max(0, Math.min(1, (coastHeight(x, z) - HEIGHT_Y_MIN) / HEIGHT_Y_RANGE));
+      const byte = Math.round(encoded * 255);
+      const idx = (j * width + i) * 4;
+      data[idx] = byte;
+      data[idx + 1] = byte;
+      data[idx + 2] = byte;
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 const VERTEX = /* glsl */ `
   varying vec3 vWorld;
   void main() {
@@ -50,6 +90,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uPhase;
   uniform float uWave;
   uniform sampler2D uNoiseMap;
+  uniform sampler2D uHeightMap;
   varying vec3 vWorld;
   ${WIND_GLSL}
 
@@ -90,12 +131,23 @@ const FRAGMENT = /* glsl */ `
 
     float dist = length(vWorld - cameraPosition);
     float farT = smoothstep(190.0, 340.0, dist);
-    // 岸线随 x 蜿蜒（与 coastMeadow.shoreZ 同一公式），近岸浅水色带跟着海岸线走，不出现笔直亮带
-    float shoreLine = -21.0 + 2.6 * wmN2(vec2(vWorld.x * 0.045 + 4.1, 1.7)) + 1.0 * sin(vWorld.x * 0.11 + 0.6);
-    float shoreT = 1.0 - smoothstep(shoreLine - 25.0, shoreLine - 9.0, vWorld.z);
+    // 地形高度查找表 → 真实水深：浅水透明带严格贴合真实海岸交线（含外缘 coastMask 下沉区）
+    vec2 hUv = vec2(
+      (vWorld.x - ${HEIGHT_X_MIN.toFixed(1)}) / ${(HEIGHT_X_MAX - HEIGHT_X_MIN).toFixed(1)},
+      (vWorld.z - ${HEIGHT_Z_MIN.toFixed(1)}) / ${(HEIGHT_Z_MAX - HEIGHT_Z_MIN).toFixed(1)}
+    );
+    float terrainY = ${HEIGHT_Y_MIN.toFixed(3)} + texture2D(uHeightMap, clamp(hUv, 0.0, 1.0)).r * ${HEIGHT_Y_RANGE.toFixed(3)};
+    float shoreDist = ${COAST_SEA_LEVEL.toFixed(3)} - terrainY; // >0 表示水下深度（米），越接近 0 越靠岸
+    float shoreT = 1.0 - smoothstep(0.0, 0.25, shoreDist); // 靠岸浅、外海深
     vec3 base = mix(uDeep, uShallow, clamp(0.2 + 0.5 * fres + shoreT * 0.35, 0.0, 1.0));
     vec3 col = mix(base, uSkyReflect, clamp(fres * 1.15, 0.0, 1.0));
     col += uSkyReflect * smoothstep(0.35, 1.0, h0 * 0.5 + 0.5) * 0.045;
+    // 水线过渡：贴岸浅水带向湿沙/雾色靠拢，泡沫用噪声打碎成断续的细浪，不逐帧闪、不成笔直亮线。
+    float foamBreak = smoothstep(0.38, 0.72, texture2D(uNoiseMap, p * 0.35 + vec2(cos(ph), sin(ph)) * 0.05).r);
+    float waterline = 1.0 - smoothstep(0.0, 0.14, shoreDist);
+    col = mix(col, mix(uHaze, uShallow, 0.45), waterline * (0.16 + 0.16 * foamBreak));
+    float foamBand = smoothstep(0.015, 0.05, shoreDist) * (1.0 - smoothstep(0.05, 0.14, shoreDist));
+    col += vec3(0.05, 0.06, 0.06) * foamBand * foamBreak;
 
     // 云隙光：镜面高光 × 光池 × 高频破碎（细碎浪尖闪点，不是整片暖带）
     vec3 L = normalize(uLightDir);
@@ -150,11 +202,13 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
     uPhase: { value: 0 },
     uWave: { value: 1 },
     uNoiseMap: { value: getTileNoiseTexture() },
+    uHeightMap: { value: createHeightLookupTexture() },
     uWindMap: { value: getBreezeTexture() },
   };
-  // 远海：近边铺到 z=+50（覆盖草甸近端沉入水下的地形，杜绝草海之间的黑色空档），
-  // 远边到 z=-394（相机 far=400 之前）；宽度 760 覆盖斜角视野
-  const geometry = new THREE.PlaneGeometry(760, 444, 1, 1);
+  // 远海：以原点为中心铺 780×780（x,z ∈ [-390,390]），完全覆盖半径 330 的天幕球底盘，
+  // 任意拉远俯瞰都只看到海面渐隐进雾带，不会露出矩形近边或天幕球下半球灰盘；
+  // 同时覆盖草甸四周沉入水下的地形，杜绝草海之间的黑色空档。
+  const geometry = new THREE.PlaneGeometry(780, 780, 1, 1);
   geometry.rotateX(-Math.PI / 2);
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -165,8 +219,7 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = options.name ?? 'coast-sea';
-  // 中心 z=-172：几何 z 范围 [-394, +50]
-  mesh.position.set(0, 0, -172);
+  mesh.position.set(0, 0, 0);
   mesh.renderOrder = -2;
   mesh.frustumCulled = false;
 
@@ -197,6 +250,7 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
     dispose() {
       geometry.dispose();
       material.dispose();
+      uniforms.uHeightMap.value.dispose();
     },
   };
 }

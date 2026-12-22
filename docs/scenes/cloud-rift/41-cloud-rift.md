@@ -1,6 +1,6 @@
 # 41 · 云隙 `cloud-rift`：风暴海岸草甸与云隙体积光
 
-> 30s / 60fps / 1800 帧 / 八幕不等长 / 首尾无缝闭环 · 创作母本 `docs/creative/cloud-rift.md` v1.0 · 实现记录 v1.2（2026-12-22，新增「氛围调色」开关 + 真实感审查修正）
+> 30s / 60fps / 1800 帧 / 八幕不等长 / 首尾无缝闭环 · 创作母本 `docs/creative/cloud-rift.md` v1.0 · 实现记录 v1.4（2026-12-22，新增「氛围调色」开关 + 真实感审查修正 + 海边闪烁/水线精修 + 360° 孤岛全向草甸与拉远）
 
 ## 1. 这个作品回答什么
 
@@ -33,21 +33,27 @@
 
 ### 3.1 地形
 
-- `shoreZ(x)`：海岸线世界 z ≈ **-21**（±3.6 的噪声摆动）；`COAST_SEA_LEVEL = -0.9`。
-- `coastHeight(x, z)`：`d = z - shoreZ(x)`。`d < 0` 时向海下降（-0.9 → -3.5 的浅海底）；`d ≥ 0` 时 `rise = smoothstep(0, 20, d)` 抬到内陆基准 1.08m，叠**沙丘走廊** `dune`（两侧 `flank = smoothstep(2.5, 10, |x| + 3.5·noise)` 起沙丘，中间留出通向海面的草甸走廊）、**中景沙脊** `ridge`（z ∈ [-21, -15]）与细节噪声；再乘 `coastMask = (1-smoothstep(60,78,|x|))·(1-smoothstep(30,40,z))`，四边沉到海面下 1.6m——**下沉边缘放在视野之外**，任意机位看到的都是 `shoreZ` 决定的自然海岸线而非网格浮岛。
-- 地形网格：x ∈ [-84, 84]、z ∈ [-62, 44]、步长 0.75；`uv` 存世界 xz 供地表细节采样。
-- 地表：`MeshStandardMaterial({vertexColors, roughness 0.93, envMapIntensity 0.12})`；顶点色 `paintTerrain()` 按离岸距离 / 高度 / 噪声混 `soil / moss / sand / wetSand` 后 `pow(·, 2.2)`，沙滩带从 d<0.8m 扩到 **d<6m**；`onBeforeCompile` 注入 `COAST_SOIL_PATTERN`（低频斑块 + 细颗粒 + 卵石 + 近岸湿润压暗 0.22）与 `emissivemap_fragment` 的近岸自发光提亮 `vec3(0.038,0.037,0.033)·(1-smoothstep(0,0.9,vCoastY))`——低环境光下沙滩仍可读，不再退化成黑崖。`vCoastY` 存**高于海平面的米数**（`position.y + 0.9`），不是世界 y。
+- `shoreZ(x)`：**正面（-z）**海岸线世界 z ≈ **-21**（±3.6 的噪声摆动）；`COAST_SEA_LEVEL = -0.9`。
+- **四向统一岸线（v1.4）**：`coastDist(x,z)` 是「岛内有效距离」（>0 在岛、=0 岸线、<0 在海）——正面 `dFront = z - shoreZ(x)`（严格保持原构图），背面 `dBack = 31 + 2·noise - z`，两侧 `dLeft/dRight = ±53 ± 2.2·noise - x`；四条用多项式 `smin(a,b,k=6)` 圆角化，避免交汇折角。旧版矩形 `coastMask` 只在正面有真实岸线、其余三面是笔直下沉边，转到背面就是光秃硬切孤岛——v1.4 后四面都是蜿蜒自然岸 + 沙滩。
+- `coastHeight(x, z)`：`d = coastDist(x,z)`。`d < 0` 时向海下降（-0.9 → -3.5 的浅海底）；`d ≥ 0` 时 `rise = smoothstep(0, 20, d)` 抬到内陆基准 1.08m，叠**沙丘走廊** `dune`（两侧 `flank = smoothstep(2.5, 10, |x| + 3.5·noise)` 起沙丘，中间留出通向海面的草甸走廊）、**中景沙脊** `ridge`（z ∈ [-21, -15]）与细节噪声；不再乘 coastMask / 减 submerge，整个高度由四向 `d` 统一驱动。
+- 近岸高频细节压低：`detail = (0.06·noise2(x·0.55,z·0.55) + 0.03·noise2(x·1.9,z·1.8))·(0.25 + 0.75·shoreDetail)`，`shoreDetail = smoothstep(4,12,d)`——近岸 d<4m 只留 25% 高频，避免 1.9 倍频的 3m 波长把海岸线抖成锯齿。
+- 地形网格：x ∈ [-84, 84]、z ∈ [-62, 44]、步长 **0.5**（v1.3 从 0.75 加密，近岸交线更平顺）；`uv` 存世界 xz 供地表细节采样。
+- 地表：`MeshStandardMaterial({vertexColors, roughness 0.93, envMapIntensity 0.12})`；顶点色 `paintTerrain()` 按离岸距离 / 高度 / 噪声混 `soil / moss / sand / wetSand` 后 `pow(·, 2.2)`，沙滩带从 d<0.8m 扩到 **d<6m**；`onBeforeCompile` 注入 `COAST_SOIL_PATTERN`（低频斑块 + 细颗粒 + 卵石 + 近岸湿润压暗 0.22，**全部高频按 `fwidth` 屏幕空间像素足迹淡出**）与 `emissivemap_fragment` 的近岸自发光提亮 `vec3(0.038,0.037,0.033)·(1-smoothstep(0,0.9,vCoastY))`——低环境光下沙滩仍可读，不再退化成黑崖。`vCoastY` 存**高于海平面的米数**（`position.y + 0.9`），不是世界 y。`customProgramCacheKey` 随 shader 改动升到 `'coast-meadow-soil-v2'`。
+- **地表高频抗闪烁（v1.3）**：`chPx = max(fwidth(sp.x), fwidth(sp.y))`；细颗粒最高频 `sp·11.0 → sp·4.6`，按 `grainFade = 1-smoothstep(0.05,0.22, chPx·4.6)` 混向均值 0.5；卵石 `sp·6.3 → sp·3.1`，按 `pebbleFade = 1-smoothstep(0.04,0.18, chPx·3.1)` 淡出到 0。斜视近景一个像素跨多个噪声周期时收敛到均值，不再逐帧闪成密集暗点。
 
-### 3.2 草叶（四层约 11 万片）
+### 3.2 草叶（六层约 23 万片；四向覆盖整座孤岛）
 
 | 层 | 数量 | 范围 | 说明 |
 | :--- | :--- | :--- | :--- |
 | A 前景 | 12,000 × detail | x∈[-11,11]，z∈[3.8,13.6] | 镜头脚下 `x²+(z-14)²<1.6` 留空；部分带露珠（dew 0.2） |
 | B 中景 | 46,000 × detail | x∈[-26,26]，z∈[-11,5.5] | 草浪主舞台 |
-| C 远景 | 34,000 × detail | x∈[-40,40]，z∈[-20,-8] | 岸边一带 |
-| D 沙丘外缘 | 18,000 × detail | x=±[6,42]，z∈[-20,9] | 沙丘侧翼 |
+| C 远景 | 34,000 × detail | x∈[-40,40]，z∈[-20,-8] | 正面岸边一带 |
+| D 沙丘外缘 | 18,000 × detail | x=±[6,42]，z∈[-20,9] | 正面沙丘侧翼 |
+| E 背面草甸（v1.4） | 76,000 × detail | x∈[-48,48]，z∈[9,31] | 背面草浪，密度与正面相当，直达潮线 |
+| F 侧翼环草（v1.4） | 26,000 × detail | x=±[42,53]，z∈[-20,30] | 闭合 ±x 两侧与背角的草线 |
 
-- 每片 7 顶点 5 三角；`push()` 跳过 `y < seaLevel + 0.03` 的根（草根贴近潮线，不留一圈光秃的湿沙黑带）；`tone ∈ [0.74,1.14]`、`dry = rand²·0.85`。
+- 每片 7 顶点 5 三角；`push()` 跳过 `y < seaLevel + 0.015` 的根（草根贴近潮线，不留一圈光秃的湿沙黑带）；`tone ∈ [0.74,1.14]`、`dry = rand²·0.85`；实例包围球中心 (0,1,0)、半径 80 覆盖整岛。
+- A–D 只在正面 ±x≤42 / z≤13.6，转到背面/侧面就露出光秃裸坡；E/F 两层把草线闭合到四向岸线，任意 45° 方位都是连续草甸→沙滩→海（见 §6 第 12 条）。
 - 顶点着色：静止中心线向叶面朝向倾斜 + 弯弧，叶尖收窄；风前沿 `arrival = clamp((uFrontZ - aRoot.z)/8, 0, 1)`，`localWind = uWind·arrival`；`wmGrassBend(aRoot.xz, uPhase - (aRoot.z+30)·0.055, localWind, drive)`；wake 投影到风向 / 侧向叠加后 `curveXZ *= 1 - wakeFlat·0.92`；沿弧长积分（`curvature = |curve|·2.1`，`angle = min(curvature·arc, 1.46)` 之后直行）。
 - 片元着色：`col = vColor·uAmbient`（冷天光）；暖光池 `pool = exp(-d²/r²)·energy`，`col += vColor·uLightColor·pool·(0.35+1.1·tip)·0.75`；逆光薄边 `+= uLightColor·pow(vT,2.6)·pool·(0.5+0.5·(1-|vU|))·0.22`；露珠 `+= vec3(0.6,0.72,0.82)·dew·(0.05+0.5·pool)`；最后 `wmAerialDisplay` → `wmDisplay`。
 - `reducedMotion` 时 `wind × 0.55`；`detail` 由 `isSoftwareGl` 降到 0.4。
@@ -74,8 +80,9 @@
 
 ### 4.3 远海（`coastSea`）
 
-- `PlaneGeometry(760, 444)` 绕 X 转 -90°，中心 z=-172（覆盖 z ∈ [-394, +50]），y = 海平面 -0.9，`renderOrder -2`；**近边铺到 z=+50** 覆盖草甸四边沉入水下的地形，杜绝草海之间露出黑空档；侧边 `sideFade = 1-smoothstep(250,375,|x|)` 渐隐到雾色，斜角下不露矩形硬边。
-- 波浪：4 条斜向正弦（幅 0.4 / 0.28 / 0.17 / 0.1，相位 `ph, 2ph+1.3, 3ph+2.4, 4ph+0.7`）+ 两层噪声细纹求法线；`fres = (1-ndv)^4`；近岸浅水色带 `shoreLine` 用与 `coastMeadow.shoreZ()` 相同公式（`-21 + 2.6·wmN2(x·0.045+4.1,1.7) + sin(x·0.11+0.6)`）跟着蜿蜒海岸线走，不出现笔直亮带；`farT = smoothstep(190, 340, dist)` 混向 `mix(haze, skyReflect, 0.5)·0.62`。
+- `PlaneGeometry(780, 780)` 绕 X 转 -90°，中心原点（x,z ∈ [-390,390]），y = 海平面 -0.9，`renderOrder -2`（v1.4 从 760×444/z=-172 扩大）：**完全覆盖半径 330 的天幕球底盘**，拉远俯瞰也只看到海面渐隐进雾带，不露矩形近边或天幕球下半球灰盘；同时覆盖草甸四周沉入水下的地形，杜绝草海之间黑空档；侧边 `sideFade = 1-smoothstep(250,375,|x|)` 渐隐到雾色。
+- 波浪：4 条斜向正弦（幅 0.4 / 0.28 / 0.17 / 0.1，相位 `ph, 2ph+1.3, 3ph+2.4, 4ph+0.7`）+ 两层噪声细纹求法线；`fres = (1-ndv)^4`；近岸浅水色带由**地形高度查找表**驱动（v1.3）：256×192 DataTexture 编码 `coastHeight(x,z)` 在潮线 ±0.3m 的窄带（8-bit 单通道 ~2mm 精度），片元 `terrainY = -1.2 + tex.r·0.6`，`shoreDist = -0.9 - terrainY` 即真实水深，严格贴合四向岸线（含外缘下沉区），不会出现旧版 `shoreLine` 公式与地形不一致的亮楔；`farT = smoothstep(190, 340, dist)` 混向 `mix(haze, skyReflect, 0.5)·0.62`。
+- 水线（v1.3）：`waterline = 1-smoothstep(0,0.14,shoreDist)` 混向 `mix(haze,shallow,0.45)·(0.16+0.16·foamBreak)`（噪声打碎，不成笔直亮线）；`foamBand = smoothstep(0.015,0.05,shoreDist)·(1-smoothstep(0.05,0.14,shoreDist))`，极轻 `vec3(0.05,0.06,0.06)·foamBreak`。海面保持不透明（曾试浅水透明 alpha，斜掠角会露出天幕灰盘与亮缝，已回退）。
 - 浪尖高光：`raw = (spec·1.9 + ndh^24·0.05 + ndh^9·0.03) · breakUp · pool · lightEnergy`，`breakUp = smoothstep(0.5, 0.78, 三层噪声)`（第三层高频把连续镜面亮带打碎成点），`glint = smoothstep(0.40, 0.47, raw)·(1-farT·0.6)`，`col += mix(uGlint, vec3(1.0), 0.3)·glint·0.78`（往暖白拉一点，且降系数：纯暖金加法在 R 先饱和，剩下的 G 会把亮点染成黄绿）。
 - 光池半径用 `frame.lightRadius·1.2`（比草甸宽）。
 
@@ -109,6 +116,7 @@
 
 ### 5.3 场景级参数与配色
 
+- 机位与拉远：预设 `coast/low/seaward` 均为 `contain`；`CLOUD_RIFT_SUBJECT_FRAME.maxDistanceScale = 2.6`（v1.4，横竖屏同值）——基准 24m 允许拉到 ~62m 看全岛。默认 1.28 不变（其他场景零影响）；再远会超过 `camera.far=400`（天幕球 r=330 + 机位 100m）被裁出灰盘，故封顶 2.6。
 - 参数：`wind / light / mist / wave / bloom`（默认 1 / 1 / 0.55 / 1 / 0.22；bloom 走 `setBloom({strength})`）+ `look`（toggle，默认 `true` = `cinematic`）。
 - 配色 4 套：`storm-front`（默认）、`after-rain`、`dusk-siege`、`snow-coming`；`applyPalette()` 先换基础配色再走 `applyLook()`，同步主体、天幕、海、光、雾、灯、背景 / 雾 / 调色。
 - 灯光：`setLightingMood('abyssal-minimal')` + `HemisphereLight(hemiSky, hemiGround, 0.9·hemiScale)` + `DirectionalLight(fill, 0.35·fillScale)` + `SpotLight(sun, 0 → 2.4·lightScale·lightEnergy, angle 0.115)`，spot 位置随 `frame.lightOrigin`、目标随落点。
@@ -151,6 +159,8 @@
 9. **云隙位置与光轴脱节**：`uRiftQ`（天幕）与 `RIFT_DIRECTION`（体积光起点）必须由同一组方位 / 仰角推导；改成仰角 15.5°、偏右 8° 后光柱斜射，同时 `uRiftQ = (0.502, -3.571)`。
 10. **用户截图两处硬伤（v1.2 深度审查）**：① 草甸与海之间一块**浅灰白斜三角**（纯色无纹理的直线切边）；② 草甸右端一圈**黑色陡崖**。逐层隔离（`D:/tmp/cr-iso/`，临时 `window.__crAudit` 句柄隐藏单层，验证后已移除）定位：斜三角来自地形有限矩形边界 + 海面近边 z=-16 停在前方留下的空档；黑崖来自草线以下的裸露地形坡面在极低环境光下退化成黑。修法分四步：(a) 地形网格扩到 x∈[-84,84]/z∈[-62,44]，`coastMask` 下沉边缘移到视野外（|x| 60→78、z 30→40），海面近边延伸到 z=+50 覆盖水下地形；(b) 海面/雾面侧边 `sideFade` 渐隐到雾色，消除斜角矩形硬边；(c) 沙滩带 d<0.8m→d<6m、湿沙色 `#2f2e29→#4a4a43`、`chWet` 压暗 0.34→0.22、草根阈值 0.12→0.03；(d) 地表 `emissivemap_fragment` 给潮线上 0.9m 补 `vec3(0.038,0.037,0.033)` 自发光，暗调里沙滩仍可读。
 11. **云底等距竖条纹**：`q = ray.xz/max(ray.y, 0.055)` 在低仰角被钳住，q 沿竖向冻结、噪声被拉成等间距竖条（`preset-sea.jpg` 最明显）。钳制下限抬到 0.10（云隙在 ray.y≈0.267 不受影响），云淡出区间 `smoothstep(0.012,0.085)` → `smoothstep(0.02,0.14)`，让拉伸噪声在显形前溶进雾带；修复后 `fix_presetSea.jpg` 竖纹消失。
+12. **用户反馈「背面是死的、像孤岛、旋转到后面明显不合理」（v1.4 360° 审查）**：用 `D:/tmp/cr-orbit-exact.mjs`（每步精确 45°）拍 8 方位总览，确认旧版只有正面 ±x≤42 / z≤13.6 有草，其余三面是 `coastMask` 矩形下沉的裸坡 + 硬切边。修法：(a) `coastDist()` 用四条噪声岸线 + `smin` 圆角做四向统一岛形，正面 `shoreZ` 保持不动；(b) `coastHeight()` 去掉 coastMask/submerge，四向由 `d` 驱动(height 与岸线同一函数)；(c) `paintTerrain()` 的 `d` 从 `z-shoreZ(x)` 改成 `coastDist()`，沙滩/湿沙带四向都有；(d) 新增 E 背面草甸 76k + F 侧翼环草 26k，把草线闭合成整岛；(e) 拉远审查发现海面近边 z=+50 与天幕球下半球灰盘 → 海面扩到 780×780 中心原点，`maxDistanceScale=2.6` 封顶（更远会超 far=400 被裁）。前后对比：`D:/tmp/cr-360/exact1/`（改前，背面裸坡）→ `exact2/` → `final360/`（改后，8 方位连续草甸）；用户机位 `D:/tmp/cr-360/ua/userA.jpg` / `userB.jpg`，俯瞰 `D:/tmp/cr-360/zoom/safe_front.jpg` / `safe_back.jpg`。
+13. **水线亮楔（v1.3）**：海面旧 `shoreLine` 用 `wmN2`（fract hash）而地形 `shoreZ` 用 `noise2`（imul hash），两条岸线不一致 → 水色带与真实交线错位，斜角出现亮楔；且 `coastMask` 外缘下沉区岸线偏离 shoreZ。逐层隔离（隐藏 sea/terrain）定位后改为地形高度查找表驱动 `shoreDist`，亮楔消失。试过浅水透明 alpha 透出湿沙，但斜掠角露出天幕灰盘与亮缝，回退为不透明 + 噪声打碎的窄水线带。
 
 ## 7. 验收记录
 
@@ -166,6 +176,8 @@
 | 封面 | `public/assets/images/effect_cloud_rift_cover.jpg`（p=0.6833，1440×1080，无 HUD，新默认 cinematic） |
 | 降级路径 | `isSoftwareGl` → 草叶 detail 0.4、光带 3 条、无后期（软件 GL 冒烟截图 `D:/tmp/cr-swgl.jpg` + look 切换正常）；`reducedMotion` → 风 ×0.55（look 开关冒烟通过） |
 | 真实感审查（v1.2） | 用户截图两处硬伤已修：`D:/tmp/cr-orbit/orbit_final_user.jpg`（原问题机位）斜三角 / 黑崖 / 云底竖纹均消失；`D:/tmp/cr-iso/fix6_noSky.jpg` 沙滩可见、草→沙→海过渡自然；三预设机位 + 默认机位 `D:/tmp/cr-final/` 复核无穿帮；逐层隔离定位过程见 §6 第 10 条 |
+| 海边闪烁 / 水线（v1.3） | 固定机位近邻两帧沙滩区无密集暗点（`D:/tmp/cr-iso/flick_a_sand.png` / `flick_b_sand.png`）；高度查找表水线无亮楔；亮楔隔离与浅水透明回退见 §6 第 13 条 |
+| 360° 孤岛（v1.4） | `D:/tmp/cr-360/final360-sheet.png` 8 个精确 45° 方位全部连续草甸 + 自然沙滩入海、无裸坡 / 硬边；用户斜角机位 `D:/tmp/cr-360/ua/userA.jpg` / `userB.jpg` 通过；拉远 `D:/tmp/cr-360/zoom/safe_front.jpg` / `safe_back.jpg` 全岛可读、无灰盘 / 矩形边；改前对比 `exact1-sheet.png`，逐层定位见 §6 第 12 条 |
 
 ### 已知不足（后续可打磨）
 

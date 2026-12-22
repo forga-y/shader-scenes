@@ -28,14 +28,33 @@ export interface CoastBlade {
 /** 海平面高度（世界 y）；相机视高 1.3m 在草甸地面之上约 1.1m，海平面低于草甸使远海带足够宽 */
 export const COAST_SEA_LEVEL = -0.9;
 
-/** 海岸线位置（世界 z）：向海一侧为负，沿 x 轻微蜿蜒 */
+/** 正面海岸线位置（世界 z）：向海一侧为负，沿 x 轻微蜿蜒；360° 孤岛的 -z 岸，保持默认构图不动 */
 export function shoreZ(x: number): number {
   return -21 + 2.6 * noise2(x * 0.045 + 4.1, 1.7) + 1.0 * Math.sin(x * 0.11 + 0.6);
 }
 
-/** 海岸地形高度（世界 y，海平面 COAST_SEA_LEVEL）：向海下降成海岸线与浅海底，内陆为草甸与两翼沙丘 */
+/** 多项式 smooth-min：把四条岸线圆角化，避免交汇处出现折角 */
+function smin(a: number, b: number, k: number): number {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+
+/**
+ * 岛内有效距离（米）：>0 在岛上、=0 海岸线、<0 在海里，四向统一。
+ * -z 岸严格沿用 shoreZ(x)（正面构图不变）；+z 与 ±x 三面给一条同样蜿蜒的自然岸线，
+ * 让整座草甸成为四面环海、360° 都成立的孤岛，而不是正面有草、背面光秃的矩形坡。
+ */
+export function coastDist(x: number, z: number): number {
+  const dFront = z - shoreZ(x);
+  const dBack = 31 + 2.0 * noise2(x * 0.06 + 7.3, 5.1) - z;
+  const dLeft = x - (-53 + 2.2 * noise2(z * 0.07 + 2.9, 4.4));
+  const dRight = 53 + 2.2 * noise2(z * 0.07 + 9.1, 1.3) - x;
+  return smin(smin(dFront, dBack, 6), smin(dLeft, dRight, 6), 6);
+}
+
+/** 海岸地形高度（世界 y，海平面 COAST_SEA_LEVEL）：四向由 coastDist 统一驱动，岸线外平滑沉为浅海底 */
 export function coastHeight(x: number, z: number): number {
-  const d = z - shoreZ(x);
+  const d = coastDist(x, z);
   if (d < 0) {
     // 浅海：从海平面平滑沉到 -3.5m
     const t = sat(-d / 15);
@@ -51,13 +70,10 @@ export function coastHeight(x: number, z: number): number {
   const ridge = 0.3 * smoothstep(-8, -15, z) * (1 - smoothstep(-18, -21, z)) * (0.5 + 0.5 * noise2(x * 0.2 + 7, 2.2));
   const near = smoothstep(10, 1, z); // 近镜头一侧收一档，避免挡住前景草
   const land = 1.08 + dune * (1 - 0.3 * near) + ridge;
-  const detail = 0.06 * noise2(x * 0.55, z * 0.55) + 0.03 * noise2(x * 1.9, z * 1.8);
-  // 陆地四周平滑沉入海面以下：下沉边缘放在视野之外（|x| 60→78、近端 z 30→40），
-  // 这样任意机位看到的都是 shoreZ 决定的自然海岸线，而不是网格边界或浮岛坡。
-  // 边缘沉到海面下 1.6m（低于海面 plane，杜绝共面 z-fighting）。
-  const coastMask = (1 - smoothstep(60, 78, Math.abs(x))) * (1 - smoothstep(30, 40, z));
-  const submerge = (1 - coastMask) * 1.6;
-  return COAST_SEA_LEVEL + rise * (land + detail) * coastMask - submerge;
+  // 近岸（d<8m）压掉高频细节噪声，避免海岸线被 1.9 倍频的 3m 波长抖成锯齿
+  const shoreDetail = smoothstep(4, 12, d);
+  const detail = (0.06 * noise2(x * 0.55, z * 0.55) + 0.03 * noise2(x * 1.9, z * 1.8)) * (0.25 + 0.75 * shoreDetail);
+  return COAST_SEA_LEVEL + rise * (land + detail);
 }
 
 /** 地形法线（有限差分），写入 out 并返回 */
@@ -76,13 +92,13 @@ export function coastNormal(
   return out;
 }
 
-/** 地形网格：x ∈ [-84, 84]、z ∈ [-62, 44]，0.6m 格距；边缘沉在海面下，视野内只看到自然海岸线 */
+/** 地形网格：x ∈ [-84, 84]、z ∈ [-62, 44]，0.5m 格距；岛四周岸线外已沉到海面下，视野内只有自然海岸线 */
 export function buildCoastTerrainGeometry(): THREE.BufferGeometry {
   const x0 = -84;
   const x1 = 84;
   const z0 = -62;
   const z1 = 44;
-  const step = 0.75;
+  const step = 0.5;
   const cols = Math.round((x1 - x0) / step) + 1;
   const rows = Math.round((z1 - z0) / step) + 1;
   const positions = new Float32Array(cols * rows * 3);
@@ -132,8 +148,9 @@ export function buildCoastTerrainGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * 四层草叶：前景高草 1.2 万 / 中景密草 4.6 万 / 远景细密低草 3.4 万 /
- * 沙丘外缘短草 1.8 万，共约 11 万片；`detail` 为软件光栅降采样倍率。
+ * 六层草叶：前四层铺满面向云隙的正面草甸（约 11 万片），
+ * 第五层背面草甸 + 第六层侧翼环草补齐 360° 孤岛的其余三面，避免转到背面露出光秃裸坡；
+ * `detail` 为软件光栅降采样倍率。
  */
 export function buildCoastBlades(detail: number): CoastBlade[] {
   const blades: CoastBlade[] = [];
@@ -149,7 +166,7 @@ export function buildCoastBlades(detail: number): CoastBlade[] {
   ): void => {
     const y = coastHeight(x, z);
     // 草根贴近潮线：不留一圈光秃的黑湿沙带，草与海水之间过渡自然
-    if (y < COAST_SEA_LEVEL + 0.03) return;
+    if (y < COAST_SEA_LEVEL + 0.015) return;
     const a = rng.rand() * TAU;
     const dew = dewChance > 0 && rng.rand() < dewChance ? rng.between(0.48, 0.9) : 0;
     blades.push({
@@ -215,6 +232,29 @@ export function buildCoastBlades(detail: number): CoastBlade[] {
     push(rngD, x, z, h, [0.012, 0.022], [0.04, 0.26], [0.2, 0.7], 0);
   }
 
+  // ---- 背面草甸：+z 一侧（z 9→31）铺满，密度与正面相当，转到背光面仍有连续草浪直达潮线 ----
+  const rngE = createLcg(20261222 + 3319);
+  const countE = Math.round(76000 * detail);
+  for (let i = 0; i < countE; i += 1) {
+    const x = rngE.between(-48, 48);
+    const z = rngE.between(9, 31);
+    const patch = 0.62 + 0.38 * noise2(x * 0.4 + 6.2, z * 0.42 - 3.1);
+    const h = rngE.between(0.18, 0.44) * patch;
+    push(rngE, x, z, h, [0.009, 0.018], [0.05, 0.3], [0.2, 0.72], 0);
+  }
+
+  // ---- 侧翼与背角环草：|x| 42→52、z -20→30 的环岛外缘，闭合四向草线 ----
+  const rngF = createLcg(20261222 + 6547);
+  const countF = Math.round(26000 * detail);
+  for (let i = 0; i < countF; i += 1) {
+    const side = rngF.rand() < 0.5 ? -1 : 1;
+    const x = side * rngF.between(42, 53);
+    const z = rngF.between(-20, 30);
+    const patch = 0.8 + 0.4 * noise2(x * 0.5 + 2, z * 0.47);
+    const h = rngF.between(0.07, 0.2) * patch;
+    push(rngF, x, z, h, [0.012, 0.022], [0.04, 0.26], [0.2, 0.7], 0);
+  }
+
   return blades;
 }
 
@@ -259,6 +299,6 @@ export function buildCoastBladeGeometry(blades: CoastBlade[]): THREE.InstancedBu
   geometry.setAttribute('aDry', new THREE.InstancedBufferAttribute(drys, 1));
   geometry.setAttribute('aDew', new THREE.InstancedBufferAttribute(dews, 1));
   geometry.instanceCount = n;
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, -6), 64);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 80);
   return geometry;
 }

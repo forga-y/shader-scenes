@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { displayColor } from '../shared/display';
 import { getBreezeTexture } from '../shared/windField';
-import { COAST_SEA_LEVEL, coastHeight, buildCoastBlades, buildCoastBladeGeometry, buildCoastTerrainGeometry, shoreZ } from './geometry';
+import { COAST_SEA_LEVEL, coastDist, coastHeight, buildCoastBlades, buildCoastBladeGeometry, buildCoastTerrainGeometry, shoreZ } from './geometry';
 import { COAST_BLADE_FRAGMENT, COAST_BLADE_VERTEX, COAST_SOIL_HEAD, COAST_SOIL_PATTERN } from './shaders';
 
 /**
@@ -105,8 +105,7 @@ function paintTerrain(positions: Float32Array, palette: CoastMeadowPalette, out:
     const x = positions[i];
     const y = positions[i + 1];
     const z = positions[i + 2];
-    const shore = shoreZ(x);
-    const d = z - shore;
+    const d = coastDist(x, z);
     const above = y - COAST_SEA_LEVEL;
     const n1 = Math.sin(x * 0.35 + z * 0.31 + Math.sin(z * 0.23 + x * 0.11) * 1.7);
     const n2 = Math.sin(x * 1.13 - z * 1.07 + 2.3);
@@ -169,7 +168,7 @@ export function createCoastMeadowSubject(options: CoastMeadowOptions = {}): Coas
   totalEmissiveRadiance += vec3(0.038, 0.037, 0.033) * strandLight;`,
       );
   };
-  soilMaterial.customProgramCacheKey = () => 'coast-meadow-soil-v1';
+  soilMaterial.customProgramCacheKey = () => 'coast-meadow-soil-v2';
   const ground = new THREE.Mesh(groundGeometry, soilMaterial);
   ground.name = 'coast-terrain';
   object.add(ground);

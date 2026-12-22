@@ -143,12 +143,21 @@ export const COAST_SOIL_HEAD = /* glsl */ `
 /** 地表细节：低频斑块 + 细颗粒 + 近岸湿润压暗，避免规则纹理与重复感 */
 export const COAST_SOIL_PATTERN = /* glsl */ `
   vec2 sp = vCoastXZ;
+  // 屏幕空间像素足迹：世界坐标每像素跨多大，用来给高频噪声做反锯齿淡出
+  float chPx = max(fwidth(sp.x), fwidth(sp.y));
   float chBank = chNoise(sp * 0.23 + 3.1) * 0.62 + chNoise(sp * 0.71 - 1.7) * 0.38;
-  float chGrain = chNoise(sp * 3.7 + 9.2) * 0.6 + chNoise(sp * 11.0 - 4.3) * 0.4;
-  float chPebble = smoothstep(0.78, 0.92, chNoise(sp * 6.3 + 12.0));
+  // 细颗粒最高频从 11.0 降到 4.6（波长 0.22m），再按像素足迹淡出：
+  // 斜视近景一个像素跨多个噪声周期时收敛到均值 0.5，不再逐帧闪烁
+  float grainFine = chNoise(sp * 4.6 - 4.3);
+  float grainFade = 1.0 - smoothstep(0.05, 0.22, chPx * 4.6);
+  float chGrain = chNoise(sp * 1.9 + 9.2) * 0.55 + mix(0.5, grainFine, grainFade) * 0.45;
+  // 卵石同样降频 + 按像素足迹淡出到 0（不在远处留下随机暗点）
+  float pebbleRaw = chNoise(sp * 3.1 + 12.0);
+  float pebbleFade = 1.0 - smoothstep(0.04, 0.18, chPx * 3.1);
+  float chPebble = smoothstep(0.78, 0.92, pebbleRaw) * pebbleFade;
   float chWet = 1.0 - smoothstep(0.0, 0.34, vCoastY);
-  float chTone = (0.8 + 0.34 * chBank) * (0.88 + 0.2 * chGrain) * (1.0 - 0.2 * chPebble);
+  float chTone = (0.8 + 0.34 * chBank) * (0.88 + 0.2 * chGrain) * (1.0 - 0.12 * chPebble);
   // 湿润压暗只作用在潮线附近（vCoastY 已转为高于海平面的米数），不把整片低地压成黑崖
   diffuseColor.rgb *= chTone * (1.0 - chWet * 0.22);
-  diffuseColor.rgb += vec3(0.014, 0.015, 0.016) * chPebble * (1.0 - chWet);
+  diffuseColor.rgb += vec3(0.010, 0.011, 0.012) * chPebble * (1.0 - chWet);
 `;

@@ -353,7 +353,8 @@ export class CameraController {
       // 旧版 maxDistance=16 时，横屏拉到最远虎首只剩画面高度的 45%，
       // 竖屏又因为 fitDistance 更大而能拉到 21+，主体小得像一枚贴纸。
       // 1.28× 保留"退开看全景"的余量，又保证最远档主体仍占主体画面。
-      this.controls.maxDistance = distance * 1.28;
+      // 大场景（如四面环海的孤岛）可声明更大的拉远系数，便于俯瞰整体边界；默认 1.28 不变
+      this.controls.maxDistance = distance * (frame.maxDistanceScale ?? 1.28);
       this.controls.minDistance = Math.max(MIN_DISTANCE, distance * 0.3);
     } else {
       this.containMinDistance = 0;

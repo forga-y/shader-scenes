@@ -33,6 +33,8 @@ export interface SubjectFrame {
   halfHeight?: number;
   /** 取景留白系数，1 为紧贴边界，建议 1.03–1.15 */
   padding?: number;
+  /** 手动拉远上限 = 基准距离 × 该系数（默认 1.28）；大场景孤岛可调高以俯瞰全貌 */
+  maxDistanceScale?: number;
   /**
    * 竖屏（宽高比 < 1）专用取景；省略时与横屏共用同一框。
    *

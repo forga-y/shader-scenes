@@ -214,11 +214,15 @@ export const CLOUD_RIFT_SUBJECT_FRAME: SubjectFrame = {
   halfWidth: 11.5,
   halfHeight: 6.2,
   padding: 1.05,
+  // 孤岛宽约 106m：基准机位 24m，允许拉到 2.6× ≈ 62m 看全岛；
+  // 再远会超过相机 far=400（天幕球半径 330），被裁出灰盘。
+  maxDistanceScale: 2.6,
   portrait: {
     target: [0, 3.0, -10],
     halfWidth: 5.4,
     halfHeight: 7.4,
     padding: 1.05,
+    maxDistanceScale: 2.6,
   },
 };
 
