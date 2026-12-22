@@ -19,6 +19,8 @@ export interface CoastSeaPalette {
   skyReflect: string;
   glint: string;
   haze: string;
+  /** 与地形湿沙同源：贴岸海水压暗到此色，消除沙滩↔海面的高对比亮/硬边 */
+  wetSand: string;
 }
 
 export const DEFAULT_COAST_SEA_PALETTE: CoastSeaPalette = {
@@ -27,6 +29,7 @@ export const DEFAULT_COAST_SEA_PALETTE: CoastSeaPalette = {
   skyReflect: '#5a6a78',
   glint: '#f2c98a',
   haze: '#a9b6bd',
+  wetSand: '#2f2e29',
 };
 
 /**
@@ -43,8 +46,8 @@ const HEIGHT_Y_MIN = COAST_SEA_LEVEL - 0.3;
 const HEIGHT_Y_RANGE = 0.6;
 
 function createHeightLookupTexture(): THREE.DataTexture {
-  const width = 256;
-  const height = 192;
+  const width = 512;
+  const height = 384;
   const data = new Uint8Array(width * height * 4);
   for (let j = 0; j < height; j++) {
     const z = HEIGHT_Z_MIN + ((j + 0.5) / height) * (HEIGHT_Z_MAX - HEIGHT_Z_MIN);
@@ -83,10 +86,13 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uSkyReflect;
   uniform vec3 uGlint;
   uniform vec3 uHaze;
+  uniform vec3 uWetSand;
   uniform vec3 uLightDir;
   uniform vec2 uLightTarget;
   uniform float uLightEnergy;
   uniform float uLightRadius;
+  /** 常驻光廊强度 0..1：远海地平线 → 岸线 → 小岛的连续暖光，永不归零 */
+  uniform float uCorridor;
   uniform float uPhase;
   uniform float uWave;
   uniform sampler2D uNoiseMap;
@@ -138,25 +144,51 @@ const FRAGMENT = /* glsl */ `
     );
     float terrainY = ${HEIGHT_Y_MIN.toFixed(3)} + texture2D(uHeightMap, clamp(hUv, 0.0, 1.0)).r * ${HEIGHT_Y_RANGE.toFixed(3)};
     float shoreDist = ${COAST_SEA_LEVEL.toFixed(3)} - terrainY; // >0 表示水下深度（米），越接近 0 越靠岸
-    float shoreT = 1.0 - smoothstep(0.0, 0.25, shoreDist); // 靠岸浅、外海深
+    float shoreT = 1.0 - smoothstep(0.0, 0.5, shoreDist); // 靠岸浅、外海深
     vec3 base = mix(uDeep, uShallow, clamp(0.2 + 0.5 * fres + shoreT * 0.35, 0.0, 1.0));
-    vec3 col = mix(base, uSkyReflect, clamp(fres * 1.15, 0.0, 1.0));
+    vec3     col = mix(base, uSkyReflect, clamp(fres * 1.15, 0.0, 1.0));
     col += uSkyReflect * smoothstep(0.35, 1.0, h0 * 0.5 + 0.5) * 0.045;
-    // 水线过渡：贴岸浅水带向湿沙/雾色靠拢，泡沫用噪声打碎成断续的细浪，不逐帧闪、不成笔直亮线。
-    float foamBreak = smoothstep(0.38, 0.72, texture2D(uNoiseMap, p * 0.35 + vec2(cos(ph), sin(ph)) * 0.05).r);
-    float waterline = 1.0 - smoothstep(0.0, 0.14, shoreDist);
-    col = mix(col, mix(uHaze, uShallow, 0.45), waterline * (0.16 + 0.16 * foamBreak));
-    float foamBand = smoothstep(0.015, 0.05, shoreDist) * (1.0 - smoothstep(0.05, 0.14, shoreDist));
-    col += vec3(0.05, 0.06, 0.06) * foamBand * foamBreak;
+
+    // 常驻海面光廊：沿云隙方位从远海地平线一路接到岸线，让天边的暖光有一条可见的路走到小岛。
+    // 轴心从岸边 x≈1 缓慢偏到远海 x≈38（云隙偏右 8°），宽度随距离张开，侧视时不会断成细线；
+    // 两层噪声把光廊打碎成碎金。用 mix 而非加法：暖色加法叠蓝海经 ACES 会偏绿。
+    float farAxis = clamp((-p.y - 18.0) / 230.0, 0.0, 1.0);
+    float axisX = mix(1.0, 38.0, farAxis);
+    float axisW = mix(7.0, 19.0, farAxis);
+    float lateral = exp(-pow((p.x - axisX) / axisW, 2.0));
+    float along = smoothstep(-280.0, -230.0, p.y) * (1.0 - smoothstep(-28.0, -10.0, p.y));
+    float shard = texture2D(uNoiseMap, p * 0.06 + vec2(cos(ph), sin(ph)) * 0.04).r * 0.55
+                + texture2D(uNoiseMap, p * 0.017 - vec2(3.1, 1.7)).g * 0.45;
+    float sheen = lateral * along * (0.35 + 0.65 * smoothstep(0.28, 0.72, shard)) * uCorridor;
+    vec3 warmSheen = mix(uSkyReflect, uGlint, 0.75);
+    col = mix(col, warmSheen, clamp(sheen * 0.72, 0.0, 0.62));
+    // 水线：不做硬轮廓，改为「按真实水深渐显」的 alpha 过渡。
+    // 海面与地形在岸线处是两条独立着色、互相深度测试的几何体，只要存在对比差，
+    // 相机亚像素移动就会让 MSAA 覆盖翻转成一条闪烁的锯齿边（近共面处还会 z-fighting）。
+    // 让 alpha 从水深 0 平滑升到 1（0–0.32m），岸边像素海面几乎透明，露出其下方连续
+    // 的地形湿沙，硬轮廓被一条解析的渐变带替代；泡沫用静态噪声打碎，不随相位漂移。
+    float shoreAlpha = smoothstep(0.0, 0.32, shoreDist);
+    // 光池（提前到这里：浅水带也要跟地形一起受光，亮岸暗水会割裂）
+    vec2 d = p - uLightTarget;
+    float r2 = max(uLightRadius * uLightRadius, 1.0);
+    float pool = exp(-(d.x * d.x) / (r2 * 2.4) - (d.y * d.y) / (r2 * 0.9));
+    float shorePool = clamp(pool * uLightEnergy, 0.0, 1.0);
+    float foamBreak = smoothstep(0.38, 0.72, texture2D(uNoiseMap, p * 0.22).r);
+    vec3 shoreTone = mix(uWetSand, uShallow, 0.30 + 0.20 * fres + 0.08 * foamBreak);
+    // 光池扫过海岸时浅水/湿沙被染暖，与地形湿沙受光同向
+    shoreTone = mix(shoreTone, uGlint, shorePool * 0.36);
+    // 光廊上岸：浅水/湿沙也沾到同一股暖光，海天光路不会在潮线处断掉
+    shoreTone = mix(shoreTone, warmSheen, clamp(sheen * 0.6, 0.0, 0.48));
+    // 极轻的破碎泡沫线：只在最浅的一圈、用静态噪声打碎，不随时间漂移
+    float foam = smoothstep(0.0, 0.045, shoreDist) * (1.0 - smoothstep(0.045, 0.13, shoreDist)) * foamBreak;
+    shoreTone = mix(shoreTone, mix(uHaze, uSkyReflect, 0.5), foam * 0.22);
+    col = mix(col, shoreTone, (1.0 - smoothstep(0.0, 0.60, shoreDist)) * 0.85);
 
     // 云隙光：镜面高光 × 光池 × 高频破碎（细碎浪尖闪点，不是整片暖带）
     vec3 L = normalize(uLightDir);
     vec3 H = normalize(L + V);
     float ndh = max(dot(N, H), 0.0);
     float spec = pow(ndh, 70.0);
-    vec2 d = p - uLightTarget;
-    float r2 = max(uLightRadius * uLightRadius, 1.0);
-    float pool = exp(-(d.x * d.x) / (r2 * 2.4) - (d.y * d.y) / (r2 * 0.9));
     float sparkleA = texture2D(uNoiseMap, p * 0.19 + vec2(cos(ph * 3.0), sin(ph * 3.0)) * 0.09).b;
     float sparkleB = texture2D(uNoiseMap, p * 0.068 + vec2(sin(ph * 2.0 + 1.3), cos(ph * 2.0 + 1.3)) * 0.06).r;
     // 第三层高频噪声把浪脊上连续的镜面亮带打碎成点状闪点
@@ -172,7 +204,7 @@ const FRAGMENT = /* glsl */ `
     // 矩形海面侧边渐隐到雾色：斜角下不会看到硬直的平面边界
     float sideFade = 1.0 - smoothstep(250.0, 375.0, abs(vWorld.x));
     col = mix(mix(uHaze, uSkyReflect, 0.5), col, sideFade);
-    gl_FragColor = vec4(wmDisplay(col), 1.0);
+    gl_FragColor = vec4(wmDisplay(col), shoreAlpha);
   }
 `;
 
@@ -180,6 +212,8 @@ export interface CoastSeaLayer extends EffectLayer<THREE.Mesh> {
   setPalette(palette: Partial<CoastSeaPalette>): void;
   setLight(target: readonly [number, number], energy: number, radius: number): void;
   setLightDirection(direction: THREE.Vector3): void;
+  /** 常驻海面光廊强度（scene 由 afterglow 映射，全时 > 0） */
+  setCorridor(value: number): void;
   setWave(wave: number): void;
 }
 
@@ -195,10 +229,12 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
     uSkyReflect: { value: displayColor(palette.skyReflect) },
     uGlint: { value: displayColor(palette.glint) },
     uHaze: { value: displayColor(palette.haze) },
+    uWetSand: { value: displayColor(palette.wetSand) },
     uLightDir: { value: new THREE.Vector3(0.2, 0.9, -0.35).normalize() },
     uLightTarget: { value: new THREE.Vector2(0, -40) },
     uLightEnergy: { value: 0 },
     uLightRadius: { value: 8 },
+    uCorridor: { value: 0 },
     uPhase: { value: 0 },
     uWave: { value: 1 },
     uNoiseMap: { value: getTileNoiseTexture() },
@@ -215,12 +251,15 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     fog: false,
-    depthWrite: true,
+    transparent: true,
+    depthWrite: false,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = options.name ?? 'coast-sea';
   mesh.position.set(0, 0, 0);
-  mesh.renderOrder = -2;
+  // 透明海面在不透明地形（0）/ 草叶（1）之后绘制：岸线靠 alpha 渐显盖在水下地形上，
+  // 仍早于低空雾（3）与体积光（6），保持原有前后关系。
+  mesh.renderOrder = 2;
   mesh.frustumCulled = false;
 
   return {
@@ -235,6 +274,7 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
       displayColor(palette.skyReflect, uniforms.uSkyReflect.value);
       displayColor(palette.glint, uniforms.uGlint.value);
       displayColor(palette.haze, uniforms.uHaze.value);
+      displayColor(palette.wetSand, uniforms.uWetSand.value);
     },
     setLight(target, energy, radius) {
       uniforms.uLightTarget.value.set(target[0], target[1]);
@@ -243,6 +283,9 @@ export function createCoastSea(options: CoastSeaOptions = {}): CoastSeaLayer {
     },
     setLightDirection(direction) {
       uniforms.uLightDir.value.copy(direction).normalize();
+    },
+    setCorridor(value) {
+      uniforms.uCorridor.value = Math.max(0, Math.min(1, value));
     },
     setWave(wave) {
       uniforms.uWave.value = wave;

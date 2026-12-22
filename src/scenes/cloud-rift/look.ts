@@ -1,3 +1,4 @@
+import { tintDisplayColor } from '../../rendering/post/displayTint';
 import type { CloudRiftPaletteSpec } from './config';
 
 /**
@@ -91,29 +92,14 @@ export const CLOUD_RIFT_LOOKS: Record<CloudRiftLook['id'], CloudRiftLook> = {
 
 export const DEFAULT_CLOUD_RIFT_LOOK = 'cinematic' as const;
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-/** 显示域色板变换：按亮度做饱和拉伸 → 乘亮度 → 通道偏移（冷偏 / 暖偏），再编码回 #rrggbb */
+/** 显示域色板变换（公共原语见 `rendering/post/displayTint.ts`） */
 export function tintColor(
   hex: string,
   sat: number,
   gain: number,
   shift: readonly [number, number, number],
 ): string {
-  const h = hex.replace('#', '');
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
-  const n = parseInt(full, 16);
-  const r = ((n >> 16) & 255) / 255;
-  const g = ((n >> 8) & 255) / 255;
-  const b = (n & 255) / 255;
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const rr = clamp01((l + (r - l) * sat) * gain * shift[0]);
-  const gg = clamp01((l + (g - l) * sat) * gain * shift[1]);
-  const bb = clamp01((l + (b - l) * sat) * gain * shift[2]);
-  const to = (v: number): string => Math.round(v * 255).toString(16).padStart(2, '0');
-  return `#${to(rr)}${to(gg)}${to(bb)}`;
+  return tintDisplayColor(hex, sat, gain, shift);
 }
 
 /** 把一套配色按 look 变换成实际使用的色板（natural 时逐项恒等） */
@@ -137,6 +123,7 @@ export function transformPalette(spec: CloudRiftPaletteSpec, look: CloudRiftLook
       skyReflect: c(spec.sea.skyReflect),
       glint: w(spec.sea.glint),
       haze: c(spec.sea.haze),
+      wetSand: c(spec.meadow.wetSand),
     },
     meadow: {
       grassRoot: c(spec.meadow.grassRoot),

@@ -16,6 +16,12 @@ const DEFAULT_MAX_DISTANCE = 16;
 const DEFAULT_FOV = 42;
 /** 推近时允许的最小机位距离：需要容纳微距预设 + 运镜 dolly 0.82 */
 const MIN_DISTANCE = 1.8;
+/** 未声明 orbit 时的全局俯仰范围（极角，自 +Y 轴起算）：约 -39.6° … +81.4° */
+const DEFAULT_MIN_POLAR = 0.15;
+const DEFAULT_MAX_POLAR = Math.PI * 0.72;
+/** 手动环绕接管后注视点滑向主体中心的速率（1/s）与俯仰下限过渡时长（s） */
+const ORBIT_TARGET_RATE = 5;
+const ORBIT_FLOOR_RAMP = 2.6;
 
 /**
  * Manages PerspectiveCamera, OrbitControls, cinematic camera choreography,
@@ -44,6 +50,15 @@ export class CameraController {
   private manualCamera = false;
   private subjectFrame: SubjectFrame | null = null;
   private activePreset: CameraPreset | null = null;
+
+  // 手动环绕（subjectFrame.orbit）：绕主体中心旋转，俯仰只受固定上下限约束
+  private readonly orbitTarget = new THREE.Vector3();
+  private hasOrbit = false;
+  /** 接管瞬间的镜头俯仰（度）：注视点收敛后从它平滑过渡到环绕俯仰下限，避免第一帧跳变 */
+  private orbitEntryElevation = 0;
+  private orbitFloorBlend = 0;
+  /** 注视点是否已滑到主体中心；未收敛前沿用全局极角，避免缩放误抬相机 */
+  private orbitLimitsActive = false;
 
   // 基准机位（预设解析结果）的球坐标缓存：运镜在它之上叠加偏移
   private readonly basePos = new THREE.Vector3(0, 3.6, 7.6);
@@ -79,14 +94,20 @@ export class CameraController {
     this.controls.enablePan = false;
     this.controls.minDistance = MIN_DISTANCE;
     this.controls.maxDistance = DEFAULT_MAX_DISTANCE;
-    this.controls.maxPolarAngle = Math.PI * 0.72;
-    this.controls.minPolarAngle = 0.15;
+    this.controls.maxPolarAngle = DEFAULT_MAX_POLAR;
+    this.controls.minPolarAngle = DEFAULT_MIN_POLAR;
     this.controls.target.set(0, 0.35, 0);
 
     // 用户开始拖拽或滚轮缩放时，立即中止预设镜头动画，并停止自动运镜与重新取景
     this.onControlStart = () => {
       this.isTransitioning = false;
       this.userInteracting = true;
+      if (!this.manualCamera && this.hasOrbit) {
+        // 注视点滑向岛心期间不启用环绕俯仰约束：旧注视点算出的极角会被误判越界，
+        // OrbitControls 第一帧就把相机抬升。收敛后再以当时的真实俯仰作为过渡起点。
+        this.orbitLimitsActive = false;
+        this.orbitFloorBlend = 0;
+      }
       this.manualCamera = true;
       this.lastShotIndex = -1;
     };
@@ -102,6 +123,10 @@ export class CameraController {
   /** 由效果声明主体边界；未声明时保持旧的固定机位行为 */
   public setSubjectFrame(frame: SubjectFrame | null): void {
     this.subjectFrame = frame;
+    const orbit = frame?.orbit;
+    this.hasOrbit = Boolean(orbit);
+    if (orbit) this.orbitTarget.set(orbit.target[0], orbit.target[1], orbit.target[2]);
+    else this.resetOrbitLimits();
   }
 
   /** 由效果声明循环运镜；传 null 恢复原有的轻微呼吸漂移 */
@@ -131,6 +156,9 @@ export class CameraController {
     this.refreshBase();
     this.isTransitioning = false;
     this.manualCamera = false;
+    this.orbitFloorBlend = 0;
+    this.orbitLimitsActive = false;
+    this.resetOrbitLimits();
     this.camera.position.copy(this.basePos);
     this.controls.target.copy(this.baseTarget);
     this.applyFov(this.baseFov);
@@ -143,6 +171,9 @@ export class CameraController {
     this.activePreset = preset;
     this.refreshBase();
     this.manualCamera = false;
+    this.orbitFloorBlend = 0;
+    this.orbitLimitsActive = false;
+    this.resetOrbitLimits();
     this.isTransitioning = true;
     this.lastShotIndex = -1;
   }
@@ -239,6 +270,11 @@ export class CameraController {
       );
     }
 
+    if (this.manualCamera && this.hasOrbit) {
+      this.applyOrbitConstraint(delta);
+    } else {
+      this.resetOrbitLimits();
+    }
     this.controls.update();
     // 荷兰角：OrbitControls.update() 每帧会 lookAt 重置朝向，所以旋转必须在其后叠加
     if (Math.abs(this.roll) > 1e-5) {
@@ -312,6 +348,45 @@ export class CameraController {
     this.camera.fov = fov;
     this.lastAppliedFov = fov;
     this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * 手动环绕约束（每帧、在 OrbitControls.update() 之前调用）：
+   * 1. 注视点平滑滑到主体中心，相机绕主体中心做球面运动，而不是绕导演构图的落点；
+   * 2. 俯仰上下限恒定：滚轮缩放沿当前视线方向推拉，保持观察角度，不强行改成俯瞰；
+   * 3. 只有注视点收敛后才启用约束，且从当时的真实俯仰平滑过渡到下限。
+   */
+  private applyOrbitConstraint(delta: number): void {
+    const orbit = this.subjectFrame?.orbit;
+    if (!orbit) return;
+    const k = 1 - Math.exp(-ORBIT_TARGET_RATE * delta);
+    this.controls.target.lerp(this.orbitTarget, k);
+    const settled = this.controls.target.distanceToSquared(this.orbitTarget) < 0.04;
+    if (settled) this.controls.target.copy(this.orbitTarget);
+    if (!settled) {
+      // 过渡期沿用全局极角：此时按 orbitTarget 算极角会把默认低机位误判越界而抬升相机
+      this.resetOrbitLimits();
+      return;
+    }
+    if (!this.orbitLimitsActive) {
+      const dx = this.camera.position.x - this.orbitTarget.x;
+      const dz = this.camera.position.z - this.orbitTarget.z;
+      this.orbitEntryElevation = THREE.MathUtils.radToDeg(
+        Math.atan2(this.camera.position.y - this.orbitTarget.y, Math.hypot(dx, dz)),
+      );
+      this.orbitLimitsActive = true;
+    }
+    this.orbitFloorBlend = Math.min(1, this.orbitFloorBlend + delta * ORBIT_FLOOR_RAMP);
+    const blend = this.orbitFloorBlend * this.orbitFloorBlend * (3 - 2 * this.orbitFloorBlend);
+    const minElevation = THREE.MathUtils.lerp(this.orbitEntryElevation, orbit.minElevation, blend);
+    // OrbitControls 的极角自 +Y 轴起算：俯仰 e ↔ 极角 90° - e
+    this.controls.minPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(orbit.maxElevation);
+    this.controls.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(minElevation);
+  }
+
+  private resetOrbitLimits(): void {
+    this.controls.minPolarAngle = DEFAULT_MIN_POLAR;
+    this.controls.maxPolarAngle = DEFAULT_MAX_POLAR;
   }
 
   /** 重新解析当前预设，刷新基准机位与球坐标缓存 */

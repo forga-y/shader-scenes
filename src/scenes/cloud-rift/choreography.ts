@@ -39,22 +39,33 @@ export function riftEnvelope(p: number): number {
   return ramp(p, 0.325, 0.45) * (1 - ramp(p, 0.7, 0.83));
 }
 
-/** 云隙后方的暖金天空：9s 起在云后微亮，随云隙一起消退 */
+/**
+ * 云隙余辉：全时存在的暖光基底（0.16–1），11s 前微弱、24s 后慢慢收敛，
+ * 但**永不归零**——「光离去」带走的是主光，不是海里与天边的记忆。
+ * 它驱动海面光廊、雾中散射与地平线暖辉，是氛围感的空间与时间连续性来源。
+ */
+export function afterglowEnvelope(p: number): number {
+  return 0.16 + 0.84 * pulse(p, 0.28, 0.44, 0.72, 0.9);
+}
+
+/** 云隙后方的暖金天空：9s 起在云后微亮，主光退场后仍有 0.14 的余辉 */
 export function warmEnvelope(p: number): number {
-  return ramp(p, 0.285, 0.36) * (1 - ramp(p, 0.7, 0.84));
+  return 0.14 + 0.86 * ramp(p, 0.285, 0.36) * (1 - ramp(p, 0.7, 0.84));
 }
 
-/** 体积光能量：11s 第一束光，13s 成形，21s 起衰减，24.5s 完全消失 */
+/** 体积光能量：11s 第一束光，13s 成形，21s 起衰减；保留 0.18 的常驻弱光轴 */
 export function lightEnvelope(p: number): number {
-  return ramp(p, 0.36, 0.44) * (1 - ramp(p, 0.7, 0.82));
+  return 0.18 + 0.82 * ramp(p, 0.36, 0.44) * (1 - ramp(p, 0.7, 0.82));
 }
 
-/** 浪尖金色高光：12.5s 起微弱，18–22s 高潮，海面反射先于环境暗下 */
+/** 浪尖金色高光：12.5s 起微弱，18–22s 高潮；留 0.08 底噪让远海始终有零星碎金 */
 export function glintEnvelope(p: number): number {
   return (
-    ramp(p, 0.4, 0.5) *
-    (1 - ramp(p, 0.735, 0.8)) *
-    (0.72 + 0.4 * pulse(p, 0.57, 0.63, 0.71, 0.77))
+    0.08 +
+    0.92 *
+      ramp(p, 0.4, 0.5) *
+      (1 - ramp(p, 0.735, 0.8)) *
+      (0.72 + 0.4 * pulse(p, 0.57, 0.63, 0.71, 0.77))
   );
 }
 
@@ -128,6 +139,8 @@ export interface CloudRiftFrame {
   frontZ: number;
   rift: number;
   warm: number;
+  /** 常驻余辉（0.16–1）：驱动海面光廊 / 雾中散射 / 地平线暖辉 */
+  afterglow: number;
   light: number;
   glint: number;
   mist: number;
@@ -149,6 +162,7 @@ export function evaluateCloudRift(progress: number, windScale: number): CloudRif
     frontZ: frontEnvelope(progress),
     rift,
     warm: warmEnvelope(progress),
+    afterglow: afterglowEnvelope(progress),
     light: lightEnvelope(progress),
     glint: glintEnvelope(progress),
     mist: mistEnvelope(progress),

@@ -20,6 +20,7 @@ export const COAST_BLADE_VERTEX = /* glsl */ `
   uniform float uWind;
   uniform float uPhase;
   uniform float uFrontZ;
+  uniform float uPixelHeight;
   uniform vec3 uGrassRoot;
   uniform vec3 uGrassTip;
   uniform vec3 uGrassDry;
@@ -32,6 +33,7 @@ export const COAST_BLADE_VERTEX = /* glsl */ `
   varying float vU;
   varying float vAlong;
   varying float vDew;
+  varying float vCoverage;
   ${WIND_GLSL}
 
   void main() {
@@ -41,8 +43,19 @@ export const COAST_BLADE_VERTEX = /* glsl */ `
     float along = aHeight * (t * aLean + aBow * t * t);
     float up = aHeight * t * (1.0 - 0.56 * aBow * t);
     float taper = 1.0 - 0.9 * t * t;
+    vec3 centerLocal = vec3(aDir.x * along, up, aDir.y * along);
     float side = u * aWidth * 0.5 * taper;
-    vec3 local = vec3(aDir.x * along - aDir.y * side, up, aDir.y * along + aDir.x * side);
+    // 亚像素叶宽：远处细草不足 ~1px 时，薄几何会随相机移动逐帧闪成噪点。
+    // 按该处 clip.w 求像素尺度，把不足 1.05px 的叶展宽到 1.05px，并用 vCoverage 反比
+    // 降低片元 alpha（配合材质 alphaToCoverage，由 4×MSAA 采样还原正确覆盖率），
+    // 既保住总能量又消除细丝闪烁；软件 GL（uPixelHeight = 0）保持原样。
+    vec4 centerClip = projectionMatrix * viewMatrix * vec4(aRoot + centerLocal, 1.0);
+    float pxPerWorld = projectionMatrix[1][1] * 0.5 * uPixelHeight / max(centerClip.w, 0.001);
+    float bladePx = aWidth * taper * pxPerWorld;
+    float widen = uPixelHeight > 0.0 ? clamp(1.05 / max(bladePx, 1e-4), 1.0, 3.5) : 1.0;
+    vCoverage = 1.0 / widen;
+    float sideW = side * widen;
+    vec3 local = vec3(aDir.x * along - aDir.y * sideW, up, aDir.y * along + aDir.x * sideW);
 
     // 风从远海（-z）向草甸（+z）传播：frontZ 扫过的根才完全响应
     float arrival = clamp((uFrontZ - aRoot.z) / 8.0, 0.0, 1.0);
@@ -89,6 +102,8 @@ export const COAST_BLADE_VERTEX = /* glsl */ `
 export const COAST_BLADE_FRAGMENT = /* glsl */ `
   uniform vec3 uAmbient;
   uniform vec3 uLightColor;
+  /** 常驻余辉：从远海方向掠射到岛上的暖光，与光池无关 */
+  uniform float uAfterglow;
   uniform vec2 uLightTarget;
   uniform float uLightRadius;
   uniform float uLightEnergy;
@@ -99,6 +114,7 @@ export const COAST_BLADE_FRAGMENT = /* glsl */ `
   varying float vU;
   varying float vAlong;
   varying float vDew;
+  varying float vCoverage;
   ${WIND_GLSL}
   ${AERIAL_GLSL}
 
@@ -114,12 +130,16 @@ export const COAST_BLADE_FRAGMENT = /* glsl */ `
     // 逆光薄边透射：叶尖与叶缘被柔和金色勾出
     col += uLightColor * pow(vT, 2.6) * pool * (0.5 + 0.5 * (1.0 - abs(vU))) * 0.22;
     col += uLightColor * wide * 0.03 * tip;
+    // 常驻余辉：整片草甸留一层暖调环境光，前景稍亮（低机位下前景才是可见的岛体）。
+    // 与光池分开：光池是「主光扫过」，余辉是「天边一直亮着」，两者叠加才不会一瞬间消失。
+    float islandGlow = 0.72 + 0.28 * smoothstep(-24.0, 14.0, vWorld.z);
+    col += uLightColor * uAfterglow * 0.2 * islandGlow * (0.4 + 0.6 * tip);
     // 露珠：冷色微光，光经过时短暂高光，不成串闪烁
     float dew = vDew > 0.0 ? exp(-pow((vT - vDew) / 0.055, 2.0) - pow(vU / 0.55, 2.0)) : 0.0;
     col += vec3(0.6, 0.72, 0.82) * dew * (0.05 + 0.5 * pool);
     col *= 1.0 + vAlong * 0.05;
     col = wmAerialDisplay(col, vWorld, cameraPosition, uHazeColor);
-    gl_FragColor = vec4(wmDisplay(col), 1.0);
+    gl_FragColor = vec4(wmDisplay(col), vCoverage);
   }
 `;
 

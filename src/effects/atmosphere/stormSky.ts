@@ -52,6 +52,8 @@ const FRAGMENT = /* glsl */ `
   uniform float uPhase;
   uniform float uRift;
   uniform float uWarmGlow;
+  uniform float uAfterglow;
+  uniform vec3 uRiftDir;
   uniform vec2 uRiftQ;
   uniform sampler2D uNoiseMap;
   varying vec3 vDir;
@@ -128,6 +130,12 @@ const FRAGMENT = /* glsl */ `
     // 地平线湿雾与海雾的融合：只用少量雾色提亮，不把整条地平线洗白
     vec3 lowHaze = mix(uHorizon, uHaze, 0.38);
     col = mix(col, lowHaze, smoothstep(0.045, 0.0, ray.y));
+    // 地平线余辉：云隙闭合后仍有一团暖光挂在远海天边，把海面光廊接回天空。
+    // 用视线与云隙方向的夹角做宽锥（不经过 q 的低仰角钳制，不会被拉成竖条），只在近地平线出现；
+    // uAfterglow 全时 >0，所以「光离去」之后天边仍有记忆，而不是一整片死黑。
+    float align = dot(ray, normalize(uRiftDir));
+    float horizonGlow = smoothstep(0.90, 0.975, align) * (1.0 - smoothstep(0.02, 0.18, ray.y));
+    col = mix(col, uWarm, clamp(horizonGlow * uAfterglow * 0.62, 0.0, 0.58));
     gl_FragColor = vec4(wmDisplay(col), 1.0);
   }
 `;
@@ -136,10 +144,19 @@ export interface StormSkyLayer extends EffectLayer<THREE.Mesh> {
   setPalette(palette: Partial<StormSkyPalette>): void;
   /** rift 0..1 云隙张开度；warmGlow 0..1 云隙后方暖光强度 */
   setRift(rift: number, warmGlow: number): void;
+  /** 常驻余辉 0..1：云隙闭合后地平线仍保留的暖光 */
+  setAfterglow(value: number): void;
 }
 
+/** 云隙方向，与 choreography.RIFT_DIRECTION 成对；由场景显式传入，避免 effects 反向依赖 scenes */
+const DEFAULT_RIFT_DIRECTION = new THREE.Vector3(0.1341, 0.2672, -0.9542).normalize();
+
 export function createStormSky(
-  options: Partial<StormSkyPalette> & { radius?: number; name?: string } = {},
+  options: Partial<StormSkyPalette> & {
+    radius?: number;
+    name?: string;
+    riftDirection?: THREE.Vector3;
+  } = {},
 ): StormSkyLayer {
   const palette: StormSkyPalette = { ...DEFAULT_STORM_SKY_PALETTE, ...options };
   const uniforms = {
@@ -153,6 +170,8 @@ export function createStormSky(
     uPhase: { value: 0 },
     uRift: { value: 0 },
     uWarmGlow: { value: 0 },
+    uAfterglow: { value: 0 },
+    uRiftDir: { value: (options.riftDirection ?? DEFAULT_RIFT_DIRECTION).clone().normalize() },
     // 云隙方向（y=1 云平面上的坐标）：仰角约 15.5°，偏右约 8°，与 RIFT_DIRECTION 对应
     uRiftQ: { value: new THREE.Vector2(0.502, -3.571) },
     uNoiseMap: { value: getTileNoiseTexture() },
@@ -183,6 +202,9 @@ export function createStormSky(
     setRift(rift, warmGlow) {
       uniforms.uRift.value = Math.max(0, Math.min(1, rift));
       uniforms.uWarmGlow.value = Math.max(0, Math.min(1.2, warmGlow));
+    },
+    setAfterglow(value) {
+      uniforms.uAfterglow.value = Math.max(0, Math.min(1, value));
     },
     setPalette(next) {
       Object.assign(palette, next);

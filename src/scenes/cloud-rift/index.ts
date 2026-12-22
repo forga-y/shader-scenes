@@ -22,10 +22,11 @@ import type {
   TimelineSnapshot,
 } from '../../types/scene';
 import { createCloudRiftCameraMove } from './cameraMove';
-import { evaluateCloudRift } from './choreography';
+import { evaluateCloudRift, RIFT_DIRECTION } from './choreography';
 import { CLOUD_RIFT_LOOKS, transformPalette, type CloudRiftLook } from './look';
 import {
   CLOUD_RIFT_CAMERA_PRESETS,
+  CLOUD_RIFT_ORBIT,
   CLOUD_RIFT_PALETTES,
   CLOUD_RIFT_SUBJECT_FRAME,
   DEFAULT_CLOUD_RIFT_CONFIG,
@@ -81,9 +82,12 @@ export class CloudRiftEffect implements SceneModule {
   private mist: CoastMistLayer | null = null;
   private hemi: THREE.HemisphereLight | null = null;
   private fill: THREE.DirectionalLight | null = null;
+  /** 天边余辉：从云隙方位掠射到岛上的常驻暖补光，让海面光廊真正接到草甸 */
+  private afterglowFill: THREE.DirectionalLight | null = null;
   private spot: THREE.SpotLight | null = null;
   private readonly tmpTarget = new THREE.Vector3();
   private readonly tmpDir = new THREE.Vector3();
+  private readonly tmpSize = new THREE.Vector2();
 
   public async init(context: SceneContext): Promise<void> {
     this.context = context;
@@ -107,13 +111,14 @@ export class CloudRiftEffect implements SceneModule {
     context.disposables.defer(() => meadow.dispose());
 
     // ---- 场层：风暴天幕、远海、云隙体积光、低空海雾 ----
-    const sky = createStormSky({ ...palette.sky, radius: 330 });
+    // 天幕球半径 290：手动拉远最远 ~84m（竖屏 ~92m）时远侧仍在 far=400 内，不会被裁出灰盘
+    const sky = createStormSky({ ...palette.sky, radius: 290, riftDirection: RIFT_DIRECTION });
     this.sky = sky;
     context.scene.add(sky.object);
     context.disposables.trackObject(sky.object);
     context.disposables.defer(() => sky.dispose());
 
-    const sea = createCoastSea({ ...palette.sea });
+    const sea = createCoastSea({ ...palette.sea, wetSand: palette.meadow.wetSand });
     sea.object.position.y = meadow.seaLevel;
     this.sea = sea;
     context.scene.add(sea.object);
@@ -159,6 +164,17 @@ export class CloudRiftEffect implements SceneModule {
     this.fill = fill;
     context.scene.add(fill);
     context.disposables.trackObject(fill);
+
+    // 常驻暖补光：从云隙所在的远海方位低角度掠射到岛心，把海面光廊接到草甸上。
+    // 主光退场后它仍按 afterglow 保留低强度，是「光离去后空气还亮着」的载体。
+    const afterglowFill = new THREE.DirectionalLight(palette.meadow.sun, 0);
+    afterglowFill.name = 'coast-afterglow-fill';
+    afterglowFill.position.copy(RIFT_DIRECTION).multiplyScalar(120);
+    afterglowFill.target.position.set(0, 0.5, 4.5);
+    this.afterglowFill = afterglowFill;
+    context.scene.add(afterglowFill);
+    context.scene.add(afterglowFill.target);
+    context.disposables.trackObject(afterglowFill);
 
     const spot = new THREE.SpotLight(palette.meadow.sun, 0, 0, 0.115, 1.0, 0);
     spot.name = 'rift-warm-spot';
@@ -303,11 +319,22 @@ export class CloudRiftEffect implements SceneModule {
     const wind = frame.wind + 0.08 * boost;
     const lightEnergy = frame.light * this.config.light;
     const glintEnergy = frame.glint * this.config.light;
+    // 常驻光廊：天幕地平线余辉 / 海面碎金 / 雾中散射共用同一条从远海到小岛的光路。
+    // 0.35 底值保证「光离去」后仍有可读的暖光，1.0 峰值对齐主光高潮。
+    const corridor = 0.35 + 0.65 * frame.afterglow;
+    this.sky?.setAfterglow(corridor);
+    this.sea?.setCorridor(corridor);
+    this.mist?.setCorridor(corridor);
+    if (this.afterglowFill) {
+      this.afterglowFill.intensity = 0.42 * corridor * this.look.lightScale;
+      this.afterglowFill.target.updateMatrixWorld();
+    }
     const [tx, tz] = frame.lightTarget;
     const ty = Math.max(this.meadow.seaLevel, this.meadow.heightAt(tx, tz)) + 0.25;
 
     // 主体草甸：风前沿由远及近，云隙光池扫过草尖与露珠
     const wake = this.wake;
+    context.renderer.getDrawingBufferSize(this.tmpSize);
     this.meadow.update({
       phase: frame.phase,
       wind,
@@ -316,7 +343,10 @@ export class CloudRiftEffect implements SceneModule {
       // 草甸光池比海面光池收得紧：前景草留在暗部，中景被光扫过才有明暗对比
       lightRadius: frame.lightRadius * 0.5,
       lightEnergy,
+      afterglow: corridor * 0.55,
       reducedMotion: context.reducedMotion,
+      // 亚像素叶宽 + alphaToCoverage：软件 GL 无 MSAA，关闭以免细草被单纯加粗
+      viewportHeight: context.isSoftwareGl ? 0 : this.tmpSize.y,
       wake:
         wake && wake.active
           ? { texture: wake.texture, origin: wake.origin, span: wake.span }
@@ -363,7 +393,7 @@ export class CloudRiftEffect implements SceneModule {
 
     context.setFog(
       this.activePalette.sky.haze,
-      (0.0042 + frame.mist * this.config.mist * 0.0016) * this.look.fogScale,
+      (0.0042 + frame.mist * this.config.mist * 0.0016) * this.look.fogScale * this.overviewFogScale(),
     );
     context.setGrade({ vignette: this.look.grade.vignette + 0.05 * (1 - frame.light) });
 
@@ -381,6 +411,19 @@ export class CloudRiftEffect implements SceneModule {
       }
     }
     this.lastProgress = progress;
+  }
+
+  /**
+   * 俯瞰减雾：机位离孤岛中心越远，大气雾越薄。
+   * 雾密度是按 1.3m 视高的海面视角调的（60m 外 34% 雾），拉远俯瞰时会把整座岛洗成灰白；
+   * 24m 内（所有导演机位与预设）为 1×，62m 外降到 0.34×。
+   */
+  private overviewFogScale(): number {
+    const camera = this.context?.camera;
+    if (!camera) return 1;
+    const [ox, , oz] = CLOUD_RIFT_ORBIT.target;
+    const distance = Math.hypot(camera.position.x - ox, camera.position.z - oz);
+    return THREE.MathUtils.lerp(1, 0.34, THREE.MathUtils.smoothstep(distance, 24, 62));
   }
 
   public setParam(key: string, value: SceneParamValue): void {
@@ -428,7 +471,7 @@ export class CloudRiftEffect implements SceneModule {
     this.activePalette = found;
     this.meadow?.applyPalette(found.meadow);
     this.sky?.setPalette(found.sky);
-    this.sea?.setPalette(found.sea);
+    this.sea?.setPalette({ ...found.sea, wetSand: found.meadow.wetSand });
     this.beam?.setColor(found.beam);
     this.mist?.setPalette(found.mist, found.beam);
     if (this.hemi) {
@@ -440,6 +483,7 @@ export class CloudRiftEffect implements SceneModule {
       this.fill.color.set(found.fill);
       this.fill.intensity = (this.context?.isSoftwareGl ? 0.3 : 0.35) * look.fillScale;
     }
+    if (this.afterglowFill) this.afterglowFill.color.set(found.meadow.sun);
     if (this.spot) this.spot.color.set(found.meadow.sun);
     this.context?.setBackground(found.sky.horizon);
     this.context?.setFog(found.sky.haze, 0.0044 * look.fogScale);
@@ -472,6 +516,7 @@ export class CloudRiftEffect implements SceneModule {
     this.mist = null;
     this.hemi = null;
     this.fill = null;
+    this.afterglowFill = null;
     this.spot = null;
     this.context = null;
   }

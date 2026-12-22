@@ -1,4 +1,4 @@
-import type { CameraPreset, ScenePalette, SceneParamSchema, SubjectFrame } from '../../types/scene';
+import type { CameraPreset, OrbitFrame, ScenePalette, SceneParamSchema, SubjectFrame } from '../../types/scene';
 import type { CoastMeadowPalette } from '../../subjects/flora/coastMeadow';
 import type { StormSkyPalette } from '../../effects/atmosphere/stormSky';
 import type { CoastSeaPalette } from '../../effects/atmosphere/coastSea';
@@ -78,6 +78,7 @@ function palette(
       skyReflect: overrides.skyReflect ?? horizon,
       glint: overrides.glint ?? warm,
       haze,
+      wetSand: overrides.wetSand ?? '#2f2e29',
     },
     meadow: {
       grassRoot: overrides.grassRoot ?? '#2f3c33',
@@ -208,21 +209,39 @@ export const CLOUD_RIFT_CAMERA_PRESETS: CameraPreset[] = [
   },
 ];
 
+/**
+ * 手动环绕：旋转中心取孤岛的几何中心（自然岸线摆动后包围盒 x∈[-59,59]、z∈[-29,36]，
+ * 质心 (0, 4.4)，岛面最高约 1.83m）。导演构图的注视点 [0,2.6,-10] 在岛前缘草甸上，
+ * 离岛心 15m——若绕它旋转，整座岛会像被甩在一边公转，拉远时滑出画面。
+ * - 旋转中心 y=0.5：接近岛面中高，默认 1.3m 视高的机位相对它仰角约 +3.9°，
+ *   高于下限，首次接管不会被抬升、也不会被压低；
+ * - 俯仰下限 3°：镜头始终高于沙丘与草尖（半径 12m 处地形最高 1.44m，机位 ≥2.1m）；
+ * - 俯仰上限 46°：草叶是竖直薄片，接近正顶视会侧对镜头、整座岛读成一块光板；
+ * - 俯仰上下限**恒定**：滚轮沿当前视线推拉，保持观察角度；不随距离抬成俯瞰，
+ *   需要鸟瞰由用户主动向上拖，而不是缩放自动切换。
+ */
+export const CLOUD_RIFT_ORBIT: OrbitFrame = {
+  target: [0, 0.5, 4.5],
+  minElevation: 3,
+  maxElevation: 46,
+};
+
 /** 横屏取景框刚好不超过默认机位距离（24m），竖屏抬高注视点保持 ~1.6m 视高 */
 export const CLOUD_RIFT_SUBJECT_FRAME: SubjectFrame = {
   target: [0, 2.6, -10],
   halfWidth: 11.5,
   halfHeight: 6.2,
   padding: 1.05,
-  // 孤岛宽约 106m：基准机位 24m，允许拉到 2.6× ≈ 62m 看全岛；
-  // 再远会超过相机 far=400（天幕球半径 330），被裁出灰盘。
-  maxDistanceScale: 2.6,
+  // 孤岛宽约 107m：基准机位 24m，允许拉到 3.5× ≈ 84m 俯瞰全岛（16:9 下岛宽约占画面 98%）；
+  // 再远会超过相机 far=400（天幕球半径 290），被裁出灰盘。
+  maxDistanceScale: 3.5,
+  orbit: CLOUD_RIFT_ORBIT,
   portrait: {
     target: [0, 3.0, -10],
     halfWidth: 5.4,
     halfHeight: 7.4,
     padding: 1.05,
-    maxDistanceScale: 2.6,
+    maxDistanceScale: 3.5,
   },
 };
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { displayColor } from '../shared/display';
+import { noise2 } from '../shared/terrain';
 import { getBreezeTexture } from '../shared/windField';
 import { COAST_SEA_LEVEL, coastDist, coastHeight, buildCoastBlades, buildCoastBladeGeometry, buildCoastTerrainGeometry, shoreZ } from './geometry';
 import { COAST_BLADE_FRAGMENT, COAST_BLADE_VERTEX, COAST_SOIL_HEAD, COAST_SOIL_PATTERN } from './shaders';
@@ -54,7 +55,11 @@ export interface CoastMeadowState {
   lightTarget: readonly [number, number];
   lightRadius: number;
   lightEnergy: number;
+  /** 常驻余辉（0..1）：独立于光池的暖调环境光，潮线侧更亮 */
+  afterglow?: number;
   reducedMotion: boolean;
+  /** 绘制缓冲高度（像素），用于把不足 1px 的叶宽展宽并配合 alphaToCoverage 抗闪；0/省略关闭 */
+  viewportHeight?: number;
   wake?: CoastMeadowWakeInput;
 }
 
@@ -95,27 +100,37 @@ function smooth(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** 按高度/离岸距离把地表画成草甸土、沙丘沙与近岸湿沙（显示域混色后解码到线性） */
+/** 按高度/离岸距离把地表画成草毯、沙丘沙与近岸湿沙（显示域混色后解码到线性） */
 function paintTerrain(positions: Float32Array, palette: CoastMeadowPalette, out: Float32Array): void {
   const soil = hexRgb(palette.soil);
   const sand = hexRgb(palette.sand);
   const wet = hexRgb(palette.wetSand);
-  const moss = mixRgb(soil, hexRgb(palette.grassRoot), 0.55);
+  const grassRoot = hexRgb(palette.grassRoot);
+  const grassTip = hexRgb(palette.grassTip);
+  const grassDry = hexRgb(palette.grassDry);
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i];
     const y = positions[i + 1];
     const z = positions[i + 2];
     const d = coastDist(x, z);
     const above = y - COAST_SEA_LEVEL;
-    const n1 = Math.sin(x * 0.35 + z * 0.31 + Math.sin(z * 0.23 + x * 0.11) * 1.7);
-    const n2 = Math.sin(x * 1.13 - z * 1.07 + 2.3);
-    // 海岸带与沙丘高处偏沙，草甸腹地偏土与暗苔
+    // 草色斑块用值噪声分层（大块 ~18m / 草丛 ~5m / 枯草 ~10m）；
+    // 不用正弦：正弦干涉会在地表留下规则菱形格纹，俯瞰时很显眼
+    const patch = noise2(x * 0.055 + 1.7, z * 0.055 + 4.3);
+    const clump = noise2(x * 0.18 + 7.1, z * 0.18 + 2.9);
+    const dryPatch = noise2(x * 0.1 + 5.5, z * 0.1 + 8.2);
+    // 海岸带与沙丘高处偏沙，草甸腹地偏草
     // 沙滩带扩到离岸 6m：草线以下有一段可见的湿沙缓坡，不再是从草直接掉进黑崖
     const beach = 1 - smooth(0.05, 6.0, d);
-    const dune = smooth(0.7, 1.7, above) * 0.45;
-    const mossT = smooth(-0.2, 0.7, n1) * 0.5;
-    const tone = 0.86 + 0.14 * n1 + 0.07 * n2;
-    let col = mixRgb(soil, moss, mossT);
+    // 沙丘顶留一层沙色：丘顶只有短草，俯瞰时丘脊才读得出起伏
+    const dune = smooth(0.7, 1.7, above) * 0.3;
+    const tone = 0.9 + 0.1 * patch + 0.06 * clump;
+    // 草甸腹地画成"草毯"（根 → 叶尖 → 枯草的平均色 + 土色斑块），而不是暗土：
+    // 草叶是竖直薄片，俯视时几乎侧对镜头，二十万片在平面上也只覆盖约 9% 面积；
+    // 地表若仍是暗土，拉远 / 俯瞰时整座岛会读成一块没有草的光板。
+    const grassBase = mixRgb(grassRoot, grassTip, 0.4 + 0.24 * patch + 0.12 * clump);
+    let col = mixRgb(grassBase, grassDry, smooth(0.15, 0.9, dryPatch) * 0.22);
+    col = mixRgb(col, soil, 0.1 + 0.14 * smooth(-0.1, 0.6, -patch - clump * 0.5));
     col = mixRgb(col, sand, Math.min(1, beach * 0.92 + dune * 0.6));
     const wetT = Math.min(1, 1 - smooth(0.0, 0.5, above));
     col = mixRgb(col, wet, wetT * 0.7);
@@ -188,6 +203,7 @@ export function createCoastMeadowSubject(options: CoastMeadowOptions = {}): Coas
     uWind: { value: 0 },
     uPhase: { value: 0 },
     uFrontZ: { value: 0 },
+    uPixelHeight: { value: 0 },
     uGrassRoot: { value: displayColor(palette.grassRoot) },
     uGrassTip: { value: displayColor(palette.grassTip) },
     uGrassDry: { value: displayColor(palette.grassDry) },
@@ -196,6 +212,7 @@ export function createCoastMeadowSubject(options: CoastMeadowOptions = {}): Coas
     uLightTarget: { value: new THREE.Vector2(0, -36) },
     uLightRadius: { value: 8 },
     uLightEnergy: { value: 0 },
+    uAfterglow: { value: 0 },
     uHazeColor: { value: displayColor(palette.fog) },
     uWindMap: { value: getBreezeTexture() },
     ...wakeUniforms,
@@ -206,6 +223,8 @@ export function createCoastMeadowSubject(options: CoastMeadowOptions = {}): Coas
     fragmentShader: COAST_BLADE_FRAGMENT,
     side: THREE.DoubleSide,
     fog: false,
+    // 亚像素叶宽按 vCoverage 写入 alpha，由 4×MSAA 的 alpha-to-coverage 还原覆盖率
+    alphaToCoverage: true,
   });
   const blades = buildCoastBlades(detail);
   const grassGeometry = buildCoastBladeGeometry(blades);
@@ -232,6 +251,8 @@ export function createCoastMeadowSubject(options: CoastMeadowOptions = {}): Coas
       grassUniforms.uLightTarget.value.set(state.lightTarget[0], state.lightTarget[1]);
       grassUniforms.uLightRadius.value = state.lightRadius;
       grassUniforms.uLightEnergy.value = state.lightEnergy;
+      grassUniforms.uAfterglow.value = state.afterglow ?? 0;
+      grassUniforms.uPixelHeight.value = state.viewportHeight ?? 0;
       const wake = state.wake;
       wakeUniforms.uWakeMap.value = wake?.texture ?? neutralWake;
       if (wake) {

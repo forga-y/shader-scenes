@@ -42,22 +42,30 @@ function smin(a: number, b: number, k: number): number {
 /**
  * 岛内有效距离（米）：>0 在岛上、=0 海岸线、<0 在海里，四向统一。
  * -z 岸严格沿用 shoreZ(x)（正面构图不变）；+z 与 ±x 三面给一条同样蜿蜒的自然岸线，
- * 让整座草甸成为四面环海、360° 都成立的孤岛，而不是正面有草、背面光秃的矩形坡。
+ * 再叠一层二维海岸摆动（大湾 + 小岬，远离正面岸线处生效），俯瞰时是自然岛形而不是
+ * 圆角矩形；正面岸线（dFront 较小处）遮罩为 0，保持默认构图逐像素不变。
  */
 export function coastDist(x: number, z: number): number {
   const dFront = z - shoreZ(x);
   const dBack = 31 + 2.0 * noise2(x * 0.06 + 7.3, 5.1) - z;
   const dLeft = x - (-53 + 2.2 * noise2(z * 0.07 + 2.9, 4.4));
   const dRight = 53 + 2.2 * noise2(z * 0.07 + 9.1, 1.3) - x;
-  return smin(smin(dFront, dBack, 6), smin(dLeft, dRight, 6), 6);
+  const base = smin(smin(dFront, dBack, 6), smin(dLeft, dRight, 6), 6);
+  // 正面可见区（|x|<30、z<2 的草甸与岸线，默认机位视野内）不做摆动：
+  // 地表高度、海面高度查找表与草根位置逐点不变，默认构图与海面高度查找表不受影响；
+  // 视野之外的三面与两角叠一层二维摆动（大湾 ~20m + 小岬 ~8m），俯瞰时是自然岛形而非圆角矩形
+  const frontMask = (1 - smoothstep(30, 40, Math.abs(x))) * (1 - smoothstep(-6, 2, z));
+  const bay = 8.5 * noise2(x * 0.032 + 3.7, z * 0.032 + 9.2) + 3.0 * noise2(x * 0.085 + 5.3, z * 0.085 + 2.6);
+  return base - (1 - frontMask) * bay;
 }
 
 /** 海岸地形高度（世界 y，海平面 COAST_SEA_LEVEL）：四向由 coastDist 统一驱动，岸线外平滑沉为浅海底 */
 export function coastHeight(x: number, z: number): number {
   const d = coastDist(x, z);
   if (d < 0) {
-    // 浅海：从海平面平滑沉到 -3.5m
-    const t = sat(-d / 15);
+    // 浅海：岸线外侧快速下沉，使海面与地形在交线处有明确坡度而非大范围近共面
+    // （共面带会在相机运镜/拖拽时用深度精度翻转成一条闪烁的岸线）
+    const t = sat(-d / 7);
     return COAST_SEA_LEVEL - 2.6 * t * t * (3 - 2 * t);
   }
   const rise = smoothstep(0, 20, d);
@@ -73,7 +81,10 @@ export function coastHeight(x: number, z: number): number {
   // 近岸（d<8m）压掉高频细节噪声，避免海岸线被 1.9 倍频的 3m 波长抖成锯齿
   const shoreDetail = smoothstep(4, 12, d);
   const detail = (0.06 * noise2(x * 0.55, z * 0.55) + 0.03 * noise2(x * 1.9, z * 1.8)) * (0.25 + 0.75 * shoreDetail);
-  return COAST_SEA_LEVEL + rise * (land + detail);
+  // 潮线滩肩：在 d=0~1.5m 内把地形抬离海面约 9cm，再于 d=3~8m 缓回落，
+  // 让地形与海面交线落在有坡度的位置，杜绝近共面深度抖动；岛内高度不变
+  const berm = 0.09 * smoothstep(0, 1.5, d) * (1 - smoothstep(3, 8, d));
+  return COAST_SEA_LEVEL + rise * (land + detail) + berm;
 }
 
 /** 地形法线（有限差分），写入 out 并返回 */
@@ -92,13 +103,13 @@ export function coastNormal(
   return out;
 }
 
-/** 地形网格：x ∈ [-84, 84]、z ∈ [-62, 44]，0.5m 格距；岛四周岸线外已沉到海面下，视野内只有自然海岸线 */
+/** 地形网格：x ∈ [-84, 84]、z ∈ [-62, 44]，0.35m 格距；加密以消弭岸线交线的多边形折角 */
 export function buildCoastTerrainGeometry(): THREE.BufferGeometry {
   const x0 = -84;
   const x1 = 84;
   const z0 = -62;
   const z1 = 44;
-  const step = 0.5;
+  const step = 0.35;
   const cols = Math.round((x1 - x0) / step) + 1;
   const rows = Math.round((z1 - z0) / step) + 1;
   const positions = new Float32Array(cols * rows * 3);
@@ -232,24 +243,24 @@ export function buildCoastBlades(detail: number): CoastBlade[] {
     push(rngD, x, z, h, [0.012, 0.022], [0.04, 0.26], [0.2, 0.7], 0);
   }
 
-  // ---- 背面草甸：+z 一侧（z 9→31）铺满，密度与正面相当，转到背光面仍有连续草浪直达潮线 ----
+  // ---- 背面草甸：+z 一侧（z 8→36）铺满，覆盖自然岸线的海湾与岬角，转到背光面仍有连续草浪直达潮线 ----
   const rngE = createLcg(20261222 + 3319);
-  const countE = Math.round(76000 * detail);
+  const countE = Math.round(84000 * detail);
   for (let i = 0; i < countE; i += 1) {
-    const x = rngE.between(-48, 48);
-    const z = rngE.between(9, 31);
+    const x = rngE.between(-56, 56);
+    const z = rngE.between(8, 36);
     const patch = 0.62 + 0.38 * noise2(x * 0.4 + 6.2, z * 0.42 - 3.1);
     const h = rngE.between(0.18, 0.44) * patch;
     push(rngE, x, z, h, [0.009, 0.018], [0.05, 0.3], [0.2, 0.72], 0);
   }
 
-  // ---- 侧翼与背角环草：|x| 42→52、z -20→30 的环岛外缘，闭合四向草线 ----
+  // ---- 侧翼与背角环草：|x| 40→60、z -26→37 的环岛外缘，闭合四向草线（岸线摆动后范围相应放宽） ----
   const rngF = createLcg(20261222 + 6547);
-  const countF = Math.round(26000 * detail);
+  const countF = Math.round(34000 * detail);
   for (let i = 0; i < countF; i += 1) {
     const side = rngF.rand() < 0.5 ? -1 : 1;
-    const x = side * rngF.between(42, 53);
-    const z = rngF.between(-20, 30);
+    const x = side * rngF.between(40, 60);
+    const z = rngF.between(-26, 37);
     const patch = 0.8 + 0.4 * noise2(x * 0.5 + 2, z * 0.47);
     const h = rngF.between(0.07, 0.2) * patch;
     push(rngF, x, z, h, [0.012, 0.022], [0.04, 0.26], [0.2, 0.7], 0);
