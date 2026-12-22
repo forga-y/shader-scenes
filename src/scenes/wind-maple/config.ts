@@ -161,6 +161,7 @@ export const WIND_MAPLE_PARAMS: SceneParamSchema[] = [
   { type: 'range', key: 'mist', label: '薄雾浓度', min: 0, max: 1, step: 0.01, defaultValue: 0.5 },
   { type: 'range', key: 'dust', label: '浮尘亮度', min: 0, max: 1.5, step: 0.01, defaultValue: 0.85 },
   { type: 'range', key: 'bloomStrength', label: '泛光强度', min: 0, max: 0.6, step: 0.01, defaultValue: 0.16 },
+  { type: 'toggle', key: 'look', label: '氛围调色', defaultValue: true },
 ];
 
 /** 参考默认机位：低机位仰看树冠（target [0.15,2.98,0]，距离约 13.2m，fov 38.6≈42） */
@@ -211,6 +212,8 @@ export interface WindMapleRuntimeConfig {
   mist: number;
   dust: number;
   bloomStrength: number;
+  /** 氛围调色开关：true = cinematic（暮色胶片），false = natural（写实原样） */
+  look: boolean;
 }
 
 export const DEFAULT_WIND_MAPLE_CONFIG: WindMapleRuntimeConfig = {
@@ -220,6 +223,7 @@ export const DEFAULT_WIND_MAPLE_CONFIG: WindMapleRuntimeConfig = {
   mist: 0.5,
   dust: 0.85,
   bloomStrength: 0.16,
+  look: true,
 };
 
 export function toWindMapleScenePalettes(palettes: WindMaplePaletteSpec[]): ScenePalette[] {

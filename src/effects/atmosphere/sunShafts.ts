@@ -59,6 +59,8 @@ const FRAGMENT = /* glsl */ `
 
 export interface SunShaftsLayer extends EffectLayer<THREE.Group> {
   setEnergy(value: number): void;
+  /** 氛围层倍率：只缩放每束的不透明度，不改变能量包络（natural = 1 逐项恒等） */
+  setOpacityScale(scale: number): void;
   setPalette(color: string): void;
   setSunDirection(direction: THREE.Vector3): void;
 }
@@ -72,7 +74,13 @@ export function createSunShafts(
   group.name = 'maple-sun-shafts';
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.ShaderMaterial[] = [];
-  const uniformsList: { uEnergy: { value: number }; uPhase: { value: number }; uAxis: { value: THREE.Vector3 } }[] = [];
+  const baseOpacity = options.opacity ?? 0.2;
+  const uniformsList: {
+    uEnergy: { value: number };
+    uPhase: { value: number };
+    uAxis: { value: THREE.Vector3 };
+    uOpacity: { value: number };
+  }[] = [];
   const sunDir = (options.sunDirection ?? new THREE.Vector3(0.614, 0.676, -0.408)).clone().normalize();
 
   // 每束的落点（地面/草面）与宽度：窄束从草面沿光轴射向太阳，穿过枝隙形成斜束
@@ -97,7 +105,7 @@ export function createSunShafts(
       uEnergy: { value: 0 },
       uPhase: { value: 0 },
       uSeed: { value: i * 3.17 + 1.3 },
-      uOpacity: { value: (options.opacity ?? 0.2) * spec.weight },
+      uOpacity: { value: baseOpacity * spec.weight },
       uOrigin: { value: new THREE.Vector3(...spec.origin) },
       uAxis: { value: sunDir.clone() },
       uWidth: { value: spec.width },
@@ -136,6 +144,11 @@ export function createSunShafts(
     },
     setEnergy(value) {
       energy = Math.max(0, Math.min(1, value));
+    },
+    setOpacityScale(scale) {
+      for (let i = 0; i < uniformsList.length; i += 1) {
+        uniformsList[i].uOpacity.value = baseOpacity * shafts[i % shafts.length].weight * Math.max(0, scale);
+      }
     },
     setSunDirection(direction) {
       sunDir.copy(direction).normalize();

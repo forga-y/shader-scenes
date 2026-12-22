@@ -43,6 +43,7 @@
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
 | 09 | [`09-procedural-flower-quality-standard.md`](guides/09-procedural-flower-quality-standard.md) | 程序化花朵视觉质量规范（检查清单） |
+| 42 | [`42-atmosphere-look.md`](guides/42-atmosphere-look.md) | 氛围感调色规范：氛围层的五个可操作维度与量化指标、视觉方向层 / 氛围层分层契约、`look.ts` 通用结构与两条渲染轨道的落点差异、`wind-maple` 设计定稿与实测、铁律与验收流程 |
 
 ### platform — 平台能力
 
@@ -65,7 +66,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| — | [`plan/README.md`](plan/README.md) | 跨会话待办唯一事实来源：决策记录（wind-maple 保留现状、tileNoise→mistBank 暂不做、地形图等地形场景）、GSL 参考示例复用优先级（storm-meadow 剩余 / reveal 可逆光轨 / water-simulation / glass-refraction / particle-morph）、工程待办、已完成归档 |
+| — | [`plan/README.md`](plan/README.md) | 跨会话待办唯一事实来源：决策记录（氛围层 look 与视觉方向分层、wind-maple 接入 look、tileNoise→mistBank 暂不做、地形图等地形场景）、GSL 参考示例复用优先级（storm-meadow 剩余 / reveal 可逆光轨 / water-simulation / glass-refraction / particle-morph）、工程待办、已完成归档 |
 
 ### research — 参考研究
 
@@ -143,7 +144,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| 40 | [`40-wind-maple.md`](scenes/wind-maple/40-wind-maple.md) | 30s 八幕「风把一树的红交给草地，光又把它读回天空」：红枫 / 草面物理主体 + 统一风场、落叶、光柱、悬停尾迹（按创作母本 v1.3，逐段屏幕采样，参考 GSL wind-maple / storm-meadow） |
+| 40 | [`40-wind-maple.md`](scenes/wind-maple/40-wind-maple.md) | 30s 八幕「风把一树的红交给草地，光又把它读回天空」：红枫 / 草面物理主体 + 统一风场、落叶、光柱、悬停尾迹（按创作母本 v1.4，逐段屏幕采样，参考 GSL wind-maple / storm-meadow）；v1.3 新增「氛围调色」开关 `look`（cinematic 暮色胶片 / natural 写实原样）+ `grassTint` 草叶乘色槽 + 光柱不透明度倍率 |
 
 **cloud-rift · 云隙**
 

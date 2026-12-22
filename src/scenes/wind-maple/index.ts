@@ -26,6 +26,12 @@ import type {
 import { createWindMapleCameraMove } from './cameraMove';
 import { evaluateWindMaple, sunDirection } from './choreography';
 import {
+  WIND_MAPLE_LOOKS,
+  transformWindMaplePalette,
+  windMapleHemiColors,
+  type WindMapleLook,
+} from './look';
+import {
   DEFAULT_WIND_MAPLE_CONFIG,
   WIND_MAPLE_CAMERA_PRESETS,
   WIND_MAPLE_PALETTES,
@@ -64,7 +70,10 @@ export class WindMapleEffect implements SceneModule {
 
   private context: SceneContext | null = null;
   private config: WindMapleRuntimeConfig = { ...DEFAULT_WIND_MAPLE_CONFIG };
+  /** 基础配色（母本色槽）与按 look 变换后的实际色板 */
   private palette: WindMaplePaletteSpec = WIND_MAPLE_PALETTES[0];
+  private activePalette: WindMaplePaletteSpec = WIND_MAPLE_PALETTES[0];
+  private look: WindMapleLook = WIND_MAPLE_LOOKS.cinematic;
   private cameraMove: CameraMove = createWindMapleCameraMove(4 / 3);
   private lastProgress = 0;
   private pointerBoostAt = -1e9;
@@ -82,7 +91,11 @@ export class WindMapleEffect implements SceneModule {
 
   public async init(context: SceneContext): Promise<void> {
     this.context = context;
-    const palette = this.palette;
+    this.look = WIND_MAPLE_LOOKS[this.config.look ? 'cinematic' : 'natural'];
+    const look = this.look;
+    const palette = transformWindMaplePalette(this.palette, look);
+    this.activePalette = palette;
+    const hemi = windMapleHemiColors(look);
     const lowPower = context.isSoftwareGl;
     this.cameraMove = createWindMapleCameraMove(context.camera.aspect);
 
@@ -159,7 +172,7 @@ export class WindMapleEffect implements SceneModule {
     context.disposables.defer(() => mist.dispose());
 
     // ---- 太阳：42.5° 高度角方向光，树冠与草面的斑驳影落在地面上 ----
-    const sun = new THREE.DirectionalLight(new THREE.Color(palette.maple.sun), lowPower ? 1.6 : 2.4);
+    const sun = new THREE.DirectionalLight(new THREE.Color(palette.maple.sun), (lowPower ? 1.6 : 2.4) * look.sunScale);
     sun.name = 'maple-low-sun';
     sun.castShadow = !lowPower;
     sun.shadow.mapSize.set(lowPower ? 512 : 2048, lowPower ? 512 : 2048);
@@ -176,7 +189,7 @@ export class WindMapleEffect implements SceneModule {
     context.disposables.trackObject(sun);
 
     // 薄雾天光：阴天林间的主填充来自整片天空，不能让树干与石面掉进纯黑
-    const fill = new THREE.HemisphereLight(0xd7dfdc, 0x4a4030, lowPower ? 0.7 : 0.95);
+    const fill = new THREE.HemisphereLight(hemi.sky, hemi.ground, (lowPower ? 0.7 : 0.95) * look.fillScale);
     fill.name = 'maple-overcast-fill';
     this.fill = fill;
     context.scene.add(fill);
@@ -269,26 +282,7 @@ export class WindMapleEffect implements SceneModule {
       wake.update(dt);
     };
 
-    context.setBloom({
-      enabled: true,
-      strength: this.config.bloomStrength,
-      radius: 0.55,
-      threshold: 0.9,
-    });
-    context.setExposure(1.0);
-    context.setGrade({
-      vignette: 0.2,
-      grain: 0.025,
-      contrast: 0.06,
-      lift: 0.02,
-      saturation: 1.02,
-      shadowTint: palette.gradeShadow,
-      highlightTint: palette.gradeHighlight,
-      chromatic: 0,
-      dither: 1,
-    });
-    context.setBackground(palette.sky.horizon);
-    context.setFog(palette.sky.haze, 0.006);
+    this.applyLook();
 
     this.lastProgress = 0;
     this.pointerBoostAt = -1e9;
@@ -348,21 +342,29 @@ export class WindMapleEffect implements SceneModule {
     this.sky?.update({ elapsed, progress, energy: frame.light, camera: context.camera });
     this.shafts?.setEnergy(0.32 + 0.68 * frame.light + 0.1 * boost);
     this.shafts?.update({ elapsed, progress, energy: frame.light, camera: context.camera });
-    this.mist?.update({ elapsed, progress, energy: frame.mist * (0.45 + this.config.mist), camera: context.camera });
+    this.mist?.update({
+      elapsed,
+      progress,
+      energy: frame.mist * (0.45 + this.config.mist) * this.look.mistScale,
+      camera: context.camera,
+    });
 
     this.fall.setState({
       progress,
       phase: frame.phase,
       wind,
       flight: frame.shed * this.config.leafDensity,
-      light: (0.35 + 0.65 * frame.light) * this.config.dust,
+      light: (0.35 + 0.65 * frame.light) * this.config.dust * this.look.dustScale,
       sunDirection: frame.sunDirection,
       viewportHeight: context.renderer.domElement.height || 1080,
       reducedMotion: context.reducedMotion,
     });
 
-    context.setFog(this.palette.sky.haze, 0.006 + frame.mist * this.config.mist * 0.004);
-    context.setGrade({ vignette: 0.18 + 0.06 * (1 - frame.light) });
+    context.setFog(
+      this.activePalette.sky.haze,
+      (0.006 + frame.mist * this.config.mist * 0.004) * this.look.fogScale,
+    );
+    context.setGrade({ vignette: this.look.grade.vignette + 0.06 * (1 - frame.light) });
 
     // 画面事件：只在连续正向播放跨锚点时触发一次
     const step = progress - this.lastProgress;
@@ -381,6 +383,12 @@ export class WindMapleEffect implements SceneModule {
   }
 
   public setParam(key: string, value: SceneParamValue): void {
+    if (key === 'look') {
+      if (typeof value !== 'boolean' || value === this.config.look) return;
+      this.config.look = value;
+      this.applyLook();
+      return;
+    }
     if (typeof value !== 'number') return;
     switch (key) {
       case 'wind':
@@ -400,7 +408,7 @@ export class WindMapleEffect implements SceneModule {
         break;
       case 'bloomStrength':
         this.config.bloomStrength = value;
-        this.context?.setBloom({ strength: value });
+        this.context?.setBloom({ strength: value * this.look.bloom.strengthScale });
         break;
       default:
         break;
@@ -411,21 +419,51 @@ export class WindMapleEffect implements SceneModule {
     const found = WIND_MAPLE_PALETTES.find((item) => item.id === paletteId);
     if (!found) return;
     this.palette = found;
+    this.applyLook();
+  }
+
+  /** 把当前配色按 look 变换后写进所有图层、灯光与后处理；时间轴 / 运镜 / 风不受影响 */
+  private applyLook(): void {
+    this.look = WIND_MAPLE_LOOKS[this.config.look ? 'cinematic' : 'natural'];
+    const look = this.look;
+    const found = transformWindMaplePalette(this.palette, look);
+    this.activePalette = found;
+    const hemi = windMapleHemiColors(look);
     this.maple?.applyPalette(found.maple);
     this.meadow?.applyPalette(found.meadow);
     this.sky?.setPalette(found.sky);
     this.shafts?.setPalette(found.shafts);
+    this.shafts?.setOpacityScale(look.shaftScale);
     this.fall?.setPalette(found.maple);
     this.mist?.setColor?.(new THREE.Color(found.sky.haze).getHex());
     if (this.sun) {
       this.sun.color.set(found.maple.sun);
-      this.sun.intensity = this.context?.isSoftwareGl ? 1.6 : 2.4;
+      this.sun.intensity = (this.context?.isSoftwareGl ? 1.6 : 2.4) * look.sunScale;
+    }
+    if (this.fill) {
+      this.fill.color.set(hemi.sky);
+      this.fill.groundColor.set(hemi.ground);
+      this.fill.intensity = (this.context?.isSoftwareGl ? 0.7 : 0.95) * look.fillScale;
     }
     this.context?.setBackground(found.sky.horizon);
-    this.context?.setFog(found.sky.haze, 0.006);
+    this.context?.setFog(found.sky.haze, 0.006 * look.fogScale);
+    this.context?.setExposure(look.exposure);
+    this.context?.setBloom({
+      enabled: true,
+      strength: this.config.bloomStrength * look.bloom.strengthScale,
+      radius: look.bloom.radius,
+      threshold: look.bloom.threshold,
+    });
     this.context?.setGrade({
-      shadowTint: found.gradeShadow,
-      highlightTint: found.gradeHighlight,
+      vignette: look.grade.vignette,
+      grain: look.grade.grain,
+      contrast: look.grade.contrast,
+      lift: look.grade.lift,
+      saturation: look.grade.saturation,
+      shadowTint: look.grade.shadowTint ?? found.gradeShadow,
+      highlightTint: look.grade.highlightTint ?? found.gradeHighlight,
+      chromatic: look.grade.chromatic,
+      dither: 1,
     });
   }
 

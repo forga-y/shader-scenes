@@ -32,6 +32,11 @@ export interface MeadowPalette {
   stone: string;
   sun: string;
   fog: string;
+  /**
+   * 草叶显示域乘色（[r,g,b]，默认 [1,1,1]）。草叶颜色是构建期烘焙的顶点色，
+   * 不随 grassRoot / grassTip 实时重算；氛围层要整体压暗 / 偏冷草叶时走这个槽。
+   */
+  grassTint?: [number, number, number];
 }
 
 export const DEFAULT_MEADOW_PALETTE: MeadowPalette = {
@@ -364,6 +369,7 @@ const BLADE_VERTEX = /* glsl */ `
 const BLADE_FRAGMENT = /* glsl */ `
   uniform vec3 uSunColor;
   uniform vec3 uHazeColor;
+  uniform vec3 uGrassTint;
   uniform float uSunBoost;
   varying vec3 vColor;
   varying vec3 vWorld;
@@ -375,7 +381,7 @@ const BLADE_FRAGMENT = /* glsl */ `
 
   void main() {
     // vColor 是参考 meadow.js 的显示域草色（根→尖）；受光增益复刻参考 sunlight.js surface()
-    vec3 col = vColor;
+    vec3 col = vColor * uGrassTint;
     // 树冠在地面的投影中心（太阳自 +x、−z 方向斜射）：中心暗、外缘受光
     vec2 shadowC = vec2(-0.91, 0.60) * 3.1;
     float sh = smoothstep(5.6, 1.4, length(vWorld.xz - shadowC));
@@ -1025,6 +1031,7 @@ export async function createMeadowSubject(
     uWindMap: shared.windMap,
     uSunColor: { value: displayColor(palette.sun) },
     uHazeColor: { value: displayColor(palette.fog) },
+    uGrassTint: { value: new THREE.Vector3(...(palette.grassTint ?? [1, 1, 1])) },
     uSunBoost: { value: 0.68 },
     ...wakeUniforms,
   };
@@ -1089,6 +1096,7 @@ export async function createMeadowSubject(
       displayColor(palette.sun, grassUniforms.uSunColor.value);
       displayColor(palette.fog, grassUniforms.uHazeColor.value);
       displayColor(palette.fog, litterUniforms.uHazeColor.value);
+      if (next.grassTint) grassUniforms.uGrassTint.value.set(...next.grassTint);
     },
     dispose(): void {
       for (const geometry of geometries) geometry.dispose();
