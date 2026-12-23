@@ -17,4 +17,8 @@ Thumbs.db
 /research/
 
 # Skill 打包产物，由构建/打包命令生成
-/skills/scene-script.zip
+/skills/scene-mother-script.zip
+
+# Python 脚本缓存
+__pycache__/
+*.pyc

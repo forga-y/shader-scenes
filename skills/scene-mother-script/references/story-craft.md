@@ -59,9 +59,10 @@ Exactly one climax. Recommended shape:
 
 静 → 蓄 → 发 → 展 → **高潮（关系）** → 收 → 盈/回响 → 归
 
-The echo after the climax should be brighter than the opening but shorter; the
-final act must return to the opening state exactly. Write the curve as a single
-line with the climax bolded.
+The echo after the climax should be brighter than the opening but shorter. For
+looping works the final act must return to the opening state exactly; for
+single-pass narratives the final act is a defined terminal hold with no wrap.
+Write the curve as a single line with the climax bolded.
 
 ## Causal chain
 

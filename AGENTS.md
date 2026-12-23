@@ -213,7 +213,7 @@ All methods must converge into a module under `src/subjects/`.
   `extract-tree` pipeline, `createTreeSubject()` contract and flow thresholds.
 - `docs/scenes/memory-tree/18-wishing-tree-decorations.md` — reusable decor subjects
   (`subjects/objects/`: lantern, wishing plaque, drift bottle) and scene placement.
-- `skills/scene-script/` — write, revise and validate the creative mother script
+- `skills/scene-mother-script/` — write, revise and validate the creative mother script
   (`docs/creative/<scene-id>.md`) before any scene code; brief-driven or seeded
   random concept entry. Run its validator before implementation.
 - `skills/contour-driven-subject/` — image → contour → subject workflow.

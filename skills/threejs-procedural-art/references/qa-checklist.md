@@ -62,6 +62,11 @@ point to a screenshot, measurement, command output or code path.
 - [ ] Screenshots at ~6 progress stops read as one continuous shot with a clear
       arc (establish → approach → close → crane → release), not random angles.
 - [ ] Roll stays subtle (≤ ~1.5°) and FOV zoom stays within ±10%.
+- [ ] `loop: false` single-pass moves clamp progress at `[0, 1]`, hold the final
+      key without wrapping, and keep the declared min/max preset distance.
+- [ ] Scroll-narrative scenes (`interaction: 'scroll'`): wheel/touch forward and
+      back, stop-and-hold, keyboard steps, Home/End, and Space autoplay all
+      drive the same timeline; camera orbit controls are disabled.
 - [ ] Drag/wheel takes over immediately and does not snap back; re-selecting a
       preset or re-enabling the auto-move toggle glides back smoothly.
 

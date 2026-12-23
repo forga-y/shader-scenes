@@ -15,16 +15,17 @@ the single source of truth for the artwork. Implementation records live at
 | 4 | 效果与技术规格 | Per-layer spec: shape, counts, material, color, motion, coupling, upper bounds, forbidden forms. No code. |
 | 5 | 时间轴（幕表） | Act index, seconds, progress, act name, picture task, key events. Boundaries on frame boundaries. |
 | 6 | 逐帧分镜 | One row per 0.5s (30 frames at 60fps). Columns: frame range, seconds, camera, subject, light/volume, event, emotion. |
-| 7 | 关键帧锚点 | Frame-exact acceptance points, including first/last loop-closure anchors. |
+| 7 | 关键帧锚点 | Frame-exact acceptance points, including opening and ending anchors (loop closure or single-pass terminal hold). |
 | 8 | 下游发散指令 | A copy-paste prompt block naming the same parts/counts/materials/motions/constraints as §4–§7. |
-| 9 | 验收清单 | ≥10 checkable "viewer can see/say" items, including loop closure, climax readability, portrait framing, forbidden-form checks. |
+| 9 | 验收清单 | ≥10 checkable "viewer can see/say" items, including ending contract (loop closure or single-pass terminal hold), climax readability, portrait framing, forbidden-form checks. |
 | 10 | 与当前实现的关系 | Table mapping each layer to its owning file/module and status; links the implementation doc. |
 
 ## Frame math
 
 - `totalFrames = duration × fps` (30s × 60fps = 1800).
-- Frame id at time `t` seconds: `F = round(fps × t) + 1`, zero-padded to 4 digits
-  (`F0001`, `F0421`).
+- Frame id at time `t` seconds: `F = round(fps × t) + 1`, zero-padded to at
+  least 4 digits (`F0001`, `F0421`). Five digits appear naturally beyond 9999
+  (`F10801` for 180s at 60fps).
 - A 0.5s row covers `fps / 2 = 30` frames. Row `k` (0-based) spans
   `[k·30 + 1, (k+1)·30]` and seconds `[k·0.5, (k+1)·0.5)`.
 - Progress `p = t / duration`. Act boundary progress must equal its seconds /
@@ -48,12 +49,24 @@ Default 30s / 8 acts. Recommended skeleton (adapt names, keep one climax):
 Act lengths need not be equal; the climax act should be long enough to read
 (≥ 3s). Every act boundary must appear in both §5 and §6.
 
+## Ending modes
+
+Declare the ending contract in the header, §6/§7 and §9:
+
+- **Loop（首尾无缝闭环）**: `F0001 ≡ F(totalFrames + 1)`. Envelopes, camera keys
+  and transient particle lifetimes must make this true by construction.
+- **Single-pass（单程叙事 / 终帧定格）**: `F(totalFrames + 1)` is the terminal
+  frame anchor, not a wrap of `F0001`. State the final state and held duration,
+  and confirm nothing resets. `check_script.py` accepts either mode as long as
+  the opening `F0001` and ending `F(totalFrames + 1)` anchors exist.
+
 ## Anchors
 
 Each anchor row: frame id, seconds, progress, event, acceptance point. Minimum
 anchors: opening, first release, shape legible, climax peak, return start,
-return complete, echo peak, equals-opening, loop closure. Anchors must be
-findable inside a §6 row; never place an anchor between rows.
+return complete, echo peak, ending anchor (equals-opening for loop, terminal
+hold for single-pass). Anchors must be findable inside a §6 row; never place an
+anchor between rows.
 
 ## Downstream prompt (§8)
 
@@ -65,7 +78,7 @@ Write as a blockquote that another model can copy verbatim. Include:
 - subject anatomy/material with counts and forbidden forms;
 - particle/field topology if applicable;
 - act-by-act narrative with seconds;
-- motion/interaction/loop-closure constraints;
+- motion/interaction/ending-contract constraints;
 - layer ownership (`src/subjects` vs `src/effects` vs `src/scenes`).
 
 The prompt must not contain numbers that contradict §4–§7. When implementation
@@ -84,9 +97,15 @@ viewer. Include at least:
 5. climax relationship readability;
 6. return completeness (nothing vanishes without cause);
 7. echo brighter than opening;
-8. loop closure equality;
+8. ending contract: loop closure equality (`F0001 ≡ F(totalFrames + 1)`) or
+   single-pass terminal hold (final anchor holds without reset);
 9. portrait framing keeps subject + climax in frame;
 10. one forbidden-form check (no rainbow, no hard rings, no floating dot, etc.).
+
+If the work declares a switchable `look`: add checks that `natural` matches the
+baseline exactly, the default atmosphere state meets its tone/hue targets, and
+switching only changes the atmosphere layer (subject, composition, camera,
+timeline and motion unchanged).
 
 ## Versioning
 

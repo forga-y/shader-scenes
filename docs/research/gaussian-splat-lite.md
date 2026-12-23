@@ -327,7 +327,7 @@ git -C research/Gaussian-Splat-Lite fetch --depth 1 origin \
 4. **运行时与类型同一出口**：上游要求每个 `src/*.js` 有同名 `.d.ts` 且导出一致，`index.js` / `index.d.ts` 同步，`npm run check` 强制。本项目对应的三处是 scenesRegistry / sceneDetails / 创作母本 —— 已按"改画面必须同步三处"执行，可把这个契约写进验收清单。
 5. **关闭的功能不进每帧循环**：共享渲染改动必须追踪三套后端（WebGPU / WebGL2 via WebGLRenderer / WebGL2 via WebGPURenderer）以及 GLSL 与 TSL 两条路径。本项目对应的是"disable 的 cue/pointer/post 不在 update 里求值"。
 6. **渲染改动要报告实际跑过的路径**，并用前后同帧截图对比；上游要求 sorted / stochastic / mesh occlusion / transparent edges 四类路径分别说明。本项目已有同进度前后截图铁律，可补上"列出验证过的机位/比例/质量档"。
-7. **生成物不入库**：`dist/`、`site-dist/`、WASM 输出等。本项目已把 `research/` 与 `.workbuddy-ai/` 排除；同理 `skills/scene-script.zip` 这类打包产物不应提交。
+7. **生成物不入库**：`dist/`、`site-dist/`、WASM 输出等。本项目已把 `research/` 与 `.workbuddy-ai/` 排除；同理 `skills/scene-mother-script.zip` 这类打包产物不应提交。
 8. **无自动化测试套件，验证靠 `release:check` 多命令组合 + 人工看画面**。上游明确"不要为测试加测试专用导出"，这与本项目用独立 `D:/tmp/*.mjs` 截图/比对脚本、不污染源码的作法一致。
 
 ### 14.5 落地建议（按性价比排序）

@@ -39,9 +39,10 @@ src/sources/procedural/botanical/
 └── heightFieldTextures.ts # shared height field → normal / detail / thickness pipeline
 ```
 
-`src/scenes/peony-glow/` now contains **only** `subjects/flora/peony/morphology.ts`
-(pure data) and `objects/PeonyBuilder.ts` (material-kit wiring), plus its own
-materials. A new flower needs a new `FlowerMorphology` and a material kit —
+`src/subjects/flora/peony/` owns the species data (`morphology.ts`, `palette.ts`),
+the `createPeonySubject` factory (material-kit wiring) and its own `materials/`.
+`src/scenes/peony-glow/` keeps only orchestration (`config.ts`, `cameraMove.ts`,
+`index.ts`). A new flower needs a new `FlowerMorphology` and a material kit —
 never a new builder.
 
 Scene graph produced by `buildFlower`:

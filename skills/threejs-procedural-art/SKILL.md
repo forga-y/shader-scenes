@@ -1,5 +1,5 @@
 ---
-name: Three.js Procedural Art
+name: threejs-procedural-art
 description: Author and review real-time Three.js / WebGL procedural artworks, including botanical or object anatomy, PBR and subsurface materials, physically inspired motion, subject-aware camera framing, performance budgets, and structured generation prompts. Use when creating or refactoring a Shader Scenes-style 3D scene, improving realism, or writing the matching SceneDetail prompt.
 ---
 
@@ -57,6 +57,12 @@ material-realism steps below and read `src/scenes/memory-tree/` instead.
 
 ## Workflow
 
+Before writing new geometry, materials or effects, do a short research & reuse
+pass (`references/reference-research.md`): check the existing subject/effect/
+scene library and local docs first; only then search public references. Borrow
+the proven mechanism, not the style; check API/version and license; verify with
+a minimal prototype before integrating.
+
 ### 1. Write the brief before the code
 
 Fill in `templates/effect-brief.md`. It must include intent, subject anatomy,
@@ -83,6 +89,13 @@ subsurface approximation, normal/roughness/thickness textures, and a lighting
 role. Keep the bloom threshold high enough that only emissive cores and thin
 edges glow.
 
+For a distinct atmosphere grade or a switchable `look`, also read
+`references/atmosphere-look.md`: establish a credible reality baseline (natural
+light/color/material) first, then design the atmosphere layer (tone
+distribution, dominant hue, light ratio, media, bloom/exposure, post grade)
+without changing subject, composition, camera or timeline. A `natural` /
+`cinematic` look toggle is opt-in, not required for every scene.
+
 ### 4. Define physical motion
 
 Read `references/physical-motion.md`. Prefer a procedural spring hierarchy and a
@@ -95,6 +108,8 @@ shared wind field over a physics engine. Define:
 - reduced-motion and software-GL fallbacks.
 
 ### 5. Add subject-aware framing and a camera move
+
+If the scene is scroll-driven, also read `references/scroll-narrative.md` for the opt-in contract (`interaction: 'scroll'`, `autoplay: false`, `CameraMove.loop: false`, `scrollConfig`) and common pitfalls.
 
 Read `references/framing-performance.md`. Declare a `SubjectFrame` when the
 composition should adapt to portrait, square or ultrawide viewports. Move the
@@ -143,6 +158,9 @@ Use `references/qa-checklist.md`. Capture at least:
    software WebGL.
 8. No hidden placeholder geometry: if a part is not visible, remove it from the
    scene or give it a composition role.
+9. Research before re-inventing: check local subjects/effects/scenes and docs
+   first, then public references; record source, version, license and what was
+   borrowed vs adapted. Never paste unverified snippet code into the scene.
 
 ## Reference map
 
@@ -150,8 +168,11 @@ Use `references/qa-checklist.md`. Capture at least:
 | :--- | :--- |
 | `references/object-anatomy.md` | Defining or auditing parts and their hierarchy |
 | `references/materials-lighting.md` | Choosing materials, textures and lighting |
+| `references/atmosphere-look.md` | Separating reality baseline vs atmosphere layer; adding or auditing a switchable `look` |
+| `references/reference-research.md` | Starting a new subject/effect/material/motion: local-first reuse + public reference research |
 | `references/physical-motion.md` | Adding wind, springs, collisions or dew motion |
 | `references/framing-performance.md` | Adding responsive framing, a camera move, or checking budgets |
+| `references/scroll-narrative.md` | Adding or auditing a scroll-driven narrative scene (`interaction: 'scroll'`) |
 | `references/prompt-contract.md` | Writing or reviewing the structured prompt |
 | `references/visual-quality-standard.md` | Auditing form, materials, optics, motion and art direction |
 | `references/shader-scenes-integration.md` | Working inside this repository's contracts |
@@ -173,8 +194,8 @@ Current architecture is three layers with one-way dependency:
 - Detail and prompt data: `src/registry/sceneDetails.ts` (`SCENE_DETAILS`)
 - Camera framing: `src/engine/CameraController.ts`
 - Prompt formatter: `src/utils/scenePrompt.ts`
-- Case studies: `src/scenes/peony-glow/`, `src/scenes/memory-tree/`
-- Subject library: `src/subjects/` (`flora/`, `fauna/`, `_shared/`)
+- Case studies: `src/scenes/peony-glow/`, `src/scenes/memory-tree/`, `src/scenes/frostborn/`
+- Subject library: `src/subjects/` (`flora/`, `fauna/`, `mineral/`, `objects/`, `_shared/`)
 
 For a subject whose form comes from a reference image, also read the
 `contour-driven-subject` skill.

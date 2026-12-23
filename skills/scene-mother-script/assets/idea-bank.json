@@ -9,7 +9,12 @@
     "plum-rain",
     "particle-fountain",
     "nocturnal-wings",
-    "garden-of-light"
+    "garden-of-light",
+    "butterfly-starmap",
+    "fire-silver-bloom",
+    "wind-maple",
+    "cloud-rift",
+    "frostborn"
   ],
   "subjects": [
     { "name": "琉璃瓶", "track": "physical", "element": "container" },

@@ -77,7 +77,10 @@ Add:
 - an exposure/bloom calibration pass; bloom threshold should only catch the
   core, anthers and thin petal edges.
 
-### three.js r175 traps (verified by probe, not theory)
+### three.js material/light traps (probed on r175; re-verify after upgrades)
+
+The repository currently pins `three@0.187.0` (see `docs/platform/39-three-r187-upgrade.md`).
+Re-run the probe before relying on version-specific behavior after a renderer upgrade.
 
 1. **`material.envMapIntensity` is ignored when the environment comes from
    `scene.environment`.** The renderer overwrites the uniform with

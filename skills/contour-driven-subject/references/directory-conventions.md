@@ -24,7 +24,10 @@ src/subjects/<kingdom>/<species>/
 src/scenes/<scene-id>/              orchestration only — imports subjects
 ```
 
-Kingdoms follow the existing library: `fauna/` for animals, `flora/` for plants.
+Kingdoms follow the existing library: `fauna/` for animals, `flora/` for plants,
+`mineral/` for crystals and minerals (e.g. `frostCrystal`, `frostPane`);
+`objects/` holds reusable decor subjects (lantern, wishing plaque, drift bottle);
+`_shared/` holds cross-subject utilities.
 A species directory is the unit of reuse; add a new subject beside its peers.
 
 ## Naming rules

@@ -1,5 +1,5 @@
 ---
-name: Contour-driven subject
+name: contour-driven-subject
 description: Derive a procedural subject's silhouette from a real reference image instead of hand-tuning parameters or hand-writing contour points. Use when building or replacing a Shader Scenes subject (animal, tree, insect, flower) whose front-view shape must be objective and repeatable, when adding a new subject by swapping a reference image, or when auditing a subject whose form was guessed.
 ---
 
@@ -81,6 +81,13 @@ segments, foliage/crown-field sampling). No growth parameters live in scenes.
 ## Workflow
 
 ### 1. Get a clean reference image
+
+First check existing subjects (`src/subjects/`, `references/subjects/`) for a
+reusable or closer match; for a new one, prefer a clean single-subject silhouette
+with clear license/attribution and record it in `SOURCES.md`. If the shape logic
+or extractor behavior is unfamiliar, do a short local-first research pass
+(`threejs-procedural-art` skill `references/reference-research.md`) before
+changing extractor code.
 
 Requirements: single subject, front view, high contrast (dark subject on light
 background or the reverse), no text, no watermark. Wikimedia Commons silhouette
@@ -171,6 +178,7 @@ Nothing else changes. That is the whole point of the pipeline.
 ## Shader Scenes quick map
 
 - Shared core: `src/subjects/_shared/contour.ts`, `_shared/crownEnvelope.ts`
+- Subject library kingdoms: `flora/` plants, `fauna/` animals, `mineral/` crystals/minerals (`frostCrystal`, `frostPane`), `objects/` reusable decor
 - Extractor: `scripts/extract-contour.mjs` (npm: `npm run extract`)
 - Fitting consumer: `scripts/fit-subject.mjs` (npm: `npm run fit`)
 - Example subjects: `src/subjects/fauna/tiger/`, `src/subjects/flora/tree/`

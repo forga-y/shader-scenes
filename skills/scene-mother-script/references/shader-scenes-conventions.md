@@ -35,7 +35,8 @@ Reference case studies: `src/scenes/memory-tree/` (field),
 - `docs/creative/<scene-id>.md` — mother script (this skill's output).
 - `docs/creative/README.md` — index; add a row when a new mother script lands.
 - `docs/scenes/<scene-id>/<NN>-<slug>.md` — implementation record. Existing
-  numbers 01–36 are fixed; new implementation docs continue from 37.
+  numbers stay stable; new docs use the next unused number (currently up to 43;
+  next 44).
 - `docs/README.md` — master index; update both creative and scenes sections.
 - `AGENTS.md` — project rules; read before changing architecture.
 
@@ -72,6 +73,55 @@ After the script is implemented or revised:
   stays in frame at climax; roll ≤ ~1.5°.
 - `maxDistance = fitDistance × 1.28`; contain presets must not dolly closer than
   fitDistance or portrait crops the subject.
+
+## Research and reuse before implementation
+
+Before implementation starts (or when a new subject form / material / motion /
+interaction has no proven local pattern), do a bounded reference pass: check the
+existing subject/effect/scene library and local docs first, then search public
+references (official docs, maintained open-source implementations, showcases).
+Reuse proven mechanisms, not the example's style or theme; check API version and
+license; validate the riskiest part with a minimal prototype. Record source,
+license and borrowed-vs-adapted decisions in the scene implementation record.
+Detailed protocol: `threejs-procedural-art` skill `references/reference-research.md`.
+
+## Reality baseline vs atmosphere look
+
+Separate the two layers in the mother script; never treat them as either/or:
+
+- **Reality baseline** — the credible ungraded "negative": subject form, material
+  response, light direction, natural colour relationships and value range.
+  Without a grade the image must still hold up; atmosphere must not hide weak
+  form or plastic materials.
+- **Atmosphere layer** — the default finished look: tone distribution (dark
+  ratio), dominant hue, cool/warm balance, light ratio, media density (mist /
+  dust / shafts), bloom / exposure, post grade and palette-slot transforms. It is
+  designed, not a filter or global brightening — and it is not automatically
+  dark neon.
+- **Boundary**: the atmosphere layer may change palette / light multipliers /
+  media / post, never subject geometry or counts, composition, camera, timeline
+  causality or motion phases (same photo, different film/grade).
+- **Optional `look` toggle** — `natural` (exact baseline identity) vs atmosphere
+  (default finished look) is scene-level opt-in. Only specify it when the concept
+  benefits from both readings; otherwise write one atmosphere direction (e.g.
+  `frostborn`). If opted in, name the two states, the default, what changes, and
+  acceptance (same-progress baseline diff, quantified atmosphere targets,
+  toggle/palette switching, portrait and software GL).
+- Implementation and detailed checks: `threejs-procedural-art` skill
+  `references/atmosphere-look.md`; canonical repo guide:
+  `docs/guides/42-atmosphere-look.md`.
+
+## Scroll-driven narrative (opt-in)
+
+Only when the work is designed to be advanced by the viewer (e.g. `frostborn`).
+The mother script must state: unified progress mapping for wheel / touch drag
+(never one wheel tick per act), forward/reverse/stop-hold behavior, keyboard
+steps, autoplay sharing the same timeline and pausing when the viewer scrolls,
+ending mode (single-pass terminal hold or loop), and reduced-motion behavior.
+Keep pacing intent in §4/§6 (not implementation constants); platform opt-in
+(`interaction:'scroll'`, `scrollTitle`, optional `scrollConfig`) belongs in §10.
+Implementation contract and pitfalls: `threejs-procedural-art` skill
+`references/scroll-narrative.md`.
 
 ## Verification conventions
 

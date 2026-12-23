@@ -17,30 +17,54 @@ Architecture is three layers with one-way dependency:
 | Detail and prompt data | `src/registry/sceneDetails.ts` |
 | Prompt Markdown | `src/utils/scenePrompt.ts` |
 | Camera framing | `src/engine/CameraController.ts` |
-| Camera move sampling (`CameraMove`, periodic Hermite) | `src/engine/cameraMove.ts` |
+| Camera move sampling (`CameraMove`, periodic/single-pass Hermite) | `src/engine/cameraMove.ts` |
 | Engine lifecycle | `src/engine/EngineHost.ts` |
 | Viewport UI | `src/components/SceneViewport.tsx` |
 | Settings | `src/components/SettingsDrawer.tsx` |
 
 ## Adding or refactoring a scene
 
-1. Read the existing scene folder, its `config.ts`, and its registry entry.
+1. Read the existing scene folder, its `config.ts`, and its registry entry. Do a
+   local-first reference/research pass first (`references/reference-research.md`):
+   check reusable subjects, effects, sibling scenes, `docs/scenes/`,
+   `docs/research/` and `docs/plan/` before inventing a new mechanism.
 2. Fill in `templates/effect-brief.md`; include anatomy, materials, motion,
    framing and prompt notes.
 3. Put "what the thing is" in `src/subjects/<kingdom>/<species>/`; put only
    orchestration (subjects + effects + timeline + cameras) in `src/scenes/<id>/`.
 4. Add `getSubjectFrame()` if the composition needs responsive framing.
-5. Add camera presets with explicit `framing: 'contain' | 'none'`.
-6. Add `getCameraMove()` returning a looping, progress-sampled move in
+5. Add camera presets with explicit `framing: 'contain' | 'none'`. A `'none'`
+   preset that needs its own zoom range may declare `minDistance` / `maxDistance`.
+6. Add `getCameraMove()` returning a progress-sampled move in
    `src/scenes/<id>/cameraMove.ts` (offsets relative to the preset pose; start
-   key = end key). Optional but strongly recommended for cinematic scenes.
-6. Register metadata, palettes, params and `load()` in
+   key = end key). Optional but strongly recommended for cinematic scenes. For
+   a single-pass narrative, set `loop: false` so progress clamps to `[0, 1]`
+   and the final key holds without wrapping.
+7. Register metadata, palettes, params and `load()` in
    `src/registry/scenesRegistry.ts` (`SCENES_REGISTRY`).
-7. Add or update `detail` in `src/registry/sceneDetails.ts` (`SCENE_DETAILS`):
+8. Add or update `detail` in `src/registry/sceneDetails.ts` (`SCENE_DETAILS`):
    - `statement` for the detail page;
    - `prompt.version`, `summary`, `sections`, `constraints`.
-8. Verify the detail page copy action and the Markdown output.
-9. Run `npm run typecheck` and `npm run build`.
+9. Verify the detail page copy action and the Markdown output.
+10. Run `npm run typecheck` and `npm run build`.
+
+## Optional scroll-driven narrative
+
+A scene can opt into scroll-driven time without changing its timeline contract.
+Full contract, pacing defaults, `scrollConfig` and pitfalls live in
+`references/scroll-narrative.md`; the minimal opt-in is:
+
+- Registry entry: `interaction: 'scroll'` with optional `scrollTitle` and
+  optional `scrollConfig` (pacing override; omitted = duration-adaptive defaults);
+  `useSceneHost` passes `autoplay: false` so the scene opens paused at progress 0.
+- `src/components/viewport/ScrollNarrative.tsx` owns the wheel / touch /
+  keyboard mapping and the minimal progress indicator; `PlaybackDock` is hidden
+  for these scenes.
+- `EngineHost.setCameraInteractive(false)` disables OrbitControls so wheel and
+  drag do not fight the narrative camera.
+- Pair with `CameraMove.loop: false` (single-pass, terminal hold) and
+  `framing: 'none'` presets that declare explicit `minDistance` / `maxDistance`.
+- `src/scenes/frostborn/` is the reference implementation.
 
 ## Registry rules
 
@@ -76,43 +100,20 @@ preset; do not shrink the bloom frame until the flower is unusable.
   constraints change.
 - The prompt must match the current registry counts and runtime parameters.
 
-## Current peony pilot
+## Reference implementations
 
-The peony scene is the reference implementation for the current pilot:
-
-- `src/subjects/flora/peony/morphology.ts` — flower and plant morphology
-  (whorls, stamen counts, leaf nodes, side bud, bloom and plant frames); pure data;
-- `src/sources/procedural/botanical/` — the shared botanical framework
-  (`petalProfile`, `leafProfile`, `flowerSpec`, `buildFlower`,
-  `heightFieldTextures`). Assembly, petioles, compound leaves, side bud and the
-  leaf spring rig live here, not in a species-specific builder;
-- `src/subjects/flora/peony/index.ts` — material-kit wiring only;
-- `src/subjects/flora/peony/materials/leafMaterial.ts` — procedural leaf veins,
-  normal map and leaf material;
-- `src/scenes/peony-glow/index.ts` — runtime, params, reduced-motion factor and
-  subject frame;
-- `src/scenes/peony-glow/config.ts` — palettes, params, camera presets,
-  including the full-plant preset;
-- `src/registry/sceneDetails.ts` — peony statement and v2 prompt;
-- `docs/guides/09-procedural-flower-quality-standard.md` — full visual quality checklist
-  and current audit.
-
-Implemented in this pass:
-
-- visible petioles and five-leaflet compound leaves with a short rachis;
-- closed petal shells (0.008 thickness) with cavity shading instead of petal self-shadow;
-- side bud with pedicel and 256 anther pollen grains;
-- procedural leaf vein/color textures;
-- tapered stem and petioles;
-- stem vertex-shader bend with synchronized leaf/base/head offsets;
-- shared wind + leaf spring rig and independent flower-head lag;
-- full-plant camera preset with `CameraPreset.subjectFrame`;
-- prompt sections for anatomy, materials, physical motion and framing;
-- procedural ambient soundscape with a site-wide provider, `M` toggle and per-scene profiles.
-
-Known next stage: true segmented stem bones, petal collision approximation and
-more per-scene sound design. Use the peony as the pilot before generalizing to
-other floral scenes.
+- `src/scenes/peony-glow/` — botanical physical subject, shared botanical
+  framework (`src/sources/procedural/botanical/`), subject data and materials
+  under `src/subjects/flora/peony/`, full-plant preset + looping camera move.
+- `src/scenes/memory-tree/` — field subject; contour/envelope mask framing.
+- `src/scenes/cloud-rift/` — atmosphere/coast scene with manual orbit and
+  `look` grade toggle; subject data under `src/subjects/flora/coastMeadow/`.
+- `src/scenes/frostborn/` — first scroll-narrative scene: `interaction: 'scroll'`,
+  `autoplay: false`, `CameraMove.loop: false`, `framing: 'none'` presets with
+  explicit `minDistance` / `maxDistance`; subjects in
+  `src/subjects/mineral/{frostCrystal,frostPane}`; atmosphere in
+  `src/effects/atmosphere/frost{Sky,Mist,Dust}.ts`. Default scroll pacing
+  (40px/s → 7200px for 180s) is untouched: frostborn omits `scrollConfig`.
 
 ## Repository commands
 

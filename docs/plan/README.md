@@ -42,10 +42,10 @@
 
 原则：**先定题材与故事，再决定用哪些效果**；效果从已落地模块和上面「参考示例复用」表里挑，脚本 §4 效果规格逐项标注「复用已落地 / 移植参考 / 新写」。不从效果反推题材硬凑。
 
-流程（复用现有 `skills/scene-script/`，不新造）：
+流程（复用现有 `skills/scene-mother-script/`，不新造）：
 
 1. **候选概念**：每个方向先写一句话「拍什么关系/变化」+ 内核 + 可复用效果清单，一次出 2–3 个比稿，选定后再展开。
-2. **母本**：`skills/scene-script`（`--brief`）生成 `docs/creative/<scene-id>.md`（故事 / 寓意 / 因果链 / 效果规格 / 八幕 / 逐帧表 / 帧精确锚点 / 验收清单），跑 `check_script.py` 通过。
+2. **母本**：`skills/scene-mother-script`（`--brief`）生成 `docs/creative/<scene-id>.md`（故事 / 寓意 / 因果链 / 效果规格 / 八幕 / 逐帧表 / 帧精确锚点 / 验收清单），跑 `check_script.py` 通过。
 3. **技术文档与实现**：母本定稿后才写 `docs/scenes/<scene-id>/` 与代码，改画面同步 registry / sceneDetails / 母本三处。
 
 | 候选效果簇 | 可复用效果 | 题材方向（候选） | 状态 |

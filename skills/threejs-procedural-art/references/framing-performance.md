@@ -63,7 +63,9 @@ Keep the preset's look direction; only the distance changes.
 
 - `contain` — the full subject should be visible; camera may pull back.
 - `none` — keep the preset distance; use for intentional macro crops or tight
-  compositions.
+  compositions. A `none` preset may declare `minDistance` / `maxDistance` for
+  deliberate macro push-ins (e.g. `minDistance` below the default) or wide
+  overviews (larger `maxDistance`). Omit them to keep engine defaults.
 
 Do not mark every preset `contain`. A macro shot that always shows the whole
 flower is not a macro shot.
@@ -103,7 +105,7 @@ Do not shrink the whole plant frame until the flower head is unusably small.
 
 A scene with moving petals and a frozen camera still reads as a still life.
 If everything in frame moves except the lens, the piece has no cinematography.
-Declare a looping camera move as **offsets relative to the resolved preset pose**:
+Declare a camera move as **offsets relative to the resolved preset pose**:
 
 ```ts
 interface CameraMoveKey {
@@ -117,7 +119,8 @@ interface CameraMoveKey {
 }
 
 interface CameraMove {
-  keys: CameraMoveKey[];          // start key should equal end key
+  keys: CameraMoveKey[];          // start key should equal end key (looping)
+  loop?: boolean;                 // default true; false = single-pass clamped to [0,1]
   breathe?: {                     // integer-cycle micro motion on top
     cycles?: number; phase?: number;
     dolly?: number; orbit?: number; elevation?: number; roll?: number;
@@ -139,7 +142,11 @@ Rules that keep it cinematic instead of nauseating:
   works on every preset (hero, macro, mandala, calyx, plant).
 - **Progress, not wall time.** Scrub the timeline = scrub the lens; pause =
   freeze the frame. `fract(time * speed)` desynchronises the loop from the UI.
-- **Start key = end key, C1 at the seam.** `breathe.cycles` must be an integer.
+- **Start key = end key, C1 at the seam (looping default).** Single-pass
+  narratives set `loop: false`: progress is clamped to `[0, 1]`, keys compile as
+  a one-way spline with zero tangents at both ends, and `progress = 1` holds the
+  final key instead of wrapping to the opening. `breathe.cycles` must be an
+  integer.
 - **One long take with an arc.** Establish far → push in while arcing right →
   glide low and lateral → crane up to a top-down → pull back to the opening.
   Change direction (e.g. orbit +25° then back to −5°) and height (low → high)

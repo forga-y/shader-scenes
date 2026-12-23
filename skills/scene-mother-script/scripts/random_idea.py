@@ -56,8 +56,11 @@ def draw(rng: random.Random, bank: dict) -> dict:
 
     scene_id = f"{transfer['verb']}-{subject['element']}"
     existing = set(bank.get("existingSceneIds", []))
-    if scene_id in existing:
-        scene_id = f"{scene_id}-ii"
+    base_id = scene_id
+    suffix = 2
+    while scene_id in existing:
+        scene_id = f"{base_id}-{'i' * suffix}"
+        suffix += 1
 
     titles = []
     for pattern in bank["titlePatterns"]:

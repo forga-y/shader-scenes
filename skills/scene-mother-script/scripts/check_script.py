@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate a Shader Scenes creative mother script before implementation.
 
-Checks section presence, frame-grid math, anchor bounds and loop closure,
+Checks section presence, frame-grid math, anchor bounds and ending anchor,
 id/filename consistency, absence of code fences, downstream prompt presence,
 acceptance count and unfilled TODO markers. Tolerates the header/act-table
 formatting of existing mother scripts so revision mode can validate them.
@@ -104,7 +104,7 @@ def main() -> int:
         fail(errors, "§7 missing opening anchor F0001")
     loop_frame = f"F{total + 1:04d}"
     if loop_frame not in anchors:
-        fail(errors, f"§7 missing loop-closure anchor {loop_frame}")
+        fail(errors, f"§7 missing ending anchor {loop_frame} (loop closure or single-pass terminal frame)")
     row_ranges = [(int(a), int(b)) for a, b, _, _ in rows]
     for fid in anchors:
         n = int(fid[1:])
@@ -112,8 +112,13 @@ def main() -> int:
             continue
         if not any(a <= n <= b for a, b in row_ranges):
             fail(errors, f"anchor {fid} is not inside any §6 row")
-    if "≡ F0001" not in text and "≡F0001" not in text:
-        warnings.append("loop closure should state ≡ F0001 explicitly somewhere")
+    if (
+        "≡ F0001" not in text
+        and "≡F0001" not in text
+        and "单程" not in text
+        and "定格" not in text
+    ):
+        warnings.append("state the ending contract explicitly (loop closure ≡ F0001 or single-pass terminal hold)")
 
     # Downstream prompt §8
     sec8 = section(text, 8)

@@ -1,10 +1,12 @@
 ---
-name: scene-script
+name: scene-mother-script
 description: Author, revise and validate Shader Scenes creative mother scripts (docs/creative/scene-id.md) before any scene code is written. Supports two entry modes — turning a short user brief into a complete story/causal/frame-level script, and seeded random concept generation — plus feedback-driven revision of an existing script. Use when a new artwork needs a script, when an existing scene is rejected as "no story / just particles", or when the user asks to write, rewrite, randomize or tighten a scene script.
 agent_created: true
+metadata:
+  version: "1.1.0"
 ---
 
-# Scene Script
+# Scene Mother Script
 
 Write the creative mother script before writing scene code. A Shader Scenes artwork
 without a script becomes a glowing prop: bright, busy, and impossible to retell.
@@ -117,8 +119,9 @@ Use `references/script-contract.md` for the exact math:
 - `F = round(fps × seconds) + 1`; a 0.5s row covers 30 frames at 60fps.
 - Act boundaries must land on frame boundaries; progress = seconds / duration.
 - Every row states camera, subject, light/volume, event and emotion.
-- Anchors are frame-exact acceptance points; the first and last anchors must
-  prove loop closure (`F0001 ≡ F(total+1)`).
+- Anchors are frame-exact acceptance points; the final anchor must prove the
+  ending contract — loop closure (`F0001 ≡ F(total+1)`) or single-pass terminal
+  hold (final frame `F(total+1)` holds without resetting).
 
 Do not write a row that only says "particles move". Each row must answer
 "what changes because of the previous row?".
@@ -134,7 +137,7 @@ check.
 ### 6. Validate before implementation
 
 Run `scripts/check_script.py <path-to-script>`. It checks section presence,
-frame-grid consistency, anchor bounds, loop-closure anchors, id/filename match,
+frame-grid consistency, anchor bounds, ending anchors, id/filename match,
 absence of code fences, downstream prompt presence and acceptance count. Fix
 every reported error before touching `src/`.
 
@@ -151,9 +154,10 @@ first; the script is the contract, not a historical note.
    `docs/creative/<scene-id>.md`.
 2. One scene id across folder, registry entry, detail key and script filename.
 3. The frame table is the promise; every anchor must be findable in a row.
-4. Loop closure is a construction requirement, not a post-hoc check: envelopes
-   equal at p=0/1, first camera key equals last, all transient particles dead
-   before the loop boundary.
+4. Loop/single-pass ending is a construction requirement, not a post-hoc check:
+   for loops, envelopes equal at p=0/1, first camera key equals last, all
+   transient particles dead before the boundary; for single-pass works, the
+   terminal state holds at p=1 with no wrap or reset.
 5. No code, no file paths inside §1–§9 except the downstream prompt's explicit
    layer-ownership constraints; implementation details belong to §10 and
    `docs/scenes/<scene-id>/`.

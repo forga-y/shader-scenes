@@ -78,25 +78,34 @@ def build_frame_rows(duration: float, fps: int, acts: list[dict]) -> str:
     return "\n".join(blocks)
 
 
-def build_anchors(duration: float, fps: int, acts: list[dict]) -> str:
+def build_anchors(duration: float, fps: int) -> str:
+    """Frame-exact acceptance anchors at standard progress fractions.
+
+    Fractions match the default equal 8-act shape; re-time them when the act
+    table is uneven or the work uses a different structure.
+    """
     total = round(duration * fps)
-    points = [
-        ("F0001", 0.0, "开场静态", "TODO"),
-        (frame_id(fps, acts[2]["start"]), acts[2]["start"], "第一次释放", "TODO"),
-        (frame_id(fps, (acts[3]["start"] + acts[3]["end"]) / 2), (acts[3]["start"] + acts[3]["end"]) / 2, "形态可辨", "TODO"),
-        (frame_id(fps, (acts[4]["start"] + acts[4]["end"]) / 2), (acts[4]["start"] + acts[4]["end"]) / 2, "高潮峰值（关系）", "TODO"),
-        (frame_id(fps, acts[5]["start"]), acts[5]["start"], "回收开始", "TODO"),
-        (frame_id(fps, acts[6]["start"]), acts[6]["start"], "回收完成", "TODO"),
-        (frame_id(fps, (acts[6]["start"] + acts[6]["end"]) / 2), (acts[6]["start"] + acts[6]["end"]) / 2, "回响峰值", "TODO"),
-        (frame_id(fps, (acts[7]["start"] + acts[7]["end"]) / 2), (acts[7]["start"] + acts[7]["end"]) / 2, "与开场相等", "TODO"),
-        (f"F{total + 1:04d}", duration, "闭环 ≡ F0001", "逐项相等"),
+    landmarks = [
+        (0.0, "开场静态", "TODO"),
+        (0.25, "第一次释放", "TODO"),
+        (0.4375, "形态可辨", "TODO"),
+        (0.5625, "高潮峰值（关系）", "TODO"),
+        (0.625, "回收开始", "TODO"),
+        (0.75, "回收完成", "TODO"),
+        (0.8125, "回响峰值", "TODO"),
+        (0.9375, "结尾状态（循环回到开场 / 单程接近定格）", "TODO"),
     ]
     lines = [
         "| 帧 | 时间 | 进度 | 事件 | 验收要点 |",
         "| :--- | :--- | :--- | :--- | :--- |",
     ]
-    for fid, sec, event, check in points:
+    for frac, event, check in landmarks:
+        sec = duration * frac
+        fid = frame_id(fps, sec)
         lines.append(f"| {fid} | {sec:.2f}s | {sec / duration:.4f} | {event} | {check} |")
+    lines.append(
+        f"| F{total + 1:04d} | {duration:.2f}s | 1.0000 | 终帧锚点（闭环 ≡ F0001 / 单程定格） | TODO |"
+    )
     return "\n".join(lines)
 
 
@@ -144,7 +153,7 @@ def main() -> int:
     row_count = round(args.duration / 0.5)
     act_table, acts = build_act_table(args.duration, args.fps, args.acts, shape)
     frame_rows = build_frame_rows(args.duration, args.fps, acts)
-    anchors = build_anchors(args.duration, args.fps, acts)
+    anchors = build_anchors(args.duration, args.fps)
 
     prompt_tpl = (SKILL_DIR / "assets" / "templates" / "downstream-prompt.md").read_text(encoding="utf-8")
     downstream = (
