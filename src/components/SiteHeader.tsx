@@ -29,10 +29,10 @@ export function SiteHeader({ current }: SiteHeaderProps) {
           className="flex min-w-0 items-baseline gap-2 whitespace-nowrap"
         >
           <span className="font-display text-xl font-semibold tracking-tight text-zinc-50">
-            Luminaria
+            Shader Scenes
           </span>
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.24em] text-rose-300/80 sm:inline">
-            Studio
+            着色器场景
           </span>
         </a>
 

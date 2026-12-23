@@ -17,7 +17,7 @@
 | 2026-12-22 | 把「氛围感」与「视觉方向」分层：`cloud-rift` 默认 `cinematic` 调色 + `look` 开关可切回 `natural` | 用户指出云隙偏写实、与既往作品氛围不统一。量化后发现氛围感来自影调分布（darkPct）、主色相集中度、光比与后期，而风/云/光/浪运动与构图属视觉方向层不动；`look.ts` 只换"胶片"不换内容，场景级 opt-in，不波及已完成场景 |
 | 2026-12-22 | 滚轮叙事（滚动切分镜）**暂不做**，只留作未来大场景候选 | 用户明确当前场景不需要；滚轮已被 OrbitControls 占用做缩放，贸然改成切分镜会破坏现有操作。设计约束已记入下方待办，避免以后重新推导 |
 
-## 待办：参考示例复用（Gaussian-Splat-Lite → Luminaria）
+## 待办：参考示例复用（Gaussian-Splat-Lite → Shader Scenes）
 
 地址与演示链接见 [`docs/research/README.md`](../research/README.md)，逐项分析见 [`docs/research/gaussian-splat-lite.md`](../research/gaussian-splat-lite.md) §14。`wind-maple` / `mirror` / `bubble-portals`（薄膜色）/ `paint`（笔刷节奏）/ `storm-meadow` 的五项地基均已落地，不再列。
 

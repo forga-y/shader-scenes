@@ -12,10 +12,10 @@
 
 Gaussian-Splat-Lite 是一个**只做「加载 → 解码 → 排序 → 光栅化」的 Three.js 3D Gaussian Splatting（3DGS）渲染库**：不训练、不生成，只负责把已训练好的 PLY / SPZ / SOG / RAD 高斯点云以 WebGPU 或 WebGL2 画出来，并附带 LOD 构建工具（`gsl-build-rad` / `gsl-build-sog`）、浏览器内转换器和三个大场景流式调度器。
 
-对 Luminaria Studio 的直接价值分两层：
+对 Shader Scenes 的直接价值分两层：
 
 1. **已具备直接接入条件（2026-12-21 更新）**：本库 peer 依赖 `three >= 0.187.0`，并在 `SplatAccumulator` 构造函数里硬抛错 `Gaussian Splat Lite requires Three.js r187 or above`。本项目已把 `three` 从 0.175.0 升到 **0.187.0**（`@types/three` 同步），并安装 `gaussian-splat-lite@1.11.1`；用经典 `WebGLRenderer` 路径实测加载 100 万 splat 的 SOG 并出图正常（`backend: "webgl"`）。升级细节、泛光兼容换算与已完成场景的回归数据见 [`docs/platform/39-three-r187-upgrade.md`](../platform/39-three-r187-upgrade.md)。
-2. **技术上值得借的东西很多**：协方差投影与支持半径截断、半精度/10-bit 四元数打包、GPU 基数排序与 CPU/WASM 排序的取舍、随机透明 + 时域神经降噪、LOD 合并与 SH 码本、`postDecode` 的「记录一次、编译执行」DSL、投影阶段的 SDF 编辑。这些思路即使不引依赖，也能用在 Luminaria 自己的场主体/粒子效果上。
+2. **技术上值得借的东西很多**：协方差投影与支持半径截断、半精度/10-bit 四元数打包、GPU 基数排序与 CPU/WASM 排序的取舍、随机透明 + 时域神经降噪、LOD 合并与 SH 码本、`postDecode` 的「记录一次、编译执行」DSL、投影阶段的 SDF 编辑。这些思路即使不引依赖，也能用在 Shader Scenes 自己的场主体/粒子效果上。
 
 ## 1. 仓库规模与构成
 
@@ -39,7 +39,7 @@ Gaussian-Splat-Lite 是一个**只做「加载 → 解码 → 排序 → 光栅�
 | 能做 | 不能做 |
 | :--- | :--- |
 | 加载 PLY、SPZ、SOG（v1/v2/v3）、RAD；LCC2 通过索引加载 SOG/SPZ/PLY 分片 | 不包含训练管线：没有从多视角图片训练 3DGS 的代码 |
-| 同一套 Three.js 场景 API 下走 WebGPU 原生、`WebGPURenderer` 的 WebGL2 回退、经典 `WebGLRenderer` 三种后端 | 不生成/不程序化建模（与 Luminaria 的程序化主体不是同一类工具） |
+| 同一套 Three.js 场景 API 下走 WebGPU 原生、`WebGPURenderer` 的 WebGL2 回退、经典 `WebGLRenderer` 三种后端 | 不生成/不程序化建模（与 Shader Scenes 的程序化主体不是同一类工具） |
 | 排序 alpha 混合（默认）与随机透明（`stochastic`）+ 神经降噪 | 不做骨骼/蒙皮动画；只有对象变换、`onFrame` 回调与加载期 `postDecode` 变换 |
 | 大场景流式 LOD：`RadStreamScheduler` / `SogStreamScheduler` / `Lcc2StreamScheduler` | 不做碰撞/物理；LCC2 只导入高斯点与可选环境，不导入碰撞网格、BVH、虚拟 LOD、渲染提示 |
 | 浏览器/CLI 把 PLY、SPZ 转成带 LOD 的 RAD 或 SOG v3 | 不编辑/导出回 PLY；`SplatEdit` 只是渲染期 SDF 改色/淡出/隐藏，不移动不删除 |
@@ -76,7 +76,7 @@ splat 存进 `DataArrayTexture`：宽固定 2048（`SPLAT_TEX_WIDTH_BITS = 11`�
 - 记录 2：`rg`、`b + ln(scales.x)`、`ln(scales.yz)` 用半精度；`w` 是 **smallest-three 四元数**：取绝对值最大的分量省去，剩下三个各 10 bit 量化（`encodeQuatSmallestThree32` / `decodeQuatSmallestThree32`），1 个 uint32 存下旋转。
 - SH 高阶系数不放在这两条记录里：单独走 SH 调色板纹理（`shPalette*`），系数按 8-bit 尾数 + 5-bit 指数打包（`decodeSplatShRgb`）。
 
-> 与 Luminaria 的联系：Luminaria 的加法点云是 `BufferGeometry` 顶点属性直传；如果未来粒子数上到百万级，这种「数据全放纹理、实例化几何只画 128×4 个角点」的布局比逐顶点属性更省带宽。
+> 与 Shader Scenes 的联系：Shader Scenes 的加法点云是 `BufferGeometry` 顶点属性直传；如果未来粒子数上到百万级，这种「数据全放纹理、实例化几何只画 128×4 个角点」的布局比逐顶点属性更省带宽。
 
 ### 4.2 投影与光栅化（`splatVertex.glsl` / `ProjectionProgram.js`）
 
@@ -140,7 +140,7 @@ splat 存进 `DataArrayTexture`：宽固定 2048（`SPLAT_TEX_WIDTH_BITS = 11`�
 
 **加载流程**：`SplatLoader` / `Splats` / `SplatMesh` 都走同一套：下载（`download`）→ 解码与可选 `postDecode`（`postDecode`）→ 渲染前整理（`optimize`）；进度事件 `SplatProgressEvent` 额外带 `stage`，每阶段从 0 重新计。解码在 Worker 里用 WASM 完成（`src/runtime/` + `src/loaders/workerDecode.js`），支持 `AbortSignal` 取消；本地分片文件用 `resolveFile` 回调提供。注意：**加载时 splat 会被重排**，索引与文件顺序不一定一致；流式数据的索引还会随可见细节变化。
 
-**`postDecode` DSL**（`src/loaders/postDecode/`：`builder/compiler/optimizer/registers/runtime`）：用户写一个回调，但回调只在定义时执行一次，记录成寄存器指令程序，再对每个 splat 编译执行（移动、缩放、旋转、改不透明度、读外部数据）。这是「一次描述、逐元素编译」的轻量数据流编译器，值得借鉴到 Luminaria 的轮廓/场采样批处理上。
+**`postDecode` DSL**（`src/loaders/postDecode/`：`builder/compiler/optimizer/registers/runtime`）：用户写一个回调，但回调只在定义时执行一次，记录成寄存器指令程序，再对每个 splat 编译执行（移动、缩放、旋转、改不透明度、读外部数据）。这是「一次描述、逐元素编译」的轻量数据流编译器，值得借鉴到 Shader Scenes 的轮廓/场采样批处理上。
 
 ## 6. 大场景流式与 LOD
 
@@ -173,20 +173,20 @@ splat 存进 `DataArrayTexture`：宽固定 2048（`SPLAT_TEX_WIDTH_BITS = 11`�
 
 运行时特征：`SplatWorker` 把 worker 内联打包（`?worker&inline`），池上限 4 个，按 WASM 峰值内存决定空闲回收时间；排序状态（各 mesh 的中心/矩阵）可增量更新（`setSortCenterState`），避免每帧全量拷贝。
 
-## 8. 值得 Luminaria Studio 借鉴的设计
+## 8. 值得 Shader Scenes 借鉴的设计
 
-| 设计 | 本库做法 | 对 Luminaria 的可能用法 |
+| 设计 | 本库做法 | 对 Shader Scenes 的可能用法 |
 | :--- | :--- | :--- |
 | 支持半径截断 | `r² = 2 ln(alpha / minAlpha)`，上限 `maxStdDev`，只画能到达 `minAlpha` 的片元 | 加法点云/柔光片的软边裁剪可按 alpha 阈值解析求半径，替代固定大小，减少 overdraw |
 | 协方差投影 + 能量补偿 | 雅可比投影 2D 协方差，`alpha *= sqrt(detOrig/det)` 在加宽核时保能量 | 如果未来做「有朝向的椭圆粒子」（如羽毛、花瓣、灰烬片），可直接照搬这套投影与抗锯齿补偿 |
 | 记录打包 | 两条 `RGBA32UI`：半精度颜色/尺度 + smallest-three 10-bit 四元数 + `packHalf2x16(alpha, shape)` | 高频重建的粒子属性可以压进纹理，减少每帧上传 |
 | 排序策略分层 | GPU 基数排序 / CPU WASM 排序 + 节流；`sortRadial` 与深度排序；`fastSort` 24-bit 键 | 大量半透明粒子的绘制顺序若成瓶颈，可参考「排序在后台、旧序先画」的节奏 |
-| 随机透明 + 时域降噪 | 蓝噪声 32 相位覆盖测试 + 时域神经降噪（含换噪声块的边距技巧） | 极多半透明叠加且排序代价过高时的替代路线；Luminaria 目前走加法混合不依赖排序，暂不需要 |
+| 随机透明 + 时域降噪 | 蓝噪声 32 相位覆盖测试 + 时域神经降噪（含换噪声块的边距技巧） | 极多半透明叠加且排序代价过高时的替代路线；Shader Scenes 目前走加法混合不依赖排序，暂不需要 |
 | LOD 合并与 SH 码本 | 空间网格找候选、二叉合并树、每块/全树码本聚类 | 若做「扫描实物」类作品（点云/摄影测量），这是现成工具链；程序化作品不需要 |
 | `postDecode` DSL | 回调只执行一次，记录为寄存器程序再编译执行 | 批处理几何/属性的「声明式后处理」，可移植到 `subjects` 的拟合后处理 |
-| 投影阶段 SDF 编辑 | 逐 splat 求 SDF 改色/透明，不改数据 | 与 Luminaria 的 SDF/场主体思路相通：可在粒子预处理阶段用 SDF 做区域性着色/显隐 |
-| 按需渲染协议 | `onDirty` + `autoUpdate=false` + `update()` Promise + `shrinkResources()` | 与 Luminaria 的 `SceneModule` 生命周期和暂停态（时间轴归一化求值）可对照；适合做「只在变化时重绘」的省电模式 |
-| 三后端共用一份 TSL | 原生 WebGPU compute 与 WebGL2 回退共用 `tsl/` 节点程序 | 如果 Luminaria 将来支持 WebGPU，可参考其「JS 侧选择分支、着色器保持一份」的写法 |
+| 投影阶段 SDF 编辑 | 逐 splat 求 SDF 改色/透明，不改数据 | 与 Shader Scenes 的 SDF/场主体思路相通：可在粒子预处理阶段用 SDF 做区域性着色/显隐 |
+| 按需渲染协议 | `onDirty` + `autoUpdate=false` + `update()` Promise + `shrinkResources()` | 与 Shader Scenes 的 `SceneModule` 生命周期和暂停态（时间轴归一化求值）可对照；适合做「只在变化时重绘」的省电模式 |
+| 三后端共用一份 TSL | 原生 WebGPU compute 与 WebGL2 回退共用 `tsl/` 节点程序 | 如果 Shader Scenes 将来支持 WebGPU，可参考其「JS 侧选择分支、着色器保持一份」的写法 |
 
 ## 9. 集成到本项目的评估
 
@@ -210,7 +210,7 @@ splat 存进 `DataArrayTexture`：宽固定 2048（`SPLAT_TEX_WIDTH_BITS = 11`�
 **风险**
 
 - 单作者项目、版本号 1.x、更新频繁（`CHANGELOG.md` 约 960 行，近月多次功能/修复），API 可能继续变；测试量偏少（7 个 JS 测试文件 256 行 + Rust 测试）。
-- 复杂场景的排序/流式行为对显存和带宽敏感（预算默认 3M splat、GPU 驻留 1 GiB），在 Luminaria 的轻量画廊定位下属于重资产。
+- 复杂场景的排序/流式行为对显存和带宽敏感（预算默认 3M splat、GPU 驻留 1 GiB），在 Shader Scenes 的轻量画廊定位下属于重资产。
 - 文档与实现非常一致，但 `.d.ts` 是手写声明，TS 项目接入时需以 `npm run check` 的声明校验为准。
 
 ## 10. 关键数字速查

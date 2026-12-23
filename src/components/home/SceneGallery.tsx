@@ -6,7 +6,7 @@ import { SceneCover } from '../common/SceneCover';
 
 type GalleryView = 'grid' | 'list';
 
-const VIEW_STORAGE_KEY = 'luminaria:gallery-view';
+const VIEW_STORAGE_KEY = 'shader-scenes:gallery-view';
 
 const FILTER_OPTIONS: { id: 'all' | SceneCategory; label: string }[] = [
   { id: 'all', label: '全部' },

@@ -94,7 +94,7 @@ export const EXPERIENCE_LAYERS = [
   },
 ] as const;
 
-export const PROJECT_TREE = `luminaria-studio/
+export const PROJECT_TREE = `shader-scenes/
 ├── index.html · package.json · vite.config.ts
 ├── docs/                              # 架构、扩展、UX 信息架构与专题设计文档
 ├── public/assets/images/              # 10 个效果的门户封面 (SVG)

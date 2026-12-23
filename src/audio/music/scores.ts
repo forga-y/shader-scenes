@@ -804,7 +804,7 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
 const SITE_PLAYLIST: MusicScore[] = [
   {
     id: 'site',
-    title: 'Luminaria · 序',
+    title: 'Shader Scenes · 序',
     subtitle: 'A minor · 56 BPM',
     bpm: 56,
     beatsPerBar: 4,

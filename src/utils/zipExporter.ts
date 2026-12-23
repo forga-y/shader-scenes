@@ -66,7 +66,7 @@ export async function downloadProjectSourceZip(
   publicAssetUrls: readonly string[] = [],
 ): Promise<void> {
   const zip = new JSZip();
-  const root = zip.folder('luminaria-studio');
+  const root = zip.folder('shader-scenes');
   if (!root) {
     throw new Error('无法创建 ZIP 根目录。');
   }
@@ -93,7 +93,7 @@ export async function downloadProjectSourceZip(
   const anchor = document.createElement('a');
   const stamp = new Date().toISOString().slice(0, 10);
   anchor.href = url;
-  anchor.download = `luminaria-studio-${stamp}.zip`;
+  anchor.download = `shader-scenes-${stamp}.zip`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

@@ -1,12 +1,12 @@
 ---
 name: scene-script
-description: Author, revise and validate Luminaria creative mother scripts (docs/creative/scene-id.md) before any scene code is written. Supports two entry modes — turning a short user brief into a complete story/causal/frame-level script, and seeded random concept generation — plus feedback-driven revision of an existing script. Use when a new artwork needs a script, when an existing scene is rejected as "no story / just particles", or when the user asks to write, rewrite, randomize or tighten a scene script.
+description: Author, revise and validate Shader Scenes creative mother scripts (docs/creative/scene-id.md) before any scene code is written. Supports two entry modes — turning a short user brief into a complete story/causal/frame-level script, and seeded random concept generation — plus feedback-driven revision of an existing script. Use when a new artwork needs a script, when an existing scene is rejected as "no story / just particles", or when the user asks to write, rewrite, randomize or tighten a scene script.
 agent_created: true
 ---
 
 # Scene Script
 
-Write the creative mother script before writing scene code. A Luminaria artwork
+Write the creative mother script before writing scene code. A Shader Scenes artwork
 without a script becomes a glowing prop: bright, busy, and impossible to retell.
 This skill produces `docs/creative/<scene-id>.md` — the single source of truth
 for story, causality, frame-by-frame picture content, downstream generation
@@ -40,7 +40,7 @@ screenshot. Expand it through `references/story-craft.md`:
 2. Find the kernel (what the viewer takes away) and the anti-cliché list.
 3. Build the causal chain before choosing any visual effect.
 4. Only then pick subject track (physical vs field), palette family and act
-   structure from `references/luminaria-conventions.md`.
+   structure from `references/shader-scenes-conventions.md`.
 
 If the brief is a rejected existing scene, first write §0.1 "why the old version
 cannot be fixed by tuning" — name the structural failure, not the symptoms.
@@ -104,7 +104,7 @@ Reject the draft if a viewer cannot retell it in one sentence after 30s.
 
 ### 3. Fill world, layers and technical contracts (§4)
 
-Read `references/luminaria-conventions.md` and
+Read `references/shader-scenes-conventions.md` and
 `references/script-contract.md`. For every layer write: shape, counts, material,
 color, motion, coupling to other layers, upper bounds and forbidden forms.
 Keep it code-free. Decide physical vs field subject explicitly and never mix
@@ -170,7 +170,7 @@ first; the script is the contract, not a historical note.
 | `references/script-contract.md` | Writing or validating sections, frame math, anchors, downstream prompt |
 | `references/story-craft.md` | Turning a brief into story, kernel, causal chain and emotional curve |
 | `references/idea-bank.md` | Random mode draws and anti-cliché combination rules |
-| `references/luminaria-conventions.md` | Project architecture, doc numbering, palette/camera/prompt conventions |
+| `references/shader-scenes-conventions.md` | Project architecture, doc numbering, palette/camera/prompt conventions |
 
 Templates:
 

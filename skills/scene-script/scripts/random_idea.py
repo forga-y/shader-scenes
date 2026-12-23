@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic seeded concept draw for Luminaria scene scripts.
+"""Deterministic seeded concept draw for Shader Scenes scene scripts.
 
 Reads assets/idea-bank.json, enforces the combination rules in
 references/idea-bank.md, and prints a concept JSON for user approval.

@@ -1,6 +1,6 @@
-# Luminaria integration
+# Shader Scenes integration
 
-This reference is for the `Luminaria Studio` repository. If the skill is later
+This reference is for the `Shader Scenes` repository. If the skill is later
 promoted to the global skills directory, keep this file as an optional project
 adapter rather than a universal contract.
 

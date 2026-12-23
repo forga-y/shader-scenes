@@ -1,6 +1,6 @@
 # 程序化配乐设计
 
-本文记录 Luminaria Studio 的程序化配乐方案。目标不是全站循环同一段环境音，
+本文记录 Shader Scenes 的程序化配乐方案。目标不是全站循环同一段环境音，
 而是让**每一件作品都有自己的配乐播放列表**：每件作品提供两首气质不同、与画面情绪相容的曲目，
 每首曲子的调式、速度、拍号、和弦进行、琶音型、旋律动机与**音色组合**各不相同，
 由 Web Audio API 实时演奏，并跟随作品时间轴的段落起伏。
@@ -90,7 +90,7 @@ Provider 暴露的接口（`useAmbientAudio()`）：
 | particle-fountain | 涌泉 · G 大调（100 BPM，fountain） | 水光 · D 大调飞沫（112 BPM，glass） |
 | nocturnal-wings | 夜翼 · E 小调（68 BPM，choir） | 羽落 · C 小调（56 BPM，glass） |
 | garden-of-light | 光庭 · G 大调（86 BPM，strings） | 晨曦 · D 大调（92 BPM，fountain） |
-| site（站内） | Luminaria · 序（56 BPM，choir） | 星图 · C 大调（66 BPM，glass） |
+| site（站内） | Shader Scenes · 序（56 BPM，choir） | 星图 · C 大调（66 BPM，glass） |
 
 所有曲目的 `melody` 动机互不重复；同一场景的两首曲目在调式、速度、拍号、和声与音色上均不同。
 
@@ -187,8 +187,8 @@ v29 再降总增益到 0.55、琶音/钟琴密度约减半、移除全部噪声�
 ## 5. 自动播放与偏好
 
 - 用户点击「配乐」按钮时，在点击手势的调用栈内创建/恢复 AudioContext；
-- 偏好保存为 `luminaria:ambient-audio`，音量保存为 `luminaria:ambient-volume`；
-- 每件作品的选曲保存为 `luminaria:music-track:<sceneId>`（站内页面为 `luminaria:music-track:site`），
+- 偏好保存为 `shader-scenes:ambient-audio`，音量保存为 `shader-scenes:ambient-volume`；
+- 每件作品的选曲保存为 `shader-scenes:music-track:<sceneId>`（站内页面为 `shader-scenes:music-track:site`），
   再次进入该作品时沿用；没有记录时播放列表第一首；
 - 在设置抽屉点选曲目时，若配乐处于关闭状态，会在同一次点击手势内直接开启并播放所选曲目；
 - 再次进入站点时保持开关状态，但等待首次 pointer / key 手势再恢复 AudioContext，避免 autoplay 警告；

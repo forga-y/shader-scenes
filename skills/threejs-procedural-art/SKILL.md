@@ -1,6 +1,6 @@
 ---
 name: Three.js Procedural Art
-description: Author and review real-time Three.js / WebGL procedural artworks, including botanical or object anatomy, PBR and subsurface materials, physically inspired motion, subject-aware camera framing, performance budgets, and structured generation prompts. Use when creating or refactoring a Luminaria-style 3D scene, improving realism, or writing the matching SceneDetail prompt.
+description: Author and review real-time Three.js / WebGL procedural artworks, including botanical or object anatomy, PBR and subsurface materials, physically inspired motion, subject-aware camera framing, performance budgets, and structured generation prompts. Use when creating or refactoring a Shader Scenes-style 3D scene, improving realism, or writing the matching SceneDetail prompt.
 ---
 
 # Three.js Procedural Art
@@ -154,7 +154,7 @@ Use `references/qa-checklist.md`. Capture at least:
 | `references/framing-performance.md` | Adding responsive framing, a camera move, or checking budgets |
 | `references/prompt-contract.md` | Writing or reviewing the structured prompt |
 | `references/visual-quality-standard.md` | Auditing form, materials, optics, motion and art direction |
-| `references/luminaria-integration.md` | Working inside this repository's contracts |
+| `references/shader-scenes-integration.md` | Working inside this repository's contracts |
 | `references/qa-checklist.md` | Final review and evidence collection |
 
 Templates:
@@ -162,7 +162,7 @@ Templates:
 - `templates/effect-brief.md`
 - `templates/effect-prompt.md`
 
-## Luminaria quick map
+## Shader Scenes quick map
 
 Current architecture is three layers with one-way dependency:
 `src/subjects/` (what a thing is) → `src/effects/` (how it is seen) →
@@ -179,4 +179,4 @@ Current architecture is three layers with one-way dependency:
 For a subject whose form comes from a reference image, also read the
 `contour-driven-subject` skill.
 
-Read `references/luminaria-integration.md` before changing a registered scene.
+Read `references/shader-scenes-integration.md` before changing a registered scene.

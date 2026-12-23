@@ -28,7 +28,7 @@ const FOCUS_IDLE_MS = 2600;
 /** 进入聚焦模式后底部提示停留时长 */
 const FOCUS_HINT_MS = 5200;
 /** 字幕显隐偏好（全局，跨场景保留） */
-const SUBTITLE_STORAGE_KEY = 'luminaria:subtitles-visible';
+const SUBTITLE_STORAGE_KEY = 'shader-scenes:subtitles-visible';
 
 export function SceneViewport({
   entry,

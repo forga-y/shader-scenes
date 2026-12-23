@@ -1,6 +1,6 @@
 ---
 name: Contour-driven subject
-description: Derive a procedural subject's silhouette from a real reference image instead of hand-tuning parameters or hand-writing contour points. Use when building or replacing a Luminaria subject (animal, tree, insect, flower) whose front-view shape must be objective and repeatable, when adding a new subject by swapping a reference image, or when auditing a subject whose form was guessed.
+description: Derive a procedural subject's silhouette from a real reference image instead of hand-tuning parameters or hand-writing contour points. Use when building or replacing a Shader Scenes subject (animal, tree, insect, flower) whose front-view shape must be objective and repeatable, when adding a new subject by swapping a reference image, or when auditing a subject whose form was guessed.
 ---
 
 # Contour-driven subject
@@ -168,7 +168,7 @@ Nothing else changes. That is the whole point of the pipeline.
 - `references/integration.md` — how scenes consume contour and envelope.
 - `references/troubleshooting.md` — symptoms and their real causes.
 
-## Luminaria quick map
+## Shader Scenes quick map
 
 - Shared core: `src/subjects/_shared/contour.ts`, `_shared/crownEnvelope.ts`
 - Extractor: `scripts/extract-contour.mjs` (npm: `npm run extract`)

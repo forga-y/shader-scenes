@@ -315,7 +315,7 @@ export function SceneDetailPage({ entry }: SceneDetailPageProps) {
 
       <footer className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-3 px-5 py-8 text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <span>Luminaria Studio · 实时生成艺术</span>
+          <span>Shader Scenes · 实时程序化着色器场景</span>
           <a href={routeHref.studio} className="transition-colors hover:text-zinc-200">
             工程说明
           </a>

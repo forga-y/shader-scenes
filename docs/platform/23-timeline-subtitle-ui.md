@@ -30,7 +30,7 @@
 - 播放条右侧新增字幕按钮（`Subtitles` / `CaptionsOff` 图标，`aria-pressed`，亮起时暖金描边），
   tooltip：`隐藏字幕 (C)` / `显示字幕 (C)`。
 - 快捷键 `C`（`useViewportHotkeys` 新增 `onToggleSubtitles`）。
-- 偏好写入 `localStorage['luminaria:subtitles-visible']`，刷新与跨场景保留；默认显示。
+- 偏好写入 `localStorage['shader-scenes:subtitles-visible']`，刷新与跨场景保留；默认显示。
 - 纯净预览（H 隐藏 HUD）与聚焦模式仍显示字幕（属"影片"层），只有关掉开关才隐藏。
 
 ## 验证

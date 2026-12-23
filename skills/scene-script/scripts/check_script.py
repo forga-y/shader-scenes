@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a Luminaria creative mother script before implementation.
+"""Validate a Shader Scenes creative mother script before implementation.
 
 Checks section presence, frame-grid math, anchor bounds and loop closure,
 id/filename consistency, absence of code fences, downstream prompt presence,

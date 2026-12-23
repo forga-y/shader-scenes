@@ -30,7 +30,7 @@ export function HomePortal() {
 
       <footer className="mt-4 border-t border-white/10">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-5 py-8 text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>Luminaria Studio · 实时生成艺术</p>
+          <p>Shader Scenes · 实时程序化着色器场景</p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={routeHref.studio} className="transition-colors hover:text-zinc-200">
               工程说明

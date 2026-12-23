@@ -37,7 +37,7 @@ export function StudioPage() {
           </h1>
 
           <p className="mt-7 max-w-2xl text-[15px] leading-relaxed text-zinc-400">
-            Luminaria Studio 由一套共享渲染内核驱动，每个作品都是独立插件。
+            Shader Scenes 由一套共享渲染内核驱动，每个作品都是独立插件。
             首页负责发现，详情页负责理解，实时视口负责体验；三者共享同一份注册表与详情数据。
           </p>
 
@@ -77,7 +77,7 @@ export function StudioPage() {
 
       <footer className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-3 px-5 py-8 text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <span>Luminaria Studio · 工程说明</span>
+          <span>Shader Scenes · 工程说明</span>
           <span>共享渲染内核 · 插件式效果注册 · 详情与提示词同源</span>
         </div>
       </footer>

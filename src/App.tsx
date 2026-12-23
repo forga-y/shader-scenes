@@ -39,10 +39,10 @@ export default function App() {
       : undefined;
 
   useEffect(() => {
-    const brand = 'Luminaria Studio';
+    const brand = 'Shader Scenes';
 
     if (route.view === 'home') {
-      document.title = `${brand} — 实时生成艺术`;
+      document.title = `${brand} — 实时程序化着色器场景`;
     } else if (route.view === 'studio') {
       document.title = `工程说明 · ${brand}`;
     } else if (route.view === 'detail') {

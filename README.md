@@ -1,4 +1,8 @@
-# Luminaria Studio
+# Shader Scenes
+
+**着色器场景** — 实时程序化着色器场景。
+
+Real-time procedural shader scenes: procedural geometry, particle systems, volumetric light and seamless ambient loops.
 
 实时 3D / GLSL 生成艺术作品集：共享渲染内核 + 即插即用效果插件 + “发现 → 理解 → 体验”三层页面结构。
 

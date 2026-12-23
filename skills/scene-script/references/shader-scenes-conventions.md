@@ -1,4 +1,4 @@
-# Luminaria Conventions for Scene Scripts
+# Shader Scenes Conventions for Scene Scripts
 
 ## Architecture (one-way dependency)
 

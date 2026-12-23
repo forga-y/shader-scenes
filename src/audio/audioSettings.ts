@@ -3,9 +3,9 @@
  * 与具体合成引擎解耦：Provider 只关心「用户偏好」与「是否可用」。
  */
 
-const STORAGE_KEY = 'luminaria:ambient-audio';
-const VOLUME_STORAGE_KEY = 'luminaria:ambient-volume';
-const TRACK_STORAGE_PREFIX = 'luminaria:music-track:';
+const STORAGE_KEY = 'shader-scenes:ambient-audio';
+const VOLUME_STORAGE_KEY = 'shader-scenes:ambient-volume';
+const TRACK_STORAGE_PREFIX = 'shader-scenes:music-track:';
 const DEFAULT_VOLUME = 0.7;
 
 function readStoredAudioEnabled(): boolean {

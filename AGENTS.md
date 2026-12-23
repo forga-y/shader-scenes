@@ -2,7 +2,7 @@
 
 ## Project scope
 
-Luminaria Studio is a React + TypeScript + Three.js gallery of procedural visual
+Shader Scenes (着色器场景) is a React + TypeScript + Three.js gallery of procedural visual
 artworks. Reuse the existing contracts, registry, subject library and effect
 primitives. Do not invent a parallel architecture.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scaffold a Luminaria creative mother script with correct frame math.
+"""Scaffold a Shader Scenes creative mother script with correct frame math.
 
 Modes:
   --brief "..."   expand a user brief (Mode A)
