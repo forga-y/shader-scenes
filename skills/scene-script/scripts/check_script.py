@@ -69,7 +69,7 @@ def main() -> int:
 
     # Frame rows in §6
     sec6 = section(text, 6)
-    rows = re.findall(r"\| F(\d{4})–F(\d{4}) \| ([\d.]+)–([\d.]+)s", sec6)
+    rows = re.findall(r"\| F(\d{4,6})–F(\d{4,6}) \| ([\d.]+)–([\d.]+)s", sec6)
     expected_rows = round(duration / 0.5)
     if len(rows) != expected_rows:
         fail(errors, f"§6 has {len(rows)} rows, expected {expected_rows} (duration/0.5)")
@@ -99,7 +99,7 @@ def main() -> int:
 
     # Anchors §7
     sec7 = section(text, 7)
-    anchors = re.findall(r"\| (F\d{4}) \|", sec7)
+    anchors = re.findall(r"\| (F\d{4,6}) \|", sec7)
     if "F0001" not in anchors:
         fail(errors, "§7 missing opening anchor F0001")
     loop_frame = f"F{total + 1:04d}"

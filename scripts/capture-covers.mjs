@@ -40,7 +40,11 @@ const RATIO = {
   'nocturnal-wings': 0.58,
   'garden-of-light': 0.6,
   'butterfly-starmap': 0.5625,
+  'frostborn': 0.7333,
 };
+
+/** 滚动叙事场景没有播放条与时间轴轨道：用 Home + 滚轮推进到目标进度 */
+const SCROLL_IDS = new Set(['frostborn']);
 
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const ids = Object.keys(RATIO).filter((id) => !only || only.includes(id));
@@ -57,14 +61,28 @@ for (const id of ids) {
     const page = await (await browser.newContext({ deviceScaleFactor: 1 })).newPage();
     await page.setViewportSize({ width: 1440, height: 1080 });
     await page.goto(`${BASE}/#/effect/${id}`, { waitUntil: 'load' });
-    await page.waitForTimeout(2200);
+    await page.waitForTimeout(SCROLL_IDS.has(id) ? 6000 : 2200);
 
-    await page.locator('button[aria-label="暂停"]').first().click({ timeout: 2500 }).catch(() => {});
+    if (SCROLL_IDS.has(id)) {
+      await page.keyboard.press('Home');
+      await page.waitForTimeout(1100);
+      let remaining = RATIO[id] * 2400;
+      while (remaining > 0.5) {
+        const step = Math.min(220, remaining);
+        await page.mouse.move(720, 540);
+        await page.mouse.wheel(0, step);
+        remaining -= step;
+        await page.waitForTimeout(30);
+      }
+      await page.waitForTimeout(1300);
+    } else {
+      await page.locator('button[aria-label="暂停"]').first().click({ timeout: 2500 }).catch(() => {});
 
-    const track = page.locator('[role="slider"][aria-label*="时间轴"]').first();
-    const box = await track.boundingBox();
-    if (box) await page.mouse.click(box.x + box.width * RATIO[id], box.y + box.height / 2);
-    await page.waitForTimeout(700);
+      const track = page.locator('[role="slider"][aria-label*="时间轴"]').first();
+      const box = await track.boundingBox();
+      if (box) await page.mouse.click(box.x + box.width * RATIO[id], box.y + box.height / 2);
+      await page.waitForTimeout(700);
+    }
 
     await page.evaluate(() => {
       const shell = document.getElementById('root')?.firstElementChild;

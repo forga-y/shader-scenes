@@ -131,6 +131,21 @@ const CLOUD_RIFT_SECTIONS: MusicScore['sections'] = [
   { range: [0.8667, 1.0], energy: 0.24 },
 ];
 
+/**
+ * 《霜脉》七幕 180 秒单次叙事的段落能量（与母本 §5 七幕严格对齐，不等长）：
+ * 静默最轻 → 诞生抬头 → 枝晶生长第一次高潮 → 蔓延铺开 → 冰境（高潮）到顶 →
+ * 破晓转暖回落 → 凝定收在持续音。
+ */
+const FROSTBORN_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.1333], energy: 0.18 },
+  { range: [0.1333, 0.2667], energy: 0.34 },
+  { range: [0.2667, 0.45], energy: 0.66 },
+  { range: [0.45, 0.65], energy: 0.78 },
+  { range: [0.65, 0.8167], energy: 0.94 },
+  { range: [0.8167, 0.9333], energy: 0.68 },
+  { range: [0.9333, 1.0], energy: 0.38 },
+];
+
 const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
   'peony-glow': [
     {
@@ -796,6 +811,55 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
       space: 2.8,
       seed: 20261224,
       timbre: 'choir',
+    },
+  ],
+
+  'frostborn': [
+    {
+      id: 'frostborn',
+      title: '霜脉 · C 小调玻璃',
+      subtitle: 'C minor · 60 BPM',
+      bpm: 60,
+      beatsPerBar: 4,
+      rootMidi: 48,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节 4s，45 小节 = 180s；i9 – VImaj7 – iv7 – Vsus4 的冷色长音
+      progression: [
+        { degree: 0, quality: 'min9', beats: 4 },
+        { degree: 5, quality: 'maj7', beats: 4 },
+        { degree: 3, quality: 'min7', beats: 4 },
+        { degree: 4, quality: 'sus4', beats: 4 },
+      ],
+      sections: FROSTBORN_SECTIONS,
+      layers: { pad: 0.84, bass: 0.56, arp: 0.48, bell: 0.42, air: 0.3 },
+      arpPattern: [0, 2, 4, 3, 1, 2, 5, 4, 2, 0, 3, 4, 6, 5, 3, 2],
+      melody: [4, 6, 7, 9, 8, 6, 4, 2, 4, 7, 9, 8, 6, 5, 4, 2],
+      space: 3.2,
+      seed: 20261225,
+      timbre: 'glass',
+    },
+    {
+      id: 'frostborn-forest',
+      title: '冰晶森林 · A 小调音乐盒',
+      subtitle: 'A minor · 60 BPM',
+      bpm: 60,
+      beatsPerBar: 4,
+      rootMidi: 57,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节 4s，45 小节 = 180s；更稀疏透明的音乐盒动机
+      progression: [
+        { degree: 0, quality: 'min7', beats: 4 },
+        { degree: 5, quality: 'maj7', beats: 4 },
+        { degree: 2, quality: 'maj7', beats: 4 },
+        { degree: 3, quality: 'min7', beats: 4 },
+      ],
+      sections: FROSTBORN_SECTIONS,
+      layers: { pad: 0.62, bass: 0.44, arp: 0.68, bell: 0.78, air: 0.24 },
+      arpPattern: [0, 3, 5, 4, 2, 0, 4, 6, 5, 3, 1, 2, 4, 3, 5, 2],
+      melody: [4, 7, 9, 11, 9, 7, 5, 4, 2, 4, 7, 9, 7, 5, 4, 2],
+      space: 2.6,
+      seed: 20261226,
+      timbre: 'musicbox',
     },
   ],
 };

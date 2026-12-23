@@ -19,6 +19,12 @@ export interface CameraPreset {
   framing?: 'contain' | 'none';
   /** 可选的主体取景覆盖；用于同一作品的全株视图或局部视图 */
   subjectFrame?: SubjectFrame;
+  /**
+   * framing: 'none' 预设的相机距离范围（世界单位）；省略时沿用引擎默认值。
+   * 微距预设可把 minDistance 降到 1.8 以下，全景预设可把 maxDistance 提到 16 以上。
+   */
+  minDistance?: number;
+  maxDistance?: number;
 }
 
 /**
@@ -222,6 +228,12 @@ export interface CameraMove {
   keys?: CameraMoveKey[];
   shots?: CameraShot[];
   breathe?: CameraMoveBreathe;
+  /**
+   * 运镜是否随进度循环（默认 true）。
+   * 单次叙事作品（如 60s 一次播完并定格）设为 false：进度按 [0,1] 钳制、
+   * 关键帧按单程样条编译（两端零切线），progress = 1 采样末键而不是回绕到首键。
+   */
+  loop?: boolean;
 }
 
 /**
@@ -348,5 +360,14 @@ export interface SceneRegistryEntry {
   defaultPaletteId: string;
   params: SceneParamSchema[];
   defaultCameraPresetId: string;
+  /**
+   * 叙事交互模式：
+   * - 省略 = 播放条模式（时间轴自动播放，底部播放条可拖拽 / 倍速 / 循环）；
+   * - 'scroll' = 滚轮叙事（开场暂停在 0，滚轮 / 触摸 / 方向键驱动时间轴进度，
+   *   空格切换自动播放，底部只保留极简指示器）。
+   */
+  interaction?: 'scroll';
+  /** 滚轮叙事指示器的作品标识（如 'FROSTBORN'），省略时使用标题 */
+  scrollTitle?: string;
   load: () => Promise<SceneModule>;
 }

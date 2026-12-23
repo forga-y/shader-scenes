@@ -24,6 +24,11 @@ export interface EngineHostOptions {
   initialParams?: Record<string, SceneParamValue>;
   /** 注册表声明的默认配色，在 effect.init 完成后统一应用 */
   initialPaletteId?: string;
+  /**
+   * 初始化后是否自动播放（默认 true）。滚轮叙事作品传 false：
+   * 开场暂停在进度 0，由滚轮 / 触摸 / 方向键驱动时间轴；空格可切换自动播放。
+   */
+  autoplay?: boolean;
   onReady?: () => void;
   onError?: (err: Error) => void;
   onContextLost?: () => void;
@@ -186,6 +191,12 @@ export class EngineHost {
       // 立即执行一次首帧时间轴求值，保证首帧画面与时间轴 0 时刻严格一致
       const initSnap = this.timeline.getSnapshot();
       this.effect.update(initSnap.currentTime, 0, initSnap);
+      if (options.autoplay === false) {
+        // 滚轮叙事：开场停在 0，由上层滚轮 / 键盘驱动；自动播放由空格开启
+        this.timeline.pause();
+        const pausedSnap = this.timeline.getSnapshot();
+        this.effect.update(pausedSnap.currentTime, 0, pausedSnap);
+      }
 
       options.onReady?.();
       this.startLoop();
@@ -220,6 +231,12 @@ export class EngineHost {
 
   public setAutoDrift(enabled: boolean): void {
     this.cameraController.setAutoDrift(enabled);
+  }
+
+  /** 关闭 / 开启手动环绕（滚轮叙事关闭后滚轮与拖拽都不再接管机位） */
+  public setCameraInteractive(enabled: boolean): void {
+    if (this.disposed) return;
+    this.cameraController.setInteractive(enabled);
   }
 
   // ---- 时间轴控制公开 API ----

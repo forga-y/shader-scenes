@@ -86,3 +86,6 @@ export * from './atmosphere/coastMist';
 export * from './particles/mapleFall';
 export * from './motion/bloomCycle';
 export * from './light/beamSculpture';
+export * from './atmosphere/frostSky';
+export * from './atmosphere/frostMist';
+export * from './atmosphere/frostDust';

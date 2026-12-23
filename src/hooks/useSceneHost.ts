@@ -63,6 +63,8 @@ export function useSceneHost(
           initialPresetId: entry.defaultCameraPresetId,
           initialParams,
           initialPaletteId: entry.defaultPaletteId,
+          // 滚轮叙事作品开场停在进度 0，由视口滚动驱动；其余作品照旧自动播放
+          autoplay: entry.interaction !== 'scroll',
           onReady: () => {
             if (!cancelled) {
               setLoading(false);

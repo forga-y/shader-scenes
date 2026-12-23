@@ -220,8 +220,15 @@ function compileShots(shots: CameraShot[]): CompiledShot[] {
 }
 
 export function createCameraMoveSampler(move: CameraMove): CameraMoveSampler {
+  const looping = move.loop !== false;
   const shots = move.shots && move.shots.length > 0 ? compileShots(move.shots) : null;
-  const knots = shots ? [] : compileKnots(normalizePeriodicKeys(move.keys ?? []), true);
+  // 单次叙事（loop: false）：进度钳制在 [0,1]，连续关键帧按单程样条编译（两端零切线）
+  const knots = shots
+    ? []
+    : compileKnots(
+        looping ? normalizePeriodicKeys(move.keys ?? []) : normalizeShotKeys(move.keys ?? []),
+        looping,
+      );
   const count = knots.length;
 
   const breathe = move.breathe ?? null;
@@ -244,7 +251,9 @@ export function createCameraMoveSampler(move: CameraMove): CameraMoveSampler {
   };
 
   return (progress: number, out: CameraMoveSample): CameraMoveSample => {
-    const wrapped = ((progress % 1) + 1) % 1;
+    const wrapped = looping
+      ? ((progress % 1) + 1) % 1
+      : Math.max(0, Math.min(1, progress));
 
     if (shots) {
       // 定位镜头：区间左闭右开；最后一个镜头包含终点（wrapped=1 已被取模回 0）

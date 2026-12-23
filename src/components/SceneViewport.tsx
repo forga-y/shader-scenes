@@ -12,6 +12,7 @@ import { PlaybackDock } from './PlaybackDock';
 import { SceneSubtitle } from './SceneSubtitle';
 import { SettingsDrawer } from './SettingsDrawer';
 import { SceneCursor } from './viewport/SceneCursor';
+import { ScrollNarrative } from './viewport/ScrollNarrative';
 import { ViewportStatusOverlay } from './viewport/ViewportStatusOverlay';
 import { ViewportTopBar } from './viewport/ViewportTopBar';
 
@@ -249,16 +250,24 @@ export function SceneViewport({
   const focusIdle = focusMode && !focusChromeVisible;
   const customCursorActive = pointerOverCanvas && !focusIdle;
   const cursorAccent = entry.palettes[0]?.swatch ?? '#fb7185';
+  const scrollNarrative = entry.interaction === 'scroll';
 
   return (
     <div
       className="relative h-screen w-screen overflow-hidden bg-[#050308]"
-      style={focusIdle || customCursorActive ? { cursor: 'none' } : undefined}
+      style={
+        focusIdle || customCursorActive
+          ? { cursor: 'none' }
+          : scrollNarrative
+            ? { touchAction: 'none' }
+            : undefined
+      }
     >
       {/* 与 React HUD 完全隔离的 WebGL 挂载容器 */}
       <div
         ref={mountRef}
         className="absolute inset-0 h-full w-full"
+        style={scrollNarrative ? { touchAction: 'none' } : undefined}
         onPointerEnter={() => setPointerOverCanvas(true)}
         onPointerMove={() => setPointerOverCanvas((previous) => (previous ? previous : true))}
         onPointerLeave={() => setPointerOverCanvas(false)}
@@ -336,8 +345,8 @@ export function SceneViewport({
         />
       )}
 
-      {/* 底部纯粹时间轴与圆形媒体播放控制栏 */}
-      {showHud && (
+      {/* 底部纯粹时间轴与圆形媒体播放控制栏（滚轮叙事作品改由极简指示器呈现） */}
+      {showHud && !scrollNarrative && (
         <PlaybackDock
           host={host}
           focusMode={focusMode}
@@ -345,6 +354,15 @@ export function SceneViewport({
           onToggleFocus={toggleFocus}
           subtitlesVisible={subtitlesVisible}
           onToggleSubtitles={toggleSubtitles}
+        />
+      )}
+
+      {scrollNarrative && (
+        <ScrollNarrative
+          host={host}
+          targetRef={mountRef}
+          title={entry.scrollTitle ?? entry.title}
+          visible={!hudHidden}
         />
       )}
 

@@ -29,6 +29,7 @@
 | — | [`creative/fire-silver-bloom.md`](creative/fire-silver-bloom.md) | 《火树银花 · 灰烬里的春》故事与逐帧效果脚本 v1（30s 八幕：火把春天烧进疤里） |
 | — | [`creative/wind-maple.md`](creative/wind-maple.md) | 《风过枫林》故事与逐帧效果脚本 v1.3（30s 八幕：风把一树的红交给草地，光又把它读回天空；悬停笔画采样） |
 | — | [`creative/cloud-rift.md`](creative/cloud-rift.md) | 《云隙 · WHERE THE SKY BREATHES》故事与逐帧效果脚本 v1.1（30s 八幕：风先到 → 草浪 → 云隙 → 暖金光掠过沙丘 / 草尖 / 远海浪尖 → 云合拢；首尾无缝闭环；增补氛围调色开关） |
+| — | [`creative/frostborn.md`](creative/frostborn.md) | 《霜脉 Frostborn》故事与逐帧效果脚本 v2.0（180s 七幕单次叙事：静默 → 诞生 → 枝晶生长 → 蔓延 → 冰境 → 破晓 → 凝定；三分钟滚轮驱动的 scrollytelling，终帧定格非循环） |
 
 ### architecture — 架构
 
@@ -66,7 +67,7 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| — | [`plan/README.md`](plan/README.md) | 跨会话待办唯一事实来源：决策记录（氛围层 look 与视觉方向分层、wind-maple 接入 look、tileNoise→mistBank 暂不做、地形图等地形场景）、GSL 参考示例复用优先级（storm-meadow 剩余 / reveal 可逆光轨 / water-simulation / glass-refraction / particle-morph）、工程待办、已完成归档 |
+| — | [`plan/README.md`](plan/README.md) | 跨会话待办唯一事实来源：决策记录（氛围层 look 与视觉方向分层、wind-maple 接入 look、滚轮叙事以场景级 opt-in 落地于 frostborn、tileNoise→mistBank 暂不做、地形图等地形场景）、GSL 参考示例复用优先级（storm-meadow 剩余 / reveal 可逆光轨 / water-simulation / glass-refraction / particle-morph）、工程待办、已完成归档 |
 
 ### research — 参考研究
 
@@ -151,6 +152,12 @@
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
 | 41 | [`41-cloud-rift.md`](scenes/cloud-rift/41-cloud-rift.md) | 30s 八幕「风经过大地，光曾来过，万物记住了那一瞬」：四向自洽孤岛主体（`coastDist` 四向岸线 + 六层 23 万草叶覆盖 360°）+ 风暴天幕 / 撕裂状云隙 / 5 条错开光柱 / 地形高度驱动的水线 / 破碎金色浪尖 / 普通混合低空雾 + `look` 氛围调色开关（cinematic 默认 / natural 写实）+ 可拉远俯瞰全岛（`maxDistanceScale 2.6`）；按创作母本 v1.1，含"加法雾色经 ACES 偏绿""四向孤岛""两种 hash 岸线错位"等 13 条踩坑 |
+
+**frostborn · 霜脉**
+
+| 编号 | 文档 | 一句话 |
+| :--- | :--- | :--- |
+| 43 | [`43-frostborn.md`](scenes/frostborn/43-frostborn.md) | 180s 七幕单次叙事 + 全仓库首个滚轮叙事场景：确定性六方枝晶实例几何（`frostCrystal` 四材质 / 晶核 `plate` 模式 / 顶点着色器按进度生长）+ 冻面霜脉水珠（`frostPane`）+ 天幕 / 逆光冷雾 / 悬浮霜尘（`frostDust`）+ 前景剪影冰枝与电影化调色 + 单程运镜（`loop:false`）+ 平台 opt-in 能力（`interaction:'scroll'`、`ScrollNarrative`、`autoplay:false`、`setCameraInteractive`）；含"晶核碎针""薄片发白""冻面豹纹""破晓暖雾洗屏""三分钟帧号超出校验器"等 17 条踩坑 |
 
 ## 约定
 

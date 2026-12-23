@@ -93,3 +93,5 @@
 | 霜蝶 · 翅上的星图 `butterfly-starmap` | [`butterfly-starmap.md`](butterfly-starmap.md) | v1.0，已按母本实现 30s 八幕「翅纹变成路，路再把翅纹还回来」（霜翅·未醒 → 霜复·待光） |
 | 火树银花 · 灰烬里的春 `fire-silver-bloom` | [`fire-silver-bloom.md`](fire-silver-bloom.md) | v1.0，已按母本实现 30s 八幕「火把春天烧进疤里」（焦枝·余烬 → 夜尽·待明） |
 | 风过枫林 `wind-maple` | [`wind-maple.md`](wind-maple.md) | v1.1，已按母本实现 30s 八幕「风把一树的红交给草地，光又把它读回天空」（静林 → 归），参考 GSL wind-maple |
+| 云隙 `cloud-rift` | [`cloud-rift.md`](cloud-rift.md) | v1.1，已按母本实现 30s 八幕「风经过大地，光曾来过，万物记住了那一瞬」（风暴草甸 + 云隙体积光），首尾无缝闭环 |
+| 霜脉 `frostborn` | [`frostborn.md`](frostborn.md) | v2.0，已按母本实现 180s 七幕单次叙事「微小的秩序如何在静默中诞生，并逐渐形成一个宏大的世界」（静默 → 凝定），滚轮驱动的 scrollytelling，终帧定格非循环 |

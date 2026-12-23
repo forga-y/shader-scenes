@@ -24,3 +24,5 @@ export * from './flora';
 export * from './fauna/frostButterfly';
 export * from './fauna/frostButterfly/lamp';
 export * from './objects';
+export * from './mineral/frostCrystal';
+export * from './mineral/frostPane';

@@ -151,6 +151,20 @@ export class CameraController {
     }
   }
 
+  /**
+   * 手动环绕总开关。滚轮叙事等由导演机位完全驱动的作品关闭它：
+   * 滚轮留给时间轴，拖拽不再抢走机位；重新开启后运镜从当前进度继续。
+   */
+  public setInteractive(enabled: boolean): void {
+    this.controls.enabled = enabled;
+    if (!enabled) {
+      this.userInteracting = false;
+      this.manualCamera = false;
+      this.isTransitioning = false;
+      this.lastShotIndex = -1;
+    }
+  }
+
   public snapToPreset(preset: CameraPreset): void {
     this.activePreset = preset;
     this.refreshBase();
@@ -433,7 +447,17 @@ export class CameraController {
       this.controls.minDistance = Math.max(MIN_DISTANCE, distance * 0.3);
     } else {
       this.containMinDistance = 0;
-      if (!this.subjectFrame) this.controls.maxDistance = DEFAULT_MAX_DISTANCE;
+      // framing: 'none' 预设可声明自己的缩放范围（微距推近 / 大场景拉远）；
+      // 未声明时保持旧行为，不改变既有场景的取景。
+      if (preset.minDistance !== undefined) {
+        this.controls.minDistance = Math.max(0.1, preset.minDistance);
+      }
+      if (preset.maxDistance !== undefined) {
+        this.controls.maxDistance = Math.max(1, preset.maxDistance);
+      }
+      if (!this.subjectFrame && preset.maxDistance === undefined) {
+        this.controls.maxDistance = DEFAULT_MAX_DISTANCE;
+      }
     }
 
     if (nominalDistance > 0.0001) {

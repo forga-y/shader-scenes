@@ -16,6 +16,7 @@
 | 2026-12-22 | 参考项目**只借效果、不搬场景**；新作品一律先写创作母本再实现 | 参考示例是技术演示（第一人称穿泡、实验台浮鸭、给点云涂色），题材不合画廊气质；本项目标准是 30s 八幕因果闭环，母本是唯一事实来源 |
 | 2026-12-22 | 把「氛围感」与「视觉方向」分层：`cloud-rift` 默认 `cinematic` 调色 + `look` 开关可切回 `natural` | 用户指出云隙偏写实、与既往作品氛围不统一。量化后发现氛围感来自影调分布（darkPct）、主色相集中度、光比与后期，而风/云/光/浪运动与构图属视觉方向层不动；`look.ts` 只换"胶片"不换内容，场景级 opt-in，不波及已完成场景 |
 | 2026-12-22 | 滚轮叙事（滚动切分镜）**暂不做**，只留作未来大场景候选 | 用户明确当前场景不需要；滚轮已被 OrbitControls 占用做缩放，贸然改成切分镜会破坏现有操作。设计约束已记入下方待办，避免以后重新推导 |
+| 2026-12-23 | 滚轮叙事以**场景级 opt-in** 落地于新作品《霜脉》`frostborn`：`interaction:'scroll'` + `ScrollNarrative` 组件，既有场景零改动 | 用户给出《霜脉》60 秒导演脚本，后按反馈延长为 180 秒三分钟版并重建氛围层，明确要求滚轮驱动 scrollytelling（下进上退、慢滚观察、停手定格、自动播放共用一条时间轴）。滚轮冲突在场景内解决：滚动叙事场景关闭 OrbitControls（`setCameraInteractive(false)`）并隐藏 `PlaybackDock`；其余场景不声明 `interaction` 即保持原样。配套平台能力：`CameraMove.loop:false` 单程样条、`framing:'none'` 机位自带缩放上下限、`EngineHost` `autoplay:false` 进场暂停 |
 
 ## 待办：参考示例复用（Gaussian-Splat-Lite → Shader Scenes）
 
@@ -55,7 +56,7 @@
 | 玻璃与折射簇 | `glass-refraction` 背景捕获 + 透射；已落地薄膜色、`rollOff` | **《窗上的雾》**：冷白晨光里一扇起雾的玻璃窗，光穿过窗面折射出倒置的院子和彩虹边，雾里慢慢聚出又散掉一个影子，最后只剩一滴水滑下。氛围：冷白 + 一点暖，干净、脆弱、微距；拍「隔着什么看」 | 待构思 |
 | 粒子形态转换簇 | `particle-morph` 配对纹理 + 剥离 + 收缩成尘 | **《蒲公英的夜航》**：一株蒲公英在夜风里散成光尘，飘过旷野与水面，最后在另一处重新聚成一株、回到原位。氛围：月夜银白、轻盈、慢；拍「离开是为了回到」 | 待构思 |
 
-> 所有新作品都要有**氛围感**（温度、湿度、光线、声音、色彩先立住），且题材不得与现有作品（记忆树 / 虎啸 / 牡丹 / 淤泥与天光 / 夜梅微雨 / 星屑琉璃瓶 / 霜蝶 / 火树银花 / 风过枫林）重复。`wind-maple` 保留现状，不重做。
+> 所有新作品都要有**氛围感**（温度、湿度、光线、声音、色彩先立住），且题材不得与现有作品（记忆树 / 虎啸 / 牡丹 / 淤泥与天光 / 夜梅微雨 / 星屑琉璃瓶 / 霜蝶 / 火树银花 / 风过枫林 / 云隙 / 霜脉）重复。`wind-maple` 保留现状，不重做。
 
 ## 待办：作品与工程
 
@@ -64,7 +65,6 @@
 | `garden-of-light` / `nocturnal-wings` / `silk-wave` / `vesper-bloom` 未优化 | 未做 v2 级优化，不参与升级回归 | 逐个按已完成场景标准重做后再纳入回归 | 待做 |
 | `silk-wave` 使用已弃用的 `iridescenceThicknessRange` | `src/scenes/silk-wave/index.ts:49` | 重做该场景时换新 API | 待做 |
 | 逻辑大文件按「触碰时再拆」 | `memory-tree/index.ts` 1114 行、`meadow/index.ts` 1100 行、`beamSculpture.ts` 983 行 | 下一次改到哪个就在那次改动里拆，不单独清理 | 待做 |
-| 滚轮叙事（滚动切分镜） | 用户提到类似项目用滚轮切换效果 / 分镜；`cloud-rift` 当前不需要，未来大场景可能要。已确认技术可行：场景状态与相机都是 `snapshot.progress` 的纯函数（`EngineHost.startLoop` 每帧把 progress 喂给 `effect.update` 和 `cameraController.update`），滚动只需驱动 `TimelineController.seekByProgress()`，八幕边界直接用 `snapshot.phases`；场景内部零改动 | 开工前先定两件事：① 滚轮映射（模式开关切换 / Shift+滚轮 / 滚轮永远切镜+右键拖拽缩放），② 推进节奏（逐幕吸附 / 连续拖+停手吸附 / 连续不拖）；首次滚动自动暂停自动播放，时间轴滑块继续同步；在 `EngineHost` 层拦 wheel，不进 scene | 搁置 |
 
 ## 已完成（归档）
 
@@ -81,3 +81,4 @@
 | 2026-12-22 | 新作品《云隙》`cloud-rift` v1.0：海岸草甸主体 + `stormSky` / `riftBeam` / `coastSea` / `coastMist` + 八幕编排 / 两首配乐 / 封面；闭环 mean 0 | `docs/creative/cloud-rift.md`、`docs/scenes/cloud-rift/41-cloud-rift.md` |
 | 2026-12-22 | 《云隙》升 v1.4：v1.1 氛围调色开关（cinematic/natural）+ v1.2 真实感审查（斜三角/黑崖/云底竖纹）+ v1.3 海边闪烁与水线（fwidth 抗锯齿 + 地形高度驱动水线）+ v1.4 360° 孤岛（四向岸线 + 六层草甸 + 拉远俯瞰）| 用户三轮反馈：氛围不足 / 两处硬伤 / 旋转背面是死的；8 方位截图 + 用户机位 + 俯瞰全通过，闭环 mean 0 |
 | 2026-12-22 | 氛围感调色规范 `docs/guides/42-atmosphere-look.md`；`wind-maple` 升 v1.3：`look` 开关（cinematic 暮色胶片 / natural 写实原样）、`displayTint.ts` 共享显示域色板变换、`sunShafts.setOpacityScale`、`MeadowPalette.grassTint` | 用户要求「把风过枫林做出氛围感，参数面板要有切换，先把方法沉淀成文档再落地」；natural 6 帧 `img-diff` mean 0，cinematic meanLuma 0.25–0.27 / meanSat 0.43–0.47 / 暖红橙 + 冷蓝双色，两种 look 闭环 mean 0；详见 `docs/scenes/wind-maple/40-wind-maple.md` §5.4 |
+| 2026-12-23 | 新作品《霜脉》`frostborn` v2.0：180s 七幕单次叙事 + 滚轮叙事；`frostCrystal`（确定性六方枝晶实例几何 + 三材质）/ `frostPane`（冻面霜脉水珠）/ `frostSky` / `frostMist` + 单程运镜 / 两首配乐 / 封面；平台能力 `loop:false`、`autoplay:false`、`setCameraInteractive`、`ScrollNarrative` | 用户给出导演脚本「微小的秩序如何在静默中诞生」，反馈「一分钟不够 / 滚轮太快 / 氛围不足」后延长到三分钟并重建氛围层；14 个进度取帧六轮视觉修正，`fb-ui.mjs` 验证滚轮 / 键盘 / Home-End / Space 自动播放 / 暂停定格；详见 `docs/creative/frostborn.md`、`docs/scenes/frostborn/43-frostborn.md` |

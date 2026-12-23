@@ -73,6 +73,12 @@ import {
   GARDEN_PALETTES,
   GARDEN_PARAMS,
 } from '../scenes/garden-of-light/config';
+import {
+  FROSTBORN_CAMERA_PRESETS,
+  FROSTBORN_PALETTES,
+  FROSTBORN_PARAMS,
+  FROSTBORN_SCENE_PALETTES,
+} from '../scenes/frostborn/config';
 
 /**
  * Central Effect Registry — Single Source of Truth for the Homepage Portal.
@@ -542,6 +548,45 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     load: async () => {
       const mod = await import('../scenes/cloud-rift');
       return mod.createCloudRiftEffect();
+    },
+  },
+  {
+    id: 'frostborn',
+    indexLabel: '15',
+    title: '霜脉 · 冰晶森林',
+    subtitle: 'Frostborn',
+    category: 'shader',
+    categoryLabel: '程序化冰晶与冷光',
+    year: '2026',
+    techStack: ['Multi-Habit Frost Grammar', 'Substrate-Bound Dendrites', 'Instanced Ice Prisms', 'Four Ice Materials', 'Frosted Pane & Condensation', 'Cold Backlight & Frost Dust', 'Scroll Narrative (180s)', 'Dawn Ambient Light'],
+    // 封面取自该场景真实渲染帧（冰境高潮，进度 0.7333）
+    coverImage: '/assets/images/effect_frostborn_cover.jpg',
+    cursor: 'spark',
+    coverCaption: '多晶型霜花 · 贴面生长 · 冷雾与破晓淡金：一颗晶核长成一片森林',
+    interaction: 'scroll',
+    scrollTitle: 'FROSTBORN',
+    description:
+      '一块寒冷的六角冻面，几颗冷凝水珠。一颗微小晶核在静默里出现，贴着冻面长出有主导方向的蕨叶霜枝；板、针、星状枝晶与粒状雾凇在冷边和划痕上依次醒来，侧枝按母枝到达的时间逐级分叉，直到霜花由一株长成一片森林。远处渗来极淡的暖金，透射、反射与折射一起变暖，生长放缓、停止，机位停稳——微小的秩序在静默中诞生，并最终成为一个可以被观看的世界。',
+    highlights: [
+      '真实霜花多晶型：板 / 针 / 星状枝晶 / 蕨叶 / 粒状雾凇五类 habit 按固定种子分配；蕨叶用 2–3 条主导枝 + 高密度 ±60° 羽状侧枝，贴附冻面生长，不再是悬浮六臂雪花',
+      '生长有因果：侧枝出生时刻由母枝尖端到达该处的时间推导，二次枝再从侧枝到达时间推导；每段枝一次生成，顶点着色器按全局进度展开，滚动回退与任意 seek 同帧',
+      '四种冰材质共用一份着色器：透明冰（厚度折射深蓝 / 冷银反射 / 棱缘菲涅尔）、霜化冰（乳白漫反射 / 霜粒）、霜晶结构（沿枝轴针状微结构随视角变化）、前景剪影冰枝（暗蓝大枝只留银棱）',
+      '氛围层：深蓝冷玻璃冻面 + 主体后方冷光池、冷侧逆光晕、逆光散射的十二层冷雾、约 1300 粒悬浮霜尘与近镜失焦光斑、蓝调暗部与冰白高光的电影化调色',
+      '冻面微距：三向锐利霜针、内部裂纹、两层冷凝水珠，以及十枚冷边 / 划痕种子驱动的凝华场；前缘向外推进、中心留清晰区，开场 0–24s 的冷面与水珠可读',
+      '早生板 / 针 / 雾凇微晶在第一次高潮前出现，九颗侧晶依次醒来，三株前景冰枝从画幅边缘入画，十余株远晶剪影隐入冷雾；冰境一幕五层空间完整同框',
+      '破晓只给淡金环境光：天幕远处低角度暖辉、雾被染成暖白、晶体透射 / 反射 / 折射同步变暖，无闪白、无光柱、无耀斑',
+      '180 秒（三分钟）单次叙事（终帧定格）：静默 → 诞生 → 枝晶生长 → 蔓延 → 冰境 → 破晓 → 凝定；单程导演运镜，168s 后机位完全停稳',
+      '滚轮叙事入口：滚轮 / 触控板 / 触摸驱动时间轴，约 7200px 走完全片，慢滚细看、快滚浏览、停止定格；方向键与 PageUp / PageDown 步进；空格自动播放共用同一时间轴；左下角极简提示 FROSTBORN · 00:18 / 03:00',
+      '四套配色（霜银 / 冰川深蓝 / 破晓金 / 灰霜）与 4 个实时参数（辉光强度 / 冷雾浓度 / 破晓暖光 / 霜面细节）',
+    ],
+    detail: SCENE_DETAILS['frostborn'],
+    palettes: FROSTBORN_SCENE_PALETTES,
+    defaultPaletteId: FROSTBORN_PALETTES[0].id,
+    params: FROSTBORN_PARAMS,
+    defaultCameraPresetId: FROSTBORN_CAMERA_PRESETS[0].id,
+    load: async () => {
+      const mod = await import('../scenes/frostborn');
+      return mod.createFrostbornEffect();
     },
   },
 ];
