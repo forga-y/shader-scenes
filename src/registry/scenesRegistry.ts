@@ -79,6 +79,12 @@ import {
   FROSTBORN_PARAMS,
   FROSTBORN_SCENE_PALETTES,
 } from '../scenes/frostborn/config';
+import {
+  CHRYSALIS_CAMERA_PRESETS,
+  CHRYSALIS_PALETTES,
+  CHRYSALIS_PARAMS,
+  CHRYSALIS_SCENE_PALETTES,
+} from '../scenes/chrysalis/config';
 
 /**
  * Central Effect Registry — Single Source of Truth for the Homepage Portal.
@@ -422,20 +428,20 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     category: 'particles',
     categoryLabel: '夜色叙事粒子',
     year: '2026',
-    techStack: ['Procedural Wing Membrane', 'Vein-Topology Field', 'Analytic Star Map', 'UnrealBloom'],
-    // 封面取自该场景真实渲染帧（高潮 F1013，进度 0.5625）
+    techStack: ['Nymphalid Anatomy & Veins', '30-Vein Star Topology', 'Fire Flame & Warm Stream', 'Analytic Ignition Path', 'Atmosphere Look & Moonlight Medium', 'UnrealBloom'],
+    // 封面取自该场景真实渲染帧（逐星点亮 F1261，进度 0.70，默认雪夜炉火 look）
     coverImage: '/assets/images/effect_butterfly_starmap_cover.jpg',
     cursor: 'petal',
-    coverCaption: '320 颗星点 · 翅上霜晶 / 夜空星图 / 回脉暖线三形态',
+    coverCaption: '320 颗星点 · 四脉 30 脉星图 / 雪夜炉火光路',
     description:
-      '寒夜里，一只翅上结霜的蝶飞向一盏将熄的灯。暖沿翅脉把霜化成星，星在夜空排成它翅脉的图；它循着这张图飞回灯下，星又收进翅脉，霜重新盖上——只留下那条旧暖线。星图不是贴在夜空里的背景板，而是翅纹被放大之后的样子；回收不是消失，是路重新变成纹。',
+      '寒夜风雪里，一只翅上结霜的蛱蝶栖在将熄的油灯旁。它三次短促扑翼跳到灯左，把翅上仅存的暖一股股扇进灯芯，霜晶成片崩落，灯仍被寒潮吹灭；蝶点亮右前翅那条旧暖线俯身深扇，灯复燃成双层泪滴火舌，火焰卷起火星柱把 320 颗星托成四脉星图。蝶沿弧形星路把途经的星与连线逐段点成金琥珀，再接住一粒火种飞回原枝收翅，把暖留在旧暖线上。',
     highlights: [
-      '同一批 320 颗星点的三种形态：翅上霜晶 → 夜空星图 → 回脉暖线，全部按归一化进度解析求值',
-      '四翅物理主体：杯曲半透翅膜、分叉翅脉、贴脉霜晶、六足与触角齐全；一条旧暖线首尾都在',
-      '星图拓扑来自翅脉采样：2 主干 + 6 侧支，内快外慢自转，回收按距脉距离倒序归位',
-      '将熄的灯是暖源与归途地标，交换完成后熄灭；开场与结尾都未点燃',
-      '30 秒八幕无缝闭环：翅纹变成路，路再把翅纹还回来；F1801 ≡ F0001',
-      '四套配色（霜白月海 / 铜绿月灰 / 烛暖纸白 / 紫晶幻昼）与 6 个实时参数',
+      '「饲灯成星」双向救援因果链：扇暖融霜 → 寒潮压灭 → 旧暖线救火 → 火升成星 → 逐星点亮 → 衔火种归翅，每一次变亮都有可见上游动作',
+      '真实飞行物理：YXZ 偏航-俯仰-滚转、速度切线朝向、84 整周期大振幅振翅与身体沉浮耦合、三次短跳而非平飘',
+      '多层可见叙事介质：双层泪滴火舌 + 180 螺旋火星 + 900 粒扇翅暖流 + 800 粒融霜崩落 + 横向风偏风雪 + 枝头霜壳与 26 枚冰凌',
+      '320 颗星由灯焰火星源云升起成形、回收隐入火光；30 条真实脉四根分离，蝶沿 3D 弧线飞到哪颗星、哪颗星与连线就同步变金',
+      '30 秒八幕连续无硬切 Hermite 运镜 + 4 机位预设 / 可见镜头栏 / 数字键 1–4 / 宽范围自由滚轮：F1801 ≡ F0001',
+      '默认「雪夜炉火」氛围胶片（右上月光薄雾 / 斜向月光束 / 枝下低雾 / 冰尘，可关为 natural 基线）+ 四套配色与 1 开关 6 滑杆',
     ],
     detail: SCENE_DETAILS['butterfly-starmap'],
     palettes: BUTTERFLY_PALETTES,
@@ -587,6 +593,44 @@ export const SCENES_REGISTRY: SceneRegistryEntry[] = [
     load: async () => {
       const mod = await import('../scenes/frostborn');
       return mod.createFrostbornEffect();
+    },
+  },
+  {
+    id: 'chrysalis',
+    indexLabel: '16',
+    title: '化蛹 · 化不开的那一粒',
+    subtitle: 'Chrysalis · The One Grain That Would Not Dissolve',
+    category: 'shader',
+    categoryLabel: '半透生物主体与细胞光尘',
+    year: '2026',
+    techStack: ['Translucent Amber Shell (custom half-transparent shader)', 'Analytic 1200-cell Dust Migration', 'Parametric Wings + Eyespot', 'Wet-to-Dry Wing Inflation', 'Y-Seam Crack Light', 'Display-Space Look (amber / natural)'],
+    // 封面取自该场景真实渲染帧（高潮峰值 F1013，进度 0.5625）
+    coverImage: '/assets/images/effect_chrysalis_cover.jpg',
+    cursor: 'petal',
+    coverCaption: '半透琥珀蛹 · 1200 粒光尘沿翅脉归位 · 旧斑落成眼斑瞳孔',
+    description:
+      '叶背悬着一枚逆光的琥珀色蛹，里面一条虫影蜷着，胸节里亮着 4 处淡青翅原基，腹中有一粒幼虫时吞下、消化不了的树脂小粒。虫影从尾到头化成一滩旋转的光尘，唯独 4 处翅原基与那粒旧斑不化；翅脉从原基向外抽出，光尘被骨架收拢、先脉后鳞沿脉就位，旧斑被流带进后翅，正好停在眼斑的中心。蛹壳沿一条亮缝裂开，湿翅充气展开、晾干定色；蝶飞走，起飞下压的翅风把松脱的空壳带落，旧丝上又挂起一条新的幼虫，化成同一枚琥珀色的蛹。',
+    highlights: [
+      '半透琥珀蛹壳：旋转剖面 5 节腹环 + 内壁薄层，自定义半透着色器（逆光透射 / 厚度差 / 菲涅尔边光 / 壳内暖光），不用 transmission，壳内物体先画、壳后画，无排序翻转',
+      '虫影与 4 处翅原基：蜷曲 8 腹节 + 3 胸节 + 头，溶解波前自尾向头逐节崩散；胸节里 4 处淡青翅原基（成虫盘）不参与溶解，翅脉从原基抽出，不是溶解后凭空长骨架',
+      '1200 粒细胞光尘：前翅 2×280 + 后翅 2×200 + 身体/触角/足 240，单次绘制；每粒带固定槽位（按折拢翅面与翅脉采样）、释放阈值、到达顺序，顶点着色器解析走完「贴附虫体 → 绕旧斑漩涡 → 沿翅脉先脉后鳞 → 成翅」，不增不减、可任意 seek',
+      '旧斑只有 1 粒：直径 0.03 的琥珀核 + 暖边，腹中起点被流带沿后翅主脉带进眼斑中心，成为瞳核（外圈 0.06 暗环包成视觉瞳孔），此后作为成蝶子节点随蝶离画',
+      '成蝶四翅：参数化前/后翅轮廓 + 分叉翅脉 + 眼斑同心环（直径 0.22 / 0.15 / 0.09 / 0.06，收敛角向噪声 + 鳞粉点阵）；三态解析混合——壳内折拢贴壁 → 出壳湿翅皱缩 35% → 泵体液展开 100%，再晾干定色',
+      '裂壳有因果：翅占满壳内撑紧 → 胸背 Y 形缝亮起窄光（宽 ≤ 1.5% 蛹长）→ 壳沿背缝向两侧张开、下半壳淡出只剩上半壳挂丝 → 蝶挂在裂口下缘展翅',
+      '空壳坠落有前因：蝶首振起飞下压的翅风让丝柄松脱，空壳先打转再脱丝坠落出画；旧丝垫始终留在叶背，新幼虫沿同一根丝挂下、J 形、硬化成新蛹，姿态与开场逐项相等',
+      'Act 8 延时摄影：叶影 0.6s 一周期快速扫过叶背与蛹壳、光转冷青，读作时间流逝而不是天气变化；F1801 ≡ F0001',
+      '氛围调色（琥珀暮色，默认开）：冷色槽把叶背/天幕压进青墨绿，暖色槽把壳/亮缝/光尘/眼斑提纯偏琥珀，泛光阈值 0.72 只抓光尘核、亮缝与旧斑；开关一关回到写实基线（natural 逐项恒等）',
+      '30 秒八幕无缝闭环：悬蛹·静 → 起溶·尾先化 → 化尽·只余一粒 → 成脉·归位 → 空壳·有翅（高潮）→ 裂壳·羽化 → 晾翅·试飞 → 新蛹·归',
+      '四套配色（琥珀叶背 / 月白纸茧 / 铜绿苔影 / 紫晶幻昼）与 6 个实时参数（溶解速度 / 光尘密度 / 壳透光度 / 旧斑亮度 / 泛光强度 / 氛围调色）',
+    ],
+    detail: SCENE_DETAILS['chrysalis'],
+    palettes: CHRYSALIS_SCENE_PALETTES,
+    defaultPaletteId: CHRYSALIS_PALETTES[0].id,
+    params: CHRYSALIS_PARAMS,
+    defaultCameraPresetId: CHRYSALIS_CAMERA_PRESETS[0].id,
+    load: async () => {
+      const mod = await import('../scenes/chrysalis');
+      return mod.createChrysalisEffect();
     },
   },
 ];

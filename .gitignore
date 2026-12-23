@@ -14,7 +14,9 @@ Thumbs.db
 
 # 第三方参考仓库：本地浅克隆作研究用，不入库（研究笔记在 docs/research/）
 # 用根锚定，避免误伤 docs/research/ 下要入库的研究笔记
-/research/
+# 忽略目录内所有内容，但保留 .gitkeep 占位使 research/ 目录本身存在于仓库
+/research/*
+!/research/.gitkeep
 
 # Skill 打包产物，由构建/打包命令生成
 /skills/scene-mother-script.zip

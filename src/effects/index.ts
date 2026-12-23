@@ -89,3 +89,8 @@ export * from './light/beamSculpture';
 export * from './atmosphere/frostSky';
 export * from './atmosphere/frostMist';
 export * from './atmosphere/frostDust';
+export * from './particles/cellDust';
+export * from './light/seamLight';
+export * from './light/fireFlame';
+export * from './light/warmStream';
+export * from './particles/frostFall';

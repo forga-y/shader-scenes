@@ -9,6 +9,8 @@ export interface ViewportHotkeyActions {
   onToggleFocus: () => void;
   /** C：显示 / 隐藏画面字幕（当前幕名称） */
   onToggleSubtitles: () => void;
+  /** 数字键 1–4（含小键盘）：直接切换对应机位预设；未提供时不拦截数字键 */
+  onSelectCameraPreset?: (index: number) => void;
   onEscape: () => void;
 }
 
@@ -40,6 +42,20 @@ export function useViewportHotkeys(actions: ViewportHotkeyActions): void {
         case 'Escape':
           actionsRef.current.onEscape();
           break;
+        case 'Digit1':
+        case 'Numpad1':
+        case 'Digit2':
+        case 'Numpad2':
+        case 'Digit3':
+        case 'Numpad3':
+        case 'Digit4':
+        case 'Numpad4': {
+          if (!actionsRef.current.onSelectCameraPreset) return;
+          event.preventDefault();
+          const index = Number(event.code.slice(-1)) - 1;
+          actionsRef.current.onSelectCameraPreset(index);
+          break;
+        }
         default:
           if (event.key === 'h' || event.key === 'H') {
             actionsRef.current.onToggleHud();

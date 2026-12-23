@@ -25,11 +25,12 @@
 | — | [`creative/mud-and-skylight.md`](creative/mud-and-skylight.md) | 《淤泥与天光》故事与逐帧效果脚本 v2（当前创作事实来源） |
 | — | [`creative/plum-rain.md`](creative/plum-rain.md) | 《夜梅微雨 · 落花星雨》故事与逐帧效果脚本 v2.3（30s 八幕：借与还；离轴平面镜倒影） |
 | — | [`creative/particle-fountain.md`](creative/particle-fountain.md) | 《星屑琉璃瓶 · 倒出一片星海》故事与逐帧效果脚本 v2（30s 八幕：倒出与收回） |
-| — | [`creative/butterfly-starmap.md`](creative/butterfly-starmap.md) | 《霜蝶 · 翅上的星图》故事与逐帧效果脚本 v1（30s 八幕：翅纹变成路，路再把翅纹还回来） |
+| — | [`creative/butterfly-starmap.md`](creative/butterfly-starmap.md) | 《霜蝶 · 翅上的星图》故事与逐帧效果脚本 v3.3（30s 八幕「饲灯成星」：蝶扇暖救灯 → 灯复燃化星 → 蝶点亮星路又衔回一粒火种；360° 天幕月光环境与自由机位、无常驻悬浮镜头栏） |
 | — | [`creative/fire-silver-bloom.md`](creative/fire-silver-bloom.md) | 《火树银花 · 灰烬里的春》故事与逐帧效果脚本 v1（30s 八幕：火把春天烧进疤里） |
 | — | [`creative/wind-maple.md`](creative/wind-maple.md) | 《风过枫林》故事与逐帧效果脚本 v1.3（30s 八幕：风把一树的红交给草地，光又把它读回天空；悬停笔画采样） |
 | — | [`creative/cloud-rift.md`](creative/cloud-rift.md) | 《云隙 · WHERE THE SKY BREATHES》故事与逐帧效果脚本 v1.1（30s 八幕：风先到 → 草浪 → 云隙 → 暖金光掠过沙丘 / 草尖 / 远海浪尖 → 云合拢；首尾无缝闭环；增补氛围调色开关） |
 | — | [`creative/frostborn.md`](creative/frostborn.md) | 《霜脉 Frostborn》故事与逐帧效果脚本 v2.0（180s 七幕单次叙事：静默 → 诞生 → 枝晶生长 → 蔓延 → 冰境 → 破晓 → 凝定；三分钟滚轮驱动的 scrollytelling，终帧定格非循环） |
+| — | [`creative/chrysalis.md`](creative/chrysalis.md) | 《化蛹 · 化不开的那一粒》故事与逐帧效果脚本 v1.2（30s 八幕闭环：虫影溶解成 1200 粒光尘，唯一化不开的旧斑落成眼斑瞳孔；已实现，见 `44-chrysalis`） |
 
 ### architecture — 架构
 
@@ -133,7 +134,14 @@
 
 | 编号 | 文档 | 一句话 |
 | :--- | :--- | :--- |
-| 37 | [`37-butterfly-starmap.md`](scenes/butterfly-starmap/37-butterfly-starmap.md) | 30s 八幕「翅纹变成路，路再把翅纹还回来」：霜蝶物理主体 + 320 颗星点三形态（按创作母本 v1.0） |
+| 37 | [`37-butterfly-starmap.md`](scenes/butterfly-starmap/37-butterfly-starmap.md) | 30s 八幕「饲灯成星」：YXZ 飞行物理 + 泪滴火舌/暖流/融霜/风雪 + 320 星逐星点亮 + 连续运镜与「雪夜炉火」氛围 + 球面天幕环境（按创作母本 v3.3） |
+
+**chrysalis · 化蛹**
+
+| 编号 | 文档 | 一句话 |
+| :--- | :--- | :--- |
+| — | [`化蛹-技术转译.md`](scenes/chrysalis/化蛹-技术转译.md) | 导演评审 + 六维评级（3.5/5，有条件通过）+ 本地/全网复用调研 + 逐层技术拆解 + 最小原型 P1–P4 + 母本 v1.1 修订清单 |
+| 44 | [`44-chrysalis.md`](scenes/chrysalis/44-chrysalis.md) | 30s 八幕「化开旧的，只留一粒化不开的旧斑」：半透琥珀蛹主体（壳 / 虫影 / 4 原基 / 旧斑 / 成蝶 / 新幼虫 / 叶与丝，两代同根装配保证闭环）+ 1200 粒光尘三形态（`cellDust`）+ 亮缝与壳内光（`seamLight`）+ `look` 氛围调色（amber 默认 / natural）+ 6 分镜循环运镜 + 两首配乐；含"壳过亮像灯罩""裂壳贯穿全长""空壳坠落后壳内光悬空""湿翅脉冷青"等 14 条踩坑 |
 
 **fire-silver-bloom · 火树银花**
 

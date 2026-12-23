@@ -87,6 +87,11 @@ export function SettingsDrawer({
             type="button"
             onClick={onToggleAutoDrift}
             aria-pressed={autoDrift}
+            title={
+              autoDrift
+                ? '关闭自动运镜（拖拽或滚轮也可随时自由接管）'
+                : '恢复自动运镜，平滑回到当前进度的导演镜头'
+            }
             className={quietButton}
           >
             {autoDrift ? '自动运镜 · 开' : '自动运镜 · 关'}
@@ -94,17 +99,24 @@ export function SettingsDrawer({
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3">
-          {cameraPresets.map((preset) => {
+          {cameraPresets.map((preset, index) => {
             const active = preset.id === activePresetId;
             return (
               <button
                 key={preset.id}
                 type="button"
+                title={`${preset.label}（快捷键 ${index + 1}）`}
                 onClick={() => onPresetSelect(preset)}
-                className={`border-b pb-1.5 text-left text-[11px] transition-colors ${
+                style={
                   active
-                    ? 'border-rose-400/80 text-rose-100'
-                    : 'border-white/10 text-zinc-500 hover:text-zinc-100'
+                    ? {
+                        borderColor: 'color-mix(in srgb, var(--hud-accent, #e4e4e7) 80%, transparent)',
+                        color: 'var(--hud-accent, #e4e4e7)',
+                      }
+                    : undefined
+                }
+                className={`border-b pb-1.5 text-left text-[11px] transition-colors ${
+                  active ? '' : 'border-white/10 text-zinc-500 hover:text-zinc-100'
                 }`}
               >
                 {preset.label}
@@ -130,9 +142,17 @@ export function SettingsDrawer({
                   key={palette.id}
                   type="button"
                   onClick={() => onPaletteChange(palette.id)}
+                  style={
+                    active
+                      ? {
+                          borderColor:
+                            'color-mix(in srgb, var(--hud-accent, #e4e4e7) 80%, transparent)',
+                        }
+                      : undefined
+                  }
                   className={`flex items-center gap-2 border-b pb-1.5 text-left text-[11px] transition-colors ${
                     active
-                      ? 'border-rose-400/80 text-zinc-50'
+                      ? 'text-zinc-50'
                       : 'border-white/10 text-zinc-500 hover:text-zinc-100'
                   }`}
                 >
@@ -171,8 +191,17 @@ export function SettingsDrawer({
                     role="switch"
                     aria-checked={checked}
                     onClick={() => onParamChange(param.key, !checked)}
+                    style={
+                      checked
+                        ? {
+                            borderColor: 'var(--hud-accent, #e4e4e7)',
+                            backgroundColor:
+                              'color-mix(in srgb, var(--hud-accent, #e4e4e7) 42%, rgba(12,12,18,0.88))',
+                          }
+                        : undefined
+                    }
                     className={`relative inline-flex h-4 w-8 shrink-0 items-center rounded-full border transition-colors ${
-                      checked ? 'border-rose-400/70 bg-rose-500/70' : 'border-white/20 bg-white/8'
+                      checked ? '' : 'border-white/20 bg-white/8'
                     }`}
                   >
                     <span

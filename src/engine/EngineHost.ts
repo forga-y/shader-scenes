@@ -108,6 +108,10 @@ export class EngineHost {
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.container);
 
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__host = this;
+    }
+
     void this.bootstrapEffect(options);
   }
 
@@ -231,6 +235,16 @@ export class EngineHost {
 
   public setAutoDrift(enabled: boolean): void {
     this.cameraController.setAutoDrift(enabled);
+  }
+
+  public getCameraControlState(): { autoDrift: boolean; manualCamera: boolean } {
+    return this.cameraController.getControlState();
+  }
+
+  public subscribeCameraControl(
+    listener: (state: { autoDrift: boolean; manualCamera: boolean }) => void,
+  ): () => void {
+    return this.cameraController.subscribeControlState(listener);
   }
 
   /** 关闭 / 开启手动环绕（滚轮叙事关闭后滚轮与拖拽都不再接管机位） */

@@ -76,6 +76,24 @@ Three failures that recur across projects and are worth checking first:
 - Is the background doing a job, including pure black if intentional?
 - Is there a clear color hierarchy and mood?
 - Do particles/dew/sound serve the same idea?
+- For constellation / star-map / schematic layers, does the **visual grammar**
+  match the intended metaphor, not just the literal topology? Anatomy (veins,
+  branches, nerves) is **continuous lines converging on root singularities with
+  bare endpoints** — map that literally and it reads as umbrella ribs, firework
+  fuses or a botanical chart even when the meaning was "stars rising from a
+  flame". A star chart / constellation grammar is **point-dominant**: staggered
+  point sizes along short chains, a bright terminal star at each chain end,
+  root-offset (`STAR_ROOT_CUT ≈ 0.16`) so nothing converges on a singular knot,
+  and material cooling from fire-gold to ice-silver as points rise.
+- **Hidden anchors vs visible skeleton:** when anchor curves are only landing
+  slots for light points ("骨架只是光点着落点，不能展示"), set line opacity to
+  **0**, not a faint alpha like 0.03 — faint lines still read as a dirty wire
+  skeleton. Keep the causal layer separate: light lines **only where already
+  ignited** (`vAlpha = base * vLit`), so "the butterfly lights the path" stays
+  visible without exposing an unlit blueprint.
+- Is the background sky continuous from **every** azimuth and distance? Rotate
+  90°/180°/270° and pull back: a glowing rectangle or vertical cut line means
+  sky atmosphere was staged on a 2D card instead of the dome.
 
 ### Motion
 

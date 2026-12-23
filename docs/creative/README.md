@@ -90,8 +90,9 @@
 | 淤泥与天光 `mud-and-skylight` | [`mud-and-skylight.md`](mud-and-skylight.md) | v2.0，已按母本实现水下淤泥世界 |
 | 夜梅微雨 · 落花星雨 `plum-rain` | [`plum-rain.md`](plum-rain.md) | v2.0，已按母本重做为 30s 八幕「借与还」（瓶中·一枝 → 归枝·待明） |
 | 星屑琉璃瓶 · 倒出一片星海 `particle-fountain` | [`particle-fountain.md`](particle-fountain.md) | v2.0，已按母本重做为 30s 八幕「倒出与收回」（瓶中·微澜 → 归静·待明） |
-| 霜蝶 · 翅上的星图 `butterfly-starmap` | [`butterfly-starmap.md`](butterfly-starmap.md) | v1.0，已按母本实现 30s 八幕「翅纹变成路，路再把翅纹还回来」（霜翅·未醒 → 霜复·待光） |
+| 霜蝶 · 翅上的星图 `butterfly-starmap` | [`butterfly-starmap.md`](butterfly-starmap.md) | v3.3「饲灯成星」，30s 八幕（霜封·余烬 → 霜落·留暖）；蝶扇暖救灯、灯复燃化星、蝶点亮星路又衔回一粒火种；月光环境入天幕球壳、自由机位同步且无常驻悬浮镜头栏 |
 | 火树银花 · 灰烬里的春 `fire-silver-bloom` | [`fire-silver-bloom.md`](fire-silver-bloom.md) | v1.0，已按母本实现 30s 八幕「火把春天烧进疤里」（焦枝·余烬 → 夜尽·待明） |
 | 风过枫林 `wind-maple` | [`wind-maple.md`](wind-maple.md) | v1.1，已按母本实现 30s 八幕「风把一树的红交给草地，光又把它读回天空」（静林 → 归），参考 GSL wind-maple |
 | 云隙 `cloud-rift` | [`cloud-rift.md`](cloud-rift.md) | v1.1，已按母本实现 30s 八幕「风经过大地，光曾来过，万物记住了那一瞬」（风暴草甸 + 云隙体积光），首尾无缝闭环 |
 | 霜脉 `frostborn` | [`frostborn.md`](frostborn.md) | v2.0，已按母本实现 180s 七幕单次叙事「微小的秩序如何在静默中诞生，并逐渐形成一个宏大的世界」（静默 → 凝定），滚轮驱动的 scrollytelling，终帧定格非循环 |
+| 化蛹 · 化不开的那一粒 `chrysalis` | [`chrysalis.md`](chrysalis.md) | v1.0，待实现；30s 八幕闭环「化开与留下」——虫影溶解成 1200 粒光尘，唯一化不开的旧斑落成眼斑瞳孔，羽化后新幼虫挂回旧丝 |

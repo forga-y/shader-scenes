@@ -135,7 +135,10 @@ export function ViewportTopBar({
                   audioEnabled ? 'opacity-90' : 'opacity-50'
                 } hover:opacity-100 disabled:cursor-default`}
               >
-                <Music className="h-2.5 w-2.5 shrink-0 text-rose-300/80" />
+                <Music
+                  className="h-2.5 w-2.5 shrink-0"
+                  style={{ color: 'color-mix(in srgb, var(--hud-accent, #e4e4e7) 82%, transparent)' }}
+                />
                 <span className="max-w-[240px] truncate font-cn text-[11px] tracking-[0.08em] text-zinc-300">
                   {track.title}
                 </span>
@@ -143,7 +146,7 @@ export function ViewportTopBar({
                   {track.subtitle}
                 </span>
                 {playlist.length > 1 && (
-                  <span className="hidden font-cn text-[10px] tracking-[0.1em] text-zinc-500 transition-colors group-hover:text-rose-200 sm:inline">
+                  <span className="hidden font-cn text-[10px] tracking-[0.1em] text-zinc-500 transition-colors group-hover:text-zinc-100 sm:inline">
                     换曲
                   </span>
                 )}
@@ -168,7 +171,8 @@ export function ViewportTopBar({
               aria-label="场景参数设置"
               aria-expanded={settingsOpen}
               onClick={onToggleSettings}
-              className={`${ghostButton} ${settingsOpen ? 'text-rose-200' : ''}`}
+              style={settingsOpen ? { color: 'var(--hud-accent, #e4e4e7)' } : undefined}
+              className={ghostButton}
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>

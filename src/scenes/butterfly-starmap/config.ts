@@ -1,9 +1,10 @@
 import type { CameraPreset, ScenePalette, SceneParamSchema } from '../../types/scene';
 
 /**
- * 《霜蝶 · 翅上的星图》v1.0 配置（30s 八幕）。
+ * 《霜蝶 · 翅上的星图》v3.0「饲灯成星」配置（30s 八幕）。
  *
- * 冷 82% / 暖 18%：暖只允许出现在旧暖线、星图核、灯芯与回收瞬间。
+ * 双主色契约：墨蓝冷青为底，琥珀暖只出现在灯芯与火舌、暖流、旧暖线、被点亮星与火种；
+ * `look` 默认开（雪夜炉火），关掉逐项回到视觉方向写实基线。
  * 换配色只换色槽，不换翅脉拓扑、粒子数量或叙事结构。
  */
 export interface ButterflyPaletteSpec extends ScenePalette {
@@ -123,6 +124,12 @@ export const BUTTERFLY_PALETTES: ButterflyPaletteSpec[] = [
 
 export const BUTTERFLY_PARAMS: SceneParamSchema[] = [
   {
+    type: 'toggle',
+    key: 'look',
+    label: '氛围调色',
+    defaultValue: true,
+  },
+  {
     type: 'range',
     key: 'oldLineGlow',
     label: '旧暖线亮度',
@@ -179,50 +186,44 @@ export const BUTTERFLY_PARAMS: SceneParamSchema[] = [
 ];
 
 /**
- * 机位预设：默认全景把「栖枝 → 霜蝶 → 星图」这条斜向闭环整条放进来；
- * 霜翅微距看翅脉与旧暖线，星图俯瞰看拓扑，归途跟随看回飞。
+ * v3.0 镜头预设（4 个）：全部 framing:'none' 并显式给宽缩放范围，
+ * 鼠标滚轮可自由推近拉远（0.55–1.2m 到 14–24m），切换预设不被导演偏移拽离主体。
  */
 export const BUTTERFLY_CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'frost-wings',
-    label: '霜翅与星图',
-    position: [0, 1.78, 5.2],
-    target: [0, 1.78, 0],
+    label: '主镜 · 灯与霜蝶',
+    position: [0.12, 1.78, 5.8],
+    target: [0.14, 1.72, 0],
+    framing: 'none',
+    minDistance: 0.9,
+    maxDistance: 24,
   },
   {
     id: 'vein-macro',
-    label: '霜翅微距',
-    position: [1.15, 1.35, 2.8],
-    target: [0.05, 1.05, 0],
-    subjectFrame: {
-      target: [0.05, 1.05, 0],
-      halfWidth: 0.85,
-      halfHeight: 0.72,
-      padding: 1.06,
-      portrait: {
-        target: [0.05, 1.08, 0],
-        halfWidth: 0.72,
-        halfHeight: 0.95,
-        padding: 1.06,
-      },
-    },
+    label: '近景 · 扇翅饲灯',
+    position: [1.15, 1.38, 2.6],
+    target: [0.3, 1.16, 0.06],
+    framing: 'none',
+    minDistance: 0.55,
+    maxDistance: 14,
   },
   {
     id: 'star-map-overlook',
-    label: '星图俯瞰',
-    position: [0, 4.7, 6.2],
-    target: [0, 2.45, 0],
-    subjectFrame: {
-      target: [0, 2.45, 0],
-      halfWidth: 1.9,
-      halfHeight: 1.6,
-      padding: 1.06,
-      portrait: {
-        target: [0, 2.5, 0],
-        halfWidth: 1.65,
-        halfHeight: 1.9,
-        padding: 1.06,
-      },
-    },
+    label: '仰拍 · 火升成星',
+    position: [-0.9, 1.15, 4.6],
+    target: [0.2, 2.05, 0],
+    framing: 'none',
+    minDistance: 1.2,
+    maxDistance: 20,
+  },
+  {
+    id: 'rim-silhouette',
+    label: '侧逆光 · 霜翼轮廓',
+    position: [-2.6, 1.45, 3.4],
+    target: [0.05, 1.28, 0.04],
+    framing: 'none',
+    minDistance: 0.7,
+    maxDistance: 16,
   },
 ];

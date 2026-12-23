@@ -161,6 +161,20 @@ Use `references/qa-checklist.md`. Capture at least:
 9. Research before re-inventing: check local subjects/effects/scenes and docs
    first, then public references; record source, version, license and what was
    borrowed vs adapted. Never paste unverified snippet code into the scene.
+10. Environment media (moon haze, sky shafts, horizon mist) belong on the 360°
+    view-direction sky dome (`gradientDome.setAtmosphere`, sphere following
+    camera, periodic clock for loop noise), never on fixed 2D planes or floating
+    billboards that show edges on orbit/zoom. Verify at 4 azimuths and multiple
+    distances (`references/atmosphere-look.md`).
+11. Free orbit/zoom is the default: drag/wheel immediately sets
+    `manualCamera = true` and `autoDrift = false` and syncs the UI auto-drift
+    toggle via state subscription; turning it back on glides back smoothly.
+    Presets and auto-drift controls live in `SettingsDrawer` (+ hotkeys `1`–`4`),
+    never as a persistent floating preset bar (`references/framing-performance.md`).
+12. Anchor curves that are only landing slots for light points stay hidden
+    (`lineOpacity = 0`), not faintly visible; if the metaphor is a star chart,
+    use point-chain grammar with terminal stars and no root convergence
+    (`references/visual-quality-standard.md`).
 
 ## Reference map
 

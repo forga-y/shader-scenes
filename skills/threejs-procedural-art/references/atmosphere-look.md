@@ -45,6 +45,16 @@
   - 场主体 / PBR 主导（如 `cloud-rift`）：色板全部实时、灯光生效 → 色板 + hemi/fill/spot + 雾 + 光柱 + 后期；
   - 物理主体 + 显示域直出 / ShaderMaterial（如 `wind-maple`）：Shader 材质不吃场景灯；颜色可能是构建期烘焙顶点色，需专门的显示域乘色槽（如 `MeadowPalette.grassTint`）；PBR 暗部要单独保底（如 `barkGain`），避免压成纯黑剪影。
 
+## 世界环境介质 vs 局部光源介质（别拿面片铺天空）
+
+判断一段光雾属于「世界」还是「某个光源」：观众绕着它转半圈、退远 5 倍，它的**位置与方向逻辑该不该变**？天空、月晕、大气光束、地平线雾环属于环境本身，必须在 360° 天幕球壳上按**视线方向**着色；只有灯芯、火舌芯、火种这类有具体世界坐标的光源，才配用 `softGlow` billboard 贴在光源位置。
+
+- **天幕环境写法**（参考 `src/effects/atmosphere/gradientDome.ts` 的 `setAtmosphere`）：在 `gradientDome` 片元里用 `dir = normalize(vDir)` 计算，不传 UV、不建平面片。`dome.update({ camera, elapsed })` 传 `camera` 让球心跟随相机（球只平移不旋转，局部 `vDir` 即世界视线方向，等价无限远天幕，拉多远都碰不到球壳边）；闭环作品的 `elapsed` 必须传**周期时钟**（如 `gTime = sin(2πp)*6`），不能传裸 `elapsed`（否则噪声漂移破坏 p=0 ≡ p=1）。
+- **球面无边界三件套**：① 月晕用月源角距离 `theta = acos(clamp(dot(dir, moonDir)))` 的多尺度高斯衰减（宽/中/窄）+ 低频球面噪声薄云调制，不用 `uv` 画圆盘；② 月光束/云隙光绕月源方位角 `az = atan2(...)` 用**整数频率**正弦幂次（±π 处天然闭合）+ `theta` 径向渐隐 + 地平线高度渐隐——crepuscular rays 沿大圆弧发散才符合透视，且永远没有左右切边；③ 低雾环以 `dir.y` 为中心整圈环绕，中心高度由低频球面噪声起伏。
+- **两个真实翻车反例**（霜蝶 v3.0→v3.2）：① 26m 固定 `lightShafts` 平面片只在 `vUv.y` 淡出、x 方向没淡出 → 拉远后画面里出现**矩形亮蓝块和竖直硬边界**；② 固定在 `[x,y,z]` 的 11.5m `softGlow` 月雾片、12m 椭圆低雾片每帧对齐相机四元数但位置不随视线 → 一旋转就变成**悬浮在空中的椭圆布**。把它们缩小或调淡都治不了根，必须收进天幕方向场。
+- **局部柔光盘坑**：排查画面里莫名的大圆斑/「灰肚脐」时，先把所有 `softGlow` 层按位置逐个隐藏隔离再调参——真凶往往是旁边一个 0.5m 的 `seedGlow` 火种圆盘，而不是名字最像的 `starCoreGlow`。局部光晕要 `radialEdge` + 高 `coreFalloff` + 小尺度，且非诞生/高潮窗口能量归 0。
+- **性能与老场景零污染**：天幕新增大气 uniform 默认全 0，且整段包在 `if (energy > 0)` 分支内——关闭时不跑噪声采样，未开大气的老场景画面逐像素不变。`natural`（关 look）档下所有 look 增强环境能量必须为 0。
+
 ## 常见坑
 
 - 用氛围调色掩盖形态/材质/构图问题 → 先修视觉方向层（`visual-quality-standard` / `visual-critique` 规则）。
@@ -62,6 +72,7 @@
 4. **开关与配色联动**：同页切换 `look` 两次、四套配色各一次，无报错且回到原状态一致。
 5. **循环/单程**：Home / End 或 p=0/1 两种 look 各测一次；闭环作品逐项相等，单程作品终帧定格。
 6. **竖屏 + 软件 GL**：同一进度竖屏无裁切；软 GL 无报错、切换正常。
-7. **工程**：`npm run typecheck`、`npm run build` 通过；若涉及颜色/数量/材质/运动变更，同步 `sceneDetails.ts` prompt 版本与母本。
+7. **世界环境多角度验收**：把机位绕主体摆到方位角 0° / 90° / 180° / 270°（以及拉远到 1.5–3 倍基准距离）截图，检查背景无矩形亮块、竖直硬切线、悬浮椭圆布或球壳接缝——只拍导演默认机位看不出面片穿帮。
+8. **工程**：`npm run typecheck`、`npm run build` 通过；若涉及颜色/数量/材质/运动变更，同步 `sceneDetails.ts` prompt 版本与母本。
 
 参考实现：`src/scenes/cloud-rift/look.ts`、`src/scenes/wind-maple/look.ts`；详细规范：`docs/guides/42-atmosphere-look.md`。

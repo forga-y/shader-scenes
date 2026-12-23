@@ -365,8 +365,8 @@ input[type="range"].studio-slider::-webkit-slider-thumb {
   height: 12px;
   border-radius: 50%;
   background: #fafafa;
-  border: 1.5px solid #fda4af;
-  box-shadow: 0 0 6px rgba(253, 164, 175, 0.4);
+  border: 1.5px solid var(--hud-accent, #e4e4e7);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--hud-accent, #e4e4e7) 40%, transparent);
   cursor: pointer;
   transition: transform 0.15s ease;
 }
@@ -380,8 +380,8 @@ input[type="range"].studio-slider::-moz-range-thumb {
   height: 12px;
   border-radius: 50%;
   background: #fafafa;
-  border: 1.5px solid #fda4af;
-  box-shadow: 0 0 6px rgba(253, 164, 175, 0.4);
+  border: 1.5px solid var(--hud-accent, #e4e4e7);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--hud-accent, #e4e4e7) 40%, transparent);
   cursor: pointer;
 }
 

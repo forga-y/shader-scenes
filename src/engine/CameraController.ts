@@ -36,9 +36,15 @@ const ORBIT_FLOOR_RAMP = 2.6;
  * 关键原则：画布比例变化时调整相机距离，而不是缩放在世界中的物体。
  * 这样光照、景深、Bloom 与交互尺度都保持稳定。
  *
- * 用户一旦拖拽或滚轮缩放，运镜立即让位给手动控制（`manualCamera`），
- * 直到用户重新选择机位预设才恢复；暂停时运镜冻结在当前进度对应的姿态，便于检视。
+ * 用户一旦拖拽或滚轮缩放，运镜立即让位给手动控制（`manualCamera`），同时关闭
+ * `autoDrift` 并通知订阅者同步 UI 的「自动运镜」开关；再次打开开关即从当前位置
+ * 平滑滑回导演运镜轨迹。暂停时运镜冻结在当前进度对应的姿态，便于检视。
  */
+export interface CameraControlState {
+  autoDrift: boolean;
+  manualCamera: boolean;
+}
+
 export class CameraController {
   public readonly camera: THREE.PerspectiveCamera;
   public readonly controls: OrbitControls;
@@ -80,6 +86,7 @@ export class CameraController {
 
   private readonly onControlStart: () => void;
   private readonly onControlEnd: () => void;
+  private readonly controlStateListeners = new Set<(state: CameraControlState) => void>();
 
   constructor(domElement: HTMLElement, aspect: number, isSoftwareGl: boolean) {
     this.isSoftwareGl = isSoftwareGl;
@@ -102,6 +109,9 @@ export class CameraController {
     this.onControlStart = () => {
       this.isTransitioning = false;
       this.userInteracting = true;
+      // 自由旋转 / 缩放是通用规范：拖拽或滚轮一旦开始，导演运镜与自动漂移立即让位，
+      // 开关状态同步变为「自动运镜 · 关」（旧版内部接管了但 UI 仍显示「开」，要点两次才回来）。
+      this.autoDrift = false;
       if (!this.manualCamera && this.hasOrbit) {
         // 注视点滑向岛心期间不启用环绕俯仰约束：旧注视点算出的极角会被误判越界，
         // OrbitControls 第一帧就把相机抬升。收敛后再以当时的真实俯仰作为过渡起点。
@@ -110,6 +120,7 @@ export class CameraController {
       }
       this.manualCamera = true;
       this.lastShotIndex = -1;
+      this.emitControlState();
     };
     this.onControlEnd = () => {
       this.userInteracting = false;
@@ -118,6 +129,9 @@ export class CameraController {
     this.controls.addEventListener('start', this.onControlStart);
     this.controls.addEventListener('end', this.onControlEnd);
     this.controls.update();
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__camCtl = this;
+    }
   }
 
   /** 由效果声明主体边界；未声明时保持旧的固定机位行为 */
@@ -139,16 +153,37 @@ export class CameraController {
   }
 
   public setAutoDrift(enabled: boolean): void {
-    if (this.autoDrift === enabled) return;
+    // 手动滚轮 / 拖拽会让 manualCamera=true；即便 autoDrift 仍为 true，显式调用
+    // setAutoDrift(true) 也要能退出手动接管并平滑滑回导演轨迹（旧版开了也回不来）。
+    if (this.autoDrift === enabled && !(enabled && this.manualCamera)) return;
     this.autoDrift = enabled;
     // 重新开启运镜时从当前位置平滑滑回运镜轨迹，而不是瞬移。
     // 重置镜头编号：恢复运镜的第一帧不按"硬切"处理，交给阻尼过渡。
     this.lastShotIndex = -1;
-    if (enabled && this.moveSampler && !this.manualCamera) {
-      this.isTransitioning = true;
-    } else if (!enabled) {
+    if (enabled) {
+      this.manualCamera = false;
+      this.isTransitioning = Boolean(this.moveSampler);
+    } else {
       this.isTransitioning = false;
     }
+    this.emitControlState();
+  }
+
+  public getControlState(): CameraControlState {
+    return { autoDrift: this.autoDrift, manualCamera: this.manualCamera };
+  }
+
+  public subscribeControlState(listener: (state: CameraControlState) => void): () => void {
+    this.controlStateListeners.add(listener);
+    return () => {
+      this.controlStateListeners.delete(listener);
+    };
+  }
+
+  private emitControlState(): void {
+    if (this.controlStateListeners.size === 0) return;
+    const state = this.getControlState();
+    for (const listener of this.controlStateListeners) listener(state);
   }
 
   /**
@@ -162,6 +197,7 @@ export class CameraController {
       this.manualCamera = false;
       this.isTransitioning = false;
       this.lastShotIndex = -1;
+      this.emitControlState();
     }
   }
 
@@ -179,6 +215,7 @@ export class CameraController {
     this.roll = 0;
     this.lastShotIndex = -1;
     this.controls.update();
+    this.emitControlState();
   }
 
   public transitionToPreset(preset: CameraPreset): void {
@@ -190,6 +227,7 @@ export class CameraController {
     this.resetOrbitLimits();
     this.isTransitioning = true;
     this.lastShotIndex = -1;
+    this.emitControlState();
   }
 
   /**
@@ -503,5 +541,6 @@ export class CameraController {
     this.controls.removeEventListener('start', this.onControlStart);
     this.controls.removeEventListener('end', this.onControlEnd);
     this.controls.dispose();
+    this.controlStateListeners.clear();
   }
 }

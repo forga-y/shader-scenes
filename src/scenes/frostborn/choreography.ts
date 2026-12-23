@@ -70,11 +70,11 @@ export function evaluateFrostborn(
     0.03 * smoothstep(0.84, 0.94, p) +
     0.03 * bell(p, 0.64, 0.78);
 
-  // 冷雾：开场稍浓（冷面外有雾），生长段略收，冰境渐浓，破晓只轻抬（不洗成暖雾）
+  // 冷雾：开场稍浓（冷面外有雾），生长段略收，冰境轻抬（不吞掉霜枝），破晓只极轻抬
   const mistEnv =
-    0.62 +
-    0.28 * smoothstep(0.45, 0.68, p) +
-    0.08 * smoothstep(0.8, 0.92, p) -
+    0.54 +
+    0.16 * smoothstep(0.45, 0.68, p) +
+    0.05 * smoothstep(0.8, 0.92, p) -
     0.08 * smoothstep(0.05, 0.25, p);
 
   // 冷侧逆光在破晓时略降但不归零
@@ -90,6 +90,6 @@ export function evaluateFrostborn(
     bloom: bloomEnv * config.bloom,
     mist: mistEnv * config.mist,
     keyEnergy,
-    fogDensity: 0.007 + 0.003 * mistEnv,
+    fogDensity: 0.0045 + 0.002 * mistEnv,
   };
 }

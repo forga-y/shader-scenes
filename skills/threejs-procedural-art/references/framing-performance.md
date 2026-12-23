@@ -72,10 +72,56 @@ flower is not a macro shot.
 
 ## Manual camera control
 
-- The user's orbit/zoom is authoritative.
-- Once the user interacts, a viewport resize must not steal the camera back.
-- Re-selecting a camera preset restores auto-framing.
-- Expose a clear way back to the default preset.
+Free orbit and zoom are the platform default, not an optional bonus. The user's
+orbit/zoom is authoritative; once the user interacts, a viewport resize or the
+timeline must not steal the camera back.
+
+**Two separate flags — keep them in sync.** In `CameraController`, `manualCamera`
+(user holds the current pose) and `autoDrift` (director move is enabled) are
+different things. The classic bug: `OrbitControls` `start` sets
+`manualCamera = true`, so the director move stops internally, but `autoDrift`
+and the React state stay `true` — the UI still reads `自动运镜 · 开` and clicking
+it calls `setAutoDrift(false)` (a no-op for recovery), forcing a double-click to
+get the director camera back.
+
+The contract that works (`CameraController` → `EngineHost` → `SceneViewport`):
+
+1. On `controls` `start` (drag or wheel): stop transitions, set
+   `manualCamera = true` **and** `autoDrift = false`, and broadcast
+   `CameraControlState`. Scroll-narrative scenes disable `controls.enabled`
+   first, so their wheel never fires `start` or hijacks scroll progress.
+2. Expose `getControlState()` / `subscribeControlState()` on `CameraController`
+   and forward them on `EngineHost` (`getCameraControlState` /
+   `subscribeCameraControl`). React reads initial state on `host` mount (also
+   covers `reducedMotion` turning `autoDrift` off during bootstrap) and syncs
+   via `useEffect(() => host.subscribeCameraControl(...), [host])` so the
+   auto-drift toggle immediately reads off during manual control.
+3. In React handlers, never call `host.setAutoDrift()` inside a `setState`
+   updater (StrictMode double-invokes updater side effects). Compute
+   `const next = !autoDrift`, call host and setter side by side.
+4. `setAutoDrift(true)` must clear `manualCamera`, reset `lastShotIndex = -1`
+   (so the first resumed frame is not treated as a shot cut), and glide back via
+   damping (`isTransitioning = true` when a `moveSampler` exists) — never snap.
+   `handleResetDefaults` must also call `setAutoDrift(true)` so reset always
+   restores the director camera.
+
+**Orbit & zoom ranges:**
+
+- For `framing: 'none'` presets that advertise free zoom, declare explicit wide
+  `minDistance` / `maxDistance` (e.g. 0.55–24 m for a tabletop-scale subject);
+  otherwise camera `minDistance` defaults or `maxDistanceScale` can make zoom
+  feel locked.
+- Large or manually explored scenes should declare `SubjectFrame.orbit` around
+  the subject/world centre; keep elevation limits **constant** (never raise the
+  floor as distance grows), settle `controls.target` before enabling polar
+  limits, and for open-sky scenes without a floor allow a generous pitch range
+  (e.g. −35° to +74°).
+
+**Where the controls live in UI:** camera presets and the auto-drift toggle
+belong in `SettingsDrawer` (shortcut `S`), supplemented by keyboard presets
+(`1`–`4` via `useViewportHotkeys`). Do **not** add a persistent floating preset
+bar over the artwork bottom — it covers the piece and duplicates the drawer
+(`SettingsDrawer` preset buttons can carry shortcut numbers in `title`).
 
 ## Safe areas
 

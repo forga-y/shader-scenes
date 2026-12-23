@@ -1,6 +1,6 @@
 ---
 name: scene-mother-script
-description: Author, revise and validate Shader Scenes creative mother scripts (docs/creative/scene-id.md) before any scene code is written. Supports two entry modes — turning a short user brief into a complete story/causal/frame-level script, and seeded random concept generation — plus feedback-driven revision of an existing script. Use when a new artwork needs a script, when an existing scene is rejected as "no story / just particles", or when the user asks to write, rewrite, randomize or tighten a scene script.
+description: Author, revise, rate and validate Shader Scenes creative mother scripts (docs/creative/scene-id.md) before any scene code is written, and gate them with a Chinese-named technical-translation document. Supports brief-driven authoring, seeded random concept generation, feedback-driven revision, six-dimension script rating, local/web reuse research and per-layer feasibility translation. Use when a new artwork needs a script, when a script is rejected as "no story / just particles", when the user asks to write, rewrite, randomize, rate or tighten a scene script, or before implementation starts (technical translation / 技术转译).
 agent_created: true
 metadata:
   version: "1.1.0"
@@ -141,7 +141,30 @@ frame-grid consistency, anchor bounds, ending anchors, id/filename match,
 absence of code fences, downstream prompt presence and acceptance count. Fix
 every reported error before touching `src/`.
 
-### 7. Hand off and keep the script authoritative
+### 7. Technical translation and rating (mandatory gate)
+
+`check_script.py` only proves structure — not feasibility, atmosphere or
+taste. Before any `src/` change, read `references/technical-translation.md`
+and write `docs/scenes/<scene-id>/<中文短名>-技术转译.md` (Chinese filename;
+keep the directory in English scene id). It must contain:
+
+- a director's review (P0/P1/P2 with concrete fixes) and a six-dimension
+  1–5 rating with evidence (story/causality, concept, visual hierarchy and
+  high-end risk, feasibility, ending completeness, real-world accuracy);
+- local reuse inventory first (`src/subjects`, `src/effects`, `docs/research`,
+  `docs/plan`), then web research (official docs, real-world facts, open
+  cases — borrow mechanisms, not style; record sources and licences);
+- per-layer table: preferred / alternative / not recommended, risk level
+  (mature / needs prototype / experimental), reuse source, prototype check;
+- data/time/render contracts (analytic progress, seed, transparent render
+  order, performance budget, fallback) and 2–4 minimal prototypes.
+
+Decision rule: total ≥ 3.5 / 5, feasibility ≥ 3, visual ≥ 3 and no open P0
+before prototyping; if translation finds the script infeasible, revise the
+mother script and bump its version first. Never start implementation with an
+open P0 or an unwritten translation.
+
+### 8. Hand off and keep the script authoritative
 
 After implementation, update §10 and the implementation doc, then sync
 `scenesRegistry` description/highlights and `sceneDetails` statement + prompt
@@ -166,6 +189,11 @@ first; the script is the contract, not a historical note.
    version; never leave contradictory frame rows or anchors.
 8. Do not reuse an old scene's geometry or staging as "the base" without giving
    it a story role; every visible object needs a row in the character table.
+9. No implementation before a written technical translation: `docs/scenes/
+   <scene-id>/<中文短名>-技术转译.md` must exist, be rated (≥ 3.5, no open P0),
+   and its minimal prototypes must be listed before any `src/` edit.
+10. Script ratings and technical claims need evidence from the script or a real
+    run; never call a scene "atmospheric / high-end" without captured frames.
 
 ## Reference map
 
@@ -175,6 +203,7 @@ first; the script is the contract, not a historical note.
 | `references/story-craft.md` | Turning a brief into story, kernel, causal chain and emotional curve |
 | `references/idea-bank.md` | Random mode draws and anti-cliché combination rules |
 | `references/shader-scenes-conventions.md` | Project architecture, doc numbering, palette/camera/prompt conventions |
+| `references/technical-translation.md` | After `check_script.py` passes: rating, reuse research, per-layer feasibility and the Chinese-named translation deliverable |
 
 Templates:
 

@@ -73,6 +73,12 @@ After the script is implemented or revised:
   stays in frame at climax; roll ≤ ~1.5°.
 - `maxDistance = fitDistance × 1.28`; contain presets must not dolly closer than
   fitDistance or portrait crops the subject.
+- 自由旋转缩放是默认交互：脚本写明 `framing:'none'` 预设的宽 `minDistance/maxDistance`、
+  拖拽/滚轮立即接管并把自动运镜置关（`manualCamera=true, autoDrift=false`）、重开自动运镜
+  或恢复默认平滑滑回导演轨迹。机位按钮与自动运镜开关由平台放在设置抽屉（数字键 `1`–`4`
+  辅助切镜），**脚本不得要求新增常驻悬浮镜头栏**（见 `script-contract.md` 边界节）。
+- 天空/月晕/大气光柱/地平线雾环在 §2 标为**环境壳**（360° 天幕按视线方向绘制、球心随相机），
+  不要写固定世界坐标的面片尺寸与位置；只有灯芯、火种等局部光源写具体世界坐标与 `softGlow`。
 
 ## Research and reuse before implementation
 

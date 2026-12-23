@@ -80,14 +80,14 @@ const SKY_FRAGMENT = /* glsl */ `
     float coldWide = pow(coldDot, 2.6);
     col += uColdGlow * (0.55 * coldTight + 0.2 * coldWide) * uColdEnergy;
 
-    // 破晓：远处低角度极淡暖金辉光，只收束在暖光来向附近的一小片天区；
-    // 视角正对暖光来向，所以指数要高，否则整片天幕都会被染成暖灰
+    // 破晓：远处低角度极淡暖金辉光，只收束在暖光来向附近的一小条天区；
+    // 视角正对暖光来向，指数必须高、强度必须低，否则整片天幕被染成暖黄洗屏
     float warmDot = max(dot(dir, normalize(uWarmDir)), 0.0);
-    float warmHalo = pow(warmDot, 14.0);
+    float warmHalo = pow(warmDot, 110.0);
     vec2 flatDir = normalize(vec2(dir.x, dir.z) + vec2(1e-5));
     vec2 flatWarm = normalize(vec2(uWarmDir.x, uWarmDir.z) + vec2(1e-5));
-    float band = exp(-pow((h - 0.02) / 0.14, 2.0)) * pow(smoothstep(-0.2, 0.9, dot(flatDir, flatWarm)), 2.0);
-    col += uWarm * uDawn * (0.46 * warmHalo + 0.1 * band);
+    float band = exp(-pow((h - 0.04) / 0.07, 2.0)) * pow(smoothstep(0.82, 0.995, dot(flatDir, flatWarm)), 6.0);
+    col += uWarm * uDawn * (0.2 * warmHalo + 0.018 * band);
 
     // 极轻的抖动，避免大面积暗部渐变在 8bit 下起带
     float dither = (skyHash(gl_FragCoord.xy) - 0.5) * 0.0025;

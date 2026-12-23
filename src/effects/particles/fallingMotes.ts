@@ -29,6 +29,7 @@ export interface FallingMotesOptions {
   size?: number;
   seed?: number;
   name?: string;
+  windX?: number;
 }
 
 export interface FallingMotesUniforms extends Record<string, THREE.IUniform> {
@@ -51,6 +52,7 @@ const MOTES_VERTEX = /* glsl */ `
   uniform float uPixelRatio;
   uniform float uFallDistance;
   uniform float uSway;
+  uniform float uWindX;
   uniform float uSize;
 
   varying float vAlpha;
@@ -64,7 +66,7 @@ const MOTES_VERTEX = /* glsl */ `
     vec3 p = position;
     p.y -= drop * uFallDistance;
     // 横向正弦摆动：整数倍频，循环无缝
-    p.x += sin(uProgress * 6.2831 * 2.0 + aPhase * 12.0) * uSway * (0.3 + fall);
+    p.x += sin(uProgress * 6.2831 * 2.0 + aPhase * 12.0) * uSway * (0.3 + fall) - uWindX * fall;
     p.z += cos(uProgress * 6.2831 * 2.0 + aPhase * 9.0) * uSway * 0.65 * (0.3 + fall);
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -101,6 +103,8 @@ const MOTES_FRAGMENT = /* glsl */ `
 export interface FallingMotesLayer extends EffectLayer<THREE.Points> {
   /** 同时切换主色与点缀色 */
   setColors(color: number | string, accentColor: number | string): void;
+  /** 横向风偏移量（世界单位，默认 0；首尾 fade 已归零，loop 无跳变） */
+  setWindX(windX: number): void;
 }
 
 export function createFallingMotes(options: FallingMotesOptions): FallingMotesLayer {
@@ -142,6 +146,7 @@ export function createFallingMotes(options: FallingMotesOptions): FallingMotesLa
     uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
     uFallDistance: { value: options.fallDistance ?? 4.2 },
     uSway: { value: options.sway ?? 0.34 },
+    uWindX: { value: options.windX ?? 0 },
     uSize: { value: options.size ?? 8.5 },
   };
   const material = new THREE.ShaderMaterial({
@@ -168,6 +173,9 @@ export function createFallingMotes(options: FallingMotesOptions): FallingMotesLa
     setColors(color, accentColor) {
       uniforms.uColor.value.set(color as THREE.ColorRepresentation);
       uniforms.uAccentColor.value.set(accentColor as THREE.ColorRepresentation);
+    },
+    setWindX(windX) {
+      uniforms.uWindX.value = windX;
     },
     dispose() {
       geometry.dispose();

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   ArrowRightToLine,
   CaptionsOff,
@@ -93,8 +99,8 @@ export function PlaybackDock({
 
     return host.subscribeTimeline((snap) => {
       const pct = `${(snap.progress * 100).toFixed(3)}%`;
-      // 填充用整条轨道宽度的渐变 + clip-path 裁切：每个时刻位置的颜色固定，
-      // 不会因为进度条变长而把 rose→amber 的渐变压缩/拉伸。
+      // 填充用整条轨道宽度的单色阶渐变 + clip-path 裁切：每个时刻位置的颜色固定，
+      // 不会因为进度条变长而把色板渐变压缩/拉伸。
       if (fillRef.current) {
         fillRef.current.style.clipPath = `inset(0 ${((1 - snap.progress) * 100).toFixed(3)}% 0 0)`;
       }
@@ -154,6 +160,24 @@ export function PlaybackDock({
   const hudButton =
     'inline-flex shrink-0 items-center justify-center rounded-full border border-white/12 text-zinc-300 transition-colors hover:border-white/25 hover:bg-white/6 hover:text-white';
 
+  // 进度填充与滑块光晕统一取当前色板 --hud-accent（SceneViewport 下发），避免固定暖粉在冷色画面上跳色；
+  // 填充渐变锚定整条轨道宽度 + clip-path 裁切，进度推进时位置色不漂移。
+  const accentVar = 'var(--hud-accent, #e4e4e7)';
+  const fillStyle: CSSProperties = {
+    clipPath: 'inset(0 100% 0 0)',
+    backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${accentVar} 82%, #ffffff) 0%, ${accentVar} 100%)`,
+  };
+  const thumbStyle: CSSProperties = {
+    left: '0%',
+    borderColor: accentVar,
+    boxShadow: `0 0 6px color-mix(in srgb, ${accentVar} 42%, transparent)`,
+    transition: 'transform 150ms ease, border-color 200ms ease, box-shadow 200ms ease',
+  };
+  const activeHudStyle: CSSProperties = {
+    borderColor: `color-mix(in srgb, ${accentVar} 58%, transparent)`,
+    color: accentVar,
+  };
+
   return (
     <div
       className={`pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-3 transition-[padding] duration-300 sm:px-6 ${
@@ -202,8 +226,8 @@ export function PlaybackDock({
             <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/12 transition-[height] duration-150 group-hover:h-[4px]">
               <div
                 ref={fillRef}
-                className="absolute inset-0 rounded-full bg-gradient-to-r from-rose-400 via-rose-300 to-amber-200"
-                style={{ clipPath: 'inset(0 100% 0 0)' }}
+                className="absolute inset-0 rounded-full"
+                style={fillStyle}
               />
               {phases.slice(1).map((phase) => (
                 <span
@@ -216,8 +240,8 @@ export function PlaybackDock({
             </div>
             <div
               ref={thumbRef}
-              className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-rose-300/90 bg-zinc-50 shadow-[0_0_6px_rgba(253,164,175,0.45)] transition-transform duration-150 group-hover:scale-110 group-active:scale-125"
-              style={{ left: '0%' }}
+              className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-zinc-50 group-hover:scale-110 group-active:scale-125"
+              style={thumbStyle}
             />
           </div>
 
@@ -240,8 +264,9 @@ export function PlaybackDock({
             aria-label={loop ? '循环播放' : '单次播放'}
             aria-pressed={loop}
             onClick={() => host?.setLoop(!loop)}
+            style={loop ? activeHudStyle : undefined}
             className={`${hudButton} h-8 gap-1.5 rounded-full px-2 sm:px-2.5 ${
-              loop ? 'border-rose-400/60 text-rose-200' : 'text-zinc-500'
+              loop ? '' : 'text-zinc-500'
             }`}
           >
             {loop ? <Repeat className="h-3.5 w-3.5" /> : <ArrowRightToLine className="h-3.5 w-3.5" />}
@@ -340,9 +365,8 @@ export function PlaybackDock({
             aria-label={subtitlesVisible ? '隐藏字幕' : '显示字幕'}
             aria-pressed={subtitlesVisible}
             onClick={onToggleSubtitles}
-            className={`${hudButton} h-8 w-8 ${
-              subtitlesVisible ? 'border-amber-200/50 text-amber-100' : 'text-zinc-500'
-            }`}
+            style={subtitlesVisible ? activeHudStyle : undefined}
+            className={`${hudButton} h-8 w-8 ${subtitlesVisible ? '' : 'text-zinc-500'}`}
           >
             {subtitlesVisible ? (
               <Subtitles className="h-3.5 w-3.5" />
@@ -357,7 +381,8 @@ export function PlaybackDock({
             aria-label={focusMode ? '退出聚焦模式' : '进入聚焦模式'}
             aria-pressed={focusMode}
             onClick={onToggleFocus}
-            className={`${hudButton} h-8 w-8 ${focusMode ? 'border-rose-400/60 text-rose-200' : ''}`}
+            style={focusMode ? activeHudStyle : undefined}
+            className={`${hudButton} h-8 w-8 ${focusMode ? '' : 'text-zinc-500'}`}
           >
             {focusMode ? (
               <Minimize2 className="h-3.5 w-3.5" />

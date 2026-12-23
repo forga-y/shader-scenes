@@ -20,6 +20,28 @@ the single source of truth for the artwork. Implementation records live at
 | 9 | 验收清单 | ≥10 checkable "viewer can see/say" items, including ending contract (loop closure or single-pass terminal hold), climax readability, portrait framing, forbidden-form checks. |
 | 10 | 与当前实现的关系 | Table mapping each layer to its owning file/module and status; links the implementation doc. |
 
+## Script boundaries: what a mother script must not prescribe
+
+A script is the source of truth for **what is seen in the frame and how it
+behaves over time**, not for app UI chrome.
+
+- **Do not prescribe HUD components or placements** (e.g. "add a minimal preset
+  bar floating above the bottom playback dock"). Mother script v3.0 of
+  `butterfly-starmap` prescribed that bar and produced `CameraLensBar` on top of
+  the platform's existing `SettingsDrawer`, duplicating controls and covering
+  the artwork until the user asked to remove it. Instead, specify **interaction
+  capabilities**: camera preset ids/labels, `framing` intent, `minDistance` /
+  `maxDistance`, manual orbit/zoom yielding immediately, how auto-drift resumes,
+  and optional hotkeys (`1`–`4`). Where buttons live (settings drawer, top bar)
+  is a platform UX decision (`docs/platform/06-ux-information-architecture.md`).
+- **Classify every atmospheric medium by ownership in §2 / §4.8** — write in
+  the layer table whether it is an **environment shell** (moon haze, atmospheric
+  shafts, horizon mist → 360° sky dome shaded by view direction, seamless at any
+  camera azimuth/zoom) or a **local light medium** (wick halo, flame wash →
+  billboard at a subject-attached position). Never write ambient sky/mist specs
+  like "place a 12 m × 2 m glow plane at z = −2.8", which directly translate into
+  visible 2D cards when the user orbits or zooms out.
+
 ## Frame math
 
 - `totalFrames = duration × fps` (30s × 60fps = 1800).

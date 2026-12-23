@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAU } from '../../../utils/math';
 import { createSeededRandom, randRange } from '../../../utils/random';
 import {
+  buildTubeGeometry,
+  buildVeinGLSL,
   createVeinSegments,
   createWingGeometry,
   mainVeinCurve,
@@ -12,22 +15,28 @@ import {
 } from './geometry';
 
 export {
+  buildTubeGeometry,
+  buildVeinGLSL,
+  buildVeinStarSegments,
+  buildVeinStarSlots,
   createWingGeometry,
   mainVeinCurve,
   wingPoint,
   wingVeins,
   type VeinPath,
   type VeinPoint,
+  type VeinStarSlot,
   type WingKind,
   type WingSide,
 } from './geometry';
 
 /**
- * 霜蝶 Subject（物理主体）：四翅、六足、触角、分叉翅脉、贴脉霜晶与一条旧暖线。
+ * 霜蝶 Subject（物理主体，v2.0 生物结构重建）：真实蛱蝶四翅、Comstock-Needham 脉序、
+ * 贴脉霜晶、一条旧暖线，以及完整解剖的蝶身（头/胸/腹/复眼/弯曲棒状触角/六足/翅基关节/口器）。
  *
  * 它是「翅纹变成路，路再把翅纹还回来」的源头与终点：
- * - 翅膜是半透薄蜡，有真实杯曲与脉处厚度，不是对称贴纸；
- * - 霜晶贴在脉上，暖沿脉心向外推进时霜从脉心解体；
+ * - 翅膜是半透薄蜡，有真实杯曲、鳞粉微观与脉处厚度，不是对称贴纸；
+ * - 霜晶贴在真实脉上，暖沿脉心向外推进时霜从脉心解体；
  * - 旧暖线是右前翅的一条主干，首尾都在，证明这一夜不是第一次；
  * - `sampleVeinWorld()` 把当前翅脉采样成世界坐标，供星图场粒子把「翅纹」读成槽位。
  *
@@ -46,7 +55,7 @@ export const DEFAULT_FROST_BUTTERFLY_PALETTE: FrostButterflyPalette = {
   frost: '#eaf7ff',
   vein: '#8fa8b4',
   oldWarm: '#ffd9a0',
-  body: '#24313a',
+  body: '#435663',
 };
 
 export interface FrostButterflyState {
@@ -100,9 +109,12 @@ const MEMBRANE_VERTEX = /* glsl */ `
   }
 `;
 
-const MEMBRANE_FRAGMENT = /* glsl */ `
+/** 翅膜：真实脉序距离场 + 鳞粉瓦状微纹 + 薄蜡半透 + 暖融淡影 */
+function membraneFragment(veinGLSL: string): string {
+  return /* glsl */ `
   uniform vec3 uMembrane;
   uniform vec3 uFrostColor;
+  uniform vec3 uVein;
   uniform float uFrost;
   uniform float uWarm;
   varying float vU;
@@ -110,26 +122,51 @@ const MEMBRANE_FRAGMENT = /* glsl */ `
   varying vec3 vNormalW;
   varying vec3 vViewW;
 
+  float segDist(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a;
+    vec2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(1e-6, dot(ba, ba)), 0.0, 1.0);
+    return length(pa - ba * h);
+  }
+  float hash21(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
   void main() {
-    // 薄蜡质感：低频纤维 + 极弱的脉间厚度差，不用高频噪声把翅面洗成白片
-    float fiber = 0.5 + 0.5 * sin(vU * 41.0 + sin(vV * 9.0) * 1.7);
-    float veins = 0.5 + 0.5 * sin(vV * 34.0 + vU * 7.0);
-    float ice = smoothstep(0.62, 0.94, fiber * 0.65 + veins * 0.35) * uFrost;
+    // 真实脉序距离场（vV=角向 v, vU=径向 u），与霜晶 / 星图同源
+    vec2 uv = vec2(vV, vU);
+    float d = 1e3;
+    ${veinGLSL}
+    float vein = smoothstep(1.0, 0.18, d);
+    float veinSoft = smoothstep(2.2, 0.4, d) * 0.25;
+    // 前缘加厚（costa）：vV 接近 1 的前缘带略厚略亮
+    float costa = smoothstep(0.84, 0.98, vV) * smoothstep(0.04, 0.25, vU);
+
+    // 鳞粉瓦状微观：细密低对比，避免洗成白片
+    float scaleRow = floor(vU * 150.0);
+    float scaleCell = hash21(vec2(floor(vV * 96.0) + mod(scaleRow, 2.0) * 0.5, scaleRow));
+    float scales = 0.9 + 0.14 * scaleCell;
+    // 薄蜡纤维：低频丝纹，只在霜下显形
+    float fiber = 0.5 + 0.5 * sin(vU * 44.0 + sin(vV * 11.0) * 1.5);
+    float ice = smoothstep(0.55, 0.92, fiber * 0.55 + (vein + veinSoft) * 0.45) * uFrost;
     float ndv = abs(dot(normalize(vNormalW), normalize(vViewW)));
     float edge = pow(1.0 - ndv, 2.0);
 
-    vec3 col = uMembrane * (0.42 + 0.24 * fiber + 0.12 * veins);
-    col += uFrostColor * ice * 0.5;
+    vec3 col = uMembrane * (0.40 + 0.22 * fiber) * scales;
+    col = mix(col, uVein * 0.85, clamp(vein + veinSoft, 0.0, 1.0) * 0.42);
+    col += uFrostColor * (ice * 0.42 + costa * 0.1);
     col += uFrostColor * edge * (0.12 + 0.2 * uFrost);
 
     // 暖融过的脉附近留下极淡的暖影，但不把翅面变成灯带
     float thaw = smoothstep(uWarm + 0.08, uWarm - 0.08, vU);
     col += vec3(0.09, 0.055, 0.025) * thaw * (1.0 - uFrost);
 
-    float alpha = mix(0.1, 0.34, uFrost) + 0.06 * ice + 0.08 * edge;
-    gl_FragColor = vec4(col, clamp(alpha, 0.04, 0.56));
+    float alpha = mix(0.1, 0.34, uFrost) + 0.06 * ice + 0.08 * edge
+      + clamp(vein + veinSoft, 0.0, 1.0) * 0.12 + costa * 0.06;
+    gl_FragColor = vec4(col, clamp(alpha, 0.04, 0.6));
   }
 `;
+}
 
 const FROST_VERTEX = /* glsl */ `
   attribute float aFlow;
@@ -165,10 +202,194 @@ const FROST_FRAGMENT = /* glsl */ `
     float d = length(p) * 2.0;
     if (d > 1.0) discard;
     float core = pow(1.0 - d, 2.2);
+    // 细微六角霜花棱：让近景霜晶不止是圆点
+    float ang = atan(p.y, p.x);
+    float facet = 0.86 + 0.14 * cos(ang * 6.0);
     vec3 col = uFrostColor * (0.72 + 0.28 * vTint);
-    gl_FragColor = vec4(col, core * vAlpha * 0.72);
+    gl_FragColor = vec4(col, core * facet * vAlpha * 0.72);
   }
 `;
+
+/** 蝶身部位标签（aPart）：0 胸 / 1 头 / 2 腹 / 3 复眼 / 4 触角 / 5 足 / 6 翅基关节、口器 */
+const BODY_VERT = /* glsl */ `
+  attribute float aPart;
+  varying vec3 vN;
+  varying vec3 vV;
+  varying float vPart;
+  varying float vY;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vN = normalize(mat3(modelMatrix) * normal);
+    vV = normalize(cameraPosition - w.xyz);
+    vPart = aPart;
+    vY = position.y;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+
+/** 蝶身冷调着色：暗夜下胸腹可读、腹分节、复眼收敛柔光，不依赖场景灯 */
+const BODY_FRAG = /* glsl */ `
+  uniform vec3 uBody;
+  uniform vec3 uFrost;
+  uniform vec3 uWarm;
+  uniform float uWarmFlow;
+  varying vec3 vN;
+  varying vec3 vV;
+  varying float vPart;
+  varying float vY;
+  void main() {
+    vec3 N = normalize(vN);
+    vec3 V = normalize(vV);
+    float ndv = abs(dot(N, V));
+    float rim = pow(1.0 - ndv, 2.2);
+    float part = floor(vPart + 0.5);
+    // 固定冷月顶光 + 灯侧微暖，保证夜色里蝶身有体积而不发白
+    vec3 L = normalize(vec3(-0.35, 0.72, 0.6));
+    float diff = 0.35 + 0.65 * max(dot(N, L), 0.0);
+    float shade = 0.85;
+    float gloss = 0.0;
+    if (part < 0.5) {        // 胸：绒毛感
+      shade = 0.82 + 0.18 * diff;
+    } else if (part < 1.5) { // 头
+      shade = 0.78 + 0.22 * diff;
+    } else if (part < 2.5) { // 腹：分节明暗
+      shade = 0.86 + 0.14 * sin(vY * 90.0) * 0.25 + 0.1 * diff;
+    } else if (part < 3.5) { // 复眼：深冷玻璃光泽，高光收敛为柔反光
+      shade = 0.6 + 0.4 * diff;
+      gloss = pow(max(dot(reflect(-V, N), L), 0.0), 34.0);
+    } else if (part < 4.5) { // 触角：略压暗，避免在冷边光下读成两根白线
+      shade = 0.72;
+    } else if (part < 5.5) { // 足
+      shade = 0.72;
+    } else {                 // 翅基关节 / 口器
+      shade = 0.85;
+    }
+    vec3 base = part > 2.5 && part < 3.5 ? mix(uBody * 0.55, uFrost, 0.16) : uBody;
+    vec3 col = base * shade * (0.62 + 0.38 * diff) + uFrost * rim * 0.32;
+    col += uFrost * gloss * 0.18;
+    // 靠近灯时蝶身迎灯侧透出极淡暖，和旧暖线同源
+    col += uWarm * uWarmFlow * rim * 0.16;
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+function tagPart(geo: THREE.BufferGeometry, part: number): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  for (const name of Object.keys(g.attributes)) {
+    if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+  }
+  const n = g.attributes.position.count;
+  const a = new Float32Array(n);
+  a.fill(part);
+  g.setAttribute('aPart', new THREE.BufferAttribute(a, 1));
+  return g;
+}
+
+/** 蝶身解剖：中胸 + 头 + 10 节渐细腹 + 两侧复眼 + 弯曲棒状触角 + 三对足 + 翅基关节 + 口器 */
+function buildBodyGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (geo: THREE.BufferGeometry, part: number) => parts.push(tagPart(geo, part));
+
+  // 中胸：粗壮、略带绒毛（aPart=0）
+  const thorax = new THREE.SphereGeometry(0.042, 16, 12);
+  thorax.scale(0.96, 1.24, 0.92);
+  add(thorax, 0);
+
+  // 头（aPart=1）与两侧大复眼（aPart=3）
+  const head = new THREE.SphereGeometry(0.029, 14, 10);
+  head.translate(0, 0.068, 0.006);
+  add(head, 1);
+  for (const side of [1, -1] as WingSide[]) {
+    const eye = new THREE.SphereGeometry(0.013, 12, 9);
+    eye.scale(0.92, 1.06, 0.95);
+    eye.translate(0.021 * side, 0.070, 0.013);
+    add(eye, 3);
+  }
+
+  // 腹部：10 节渐细，末端收尖（aPart=2）
+  add(
+    buildTubeGeometry(
+      [
+        new THREE.Vector3(0, -0.02, 0),
+        new THREE.Vector3(0, -0.075, 0),
+        new THREE.Vector3(0, -0.135, 0),
+        new THREE.Vector3(0, -0.19, 0),
+      ],
+      (s) => 0.03 * (1 - 0.62 * s) * (1 + 0.09 * Math.sin(s * Math.PI * 2 * 9)),
+      26,
+      10,
+    ),
+    2,
+  );
+
+  for (const side of [1, -1] as WingSide[]) {
+    // 翅基关节（tegula）：覆在前/后翅根与中胸之间，让四翅「长在胸上」而非贴片
+    const tegula = new THREE.SphereGeometry(0.015, 10, 8);
+    tegula.scale(1.1, 1.5, 0.7);
+    tegula.translate(0.036 * side, 0.026, 0.004);
+    add(tegula, 6);
+
+    // 弯曲棒状触角：自头部外弧上扬，末端明显膨大（aPart=4）
+    add(
+      buildTubeGeometry(
+        [
+          new THREE.Vector3(0.012 * side, 0.08, 0.008),
+          new THREE.Vector3(0.032 * side, 0.125, 0.016),
+          new THREE.Vector3(0.056 * side, 0.168, 0.022),
+          new THREE.Vector3(0.074 * side, 0.202, 0.026),
+          new THREE.Vector3(0.082 * side, 0.218, 0.028),
+        ],
+        (s) => {
+          const shaft = 0.0023 * (1 - 0.24 * s);
+          const club = 0.0064 * smoothstep(0.66, 0.94, s) * (1 - 0.3 * smoothstep(0.95, 1, s));
+          return shaft + club;
+        },
+        22,
+        7,
+      ),
+      4,
+    );
+
+    // 三对分节足：抓住枯枝（aPart=5）
+    for (let i = 0; i < 3; i += 1) {
+      const y0 = -0.015 + i * 0.012;
+      const z0 = 0.014 - i * 0.012;
+      add(
+        buildTubeGeometry(
+          [
+            new THREE.Vector3(0.016 * side, y0, z0),
+            new THREE.Vector3(0.042 * side, y0 - 0.046, z0 + 0.016),
+            new THREE.Vector3(0.060 * side, y0 - 0.092, z0 + 0.030 - i * 0.016),
+          ],
+          (s) => 0.0038 * (1 - 0.42 * s),
+          10,
+          5,
+        ),
+        5,
+      );
+    }
+  }
+  // 虹吸口器（喙，aPart=6）
+  add(
+    buildTubeGeometry(
+      [
+        new THREE.Vector3(0, 0.048, 0.018),
+        new THREE.Vector3(0, 0.022, 0.030),
+        new THREE.Vector3(0.006, 0.008, 0.034),
+      ],
+      () => 0.0019,
+      10,
+      5,
+    ),
+    6,
+  );
+  return mergeGeometries(parts, false)!;
+}
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
 
 interface WingRuntime {
   group: THREE.Group;
@@ -195,7 +416,7 @@ function buildVeinSamples(): VeinSample[] {
       const paths = wingVeins(kind);
       for (let pathIndex = 0; pathIndex < paths.length; pathIndex += 1) {
         const path = paths[pathIndex];
-        const steps = path.main ? 16 : 8;
+        const steps = path.main ? 18 : 9;
         for (let i = 1; i <= steps; i += 1) {
           const point = path.points[Math.min(path.points.length - 1, Math.round((i / steps) * (path.points.length - 1)))];
           samples.push({ side, kind, u: point.u, v: point.v });
@@ -204,12 +425,6 @@ function buildVeinSamples(): VeinSample[] {
     }
   }
   return samples;
-}
-
-function createTube(points: THREE.Vector3[], radius: number, material: THREE.Material): THREE.Mesh {
-  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.5);
-  const geometry = new THREE.TubeGeometry(curve, 20, radius, 6, false);
-  return new THREE.Mesh(geometry, material);
 }
 
 export function createFrostButterflySubject(
@@ -225,63 +440,23 @@ export function createFrostButterflySubject(
   const wings: WingRuntime[] = [];
   const wingByKey = new Map<string, THREE.Group>();
 
-  const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: palette.body,
-    emissive: palette.body,
-    emissiveIntensity: 0.18,
-    roughness: 0.72,
-    metalness: 0.05,
+  // 蝶身：合并解剖部件，一次绘制，冷调着色器在暗夜下可读
+  const bodyGeo = buildBodyGeometry();
+  const bodyMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uBody: { value: new THREE.Color(palette.body) },
+      uFrost: { value: new THREE.Color(palette.frost) },
+      uWarm: { value: new THREE.Color(palette.oldWarm) },
+      uWarmFlow: { value: 0 },
+    },
+    vertexShader: BODY_VERT,
+    fragmentShader: BODY_FRAG,
   });
-  materials.push(bodyMaterial);
-
-  const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.042, 18, 12), bodyMaterial);
-  thorax.scale.set(1, 1.25, 0.9);
-  const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.09, 4, 10), bodyMaterial);
-  abdomen.position.y = -0.082;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), bodyMaterial);
-  head.position.y = 0.052;
-  object.add(thorax, abdomen, head);
-  geometries.push(thorax.geometry, abdomen.geometry, head.geometry);
-
-  // 六足：抓枝的细弯管，不是两根装饰线
-  for (const side of [1, -1] as WingSide[]) {
-    for (let i = 0; i < 3; i += 1) {
-      const y = 0.012 - i * 0.035;
-      const spread = 0.05 + i * 0.012;
-      const leg = createTube(
-        [
-          new THREE.Vector3(side * 0.018, y, 0),
-          new THREE.Vector3(side * spread, y - 0.018, 0.018),
-          new THREE.Vector3(side * (spread + 0.028), y - 0.052, 0.01),
-        ],
-        0.0022,
-        bodyMaterial,
-      );
-      object.add(leg);
-      geometries.push(leg.geometry);
-    }
-  }
-
-  // 触角：两根细管末端微珠，微摆由整数倍频解析求值
-  const antennae: THREE.Group[] = [];
-  for (const side of [1, -1] as WingSide[]) {
-    const antenna = new THREE.Group();
-    const stalk = createTube(
-      [
-        new THREE.Vector3(side * 0.012, 0.07, 0),
-        new THREE.Vector3(side * 0.028, 0.12, 0.012),
-        new THREE.Vector3(side * 0.052, 0.155, 0.02),
-      ],
-      0.0019,
-      bodyMaterial,
-    );
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), bodyMaterial);
-    tip.position.set(side * 0.052, 0.155, 0.02);
-    antenna.add(stalk, tip);
-    object.add(antenna);
-    antennae.push(antenna);
-    geometries.push(stalk.geometry, tip.geometry);
-  }
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.renderOrder = 3;
+  object.add(body);
+  geometries.push(bodyGeo);
+  materials.push(bodyMat);
 
   const sides: WingSide[] = [1, -1];
   const kinds: WingKind[] = ['fore', 'hind'];
@@ -296,11 +471,12 @@ export function createFrostButterflySubject(
         uniforms: {
           uMembrane: { value: new THREE.Color(palette.membrane) },
           uFrostColor: { value: new THREE.Color(palette.frost) },
+          uVein: { value: new THREE.Color(palette.vein) },
           uFrost: { value: 1 },
           uWarm: { value: 0 },
         },
         vertexShader: MEMBRANE_VERTEX,
-        fragmentShader: MEMBRANE_FRAGMENT,
+        fragmentShader: membraneFragment(buildVeinGLSL(kind)),
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -327,7 +503,7 @@ export function createFrostButterflySubject(
       geometries.push(veinGeometry);
       materials.push(veinMaterial);
 
-      // 霜晶贴脉生长：每条脉采样若干颗，aFlow 是离翅根的归一化距离
+      // 霜晶贴真实脉生长：每条脉按路径进度采样，aFlow 取该点离翅根的 u（暖沿脉推进）
       const frostPositions: number[] = [];
       const flows: number[] = [];
       const seeds: number[] = [];
@@ -335,14 +511,16 @@ export function createFrostButterflySubject(
       const point = new THREE.Vector3();
       const paths = wingVeins(kind);
       for (const path of paths) {
-        const count = path.main ? 44 : 18;
+        const count = path.main ? 46 : 20;
         for (let i = 0; i < count; i += 1) {
-          const u = 0.06 + 0.9 * random();
-          const seg = Math.min(path.points.length - 2, Math.floor(u * (path.points.length - 1)));
+          const s = 0.04 + 0.92 * random();
+          const segPos = s * (path.points.length - 1);
+          const seg = Math.min(path.points.length - 2, Math.floor(segPos));
+          const lt = segPos - seg;
           const a = path.points[seg];
           const b = path.points[seg + 1];
-          const t = u * (path.points.length - 1) - seg;
-          const v = a.v + (b.v - a.v) * t + randRange(random, -0.012, 0.012);
+          const u = a.u + (b.u - a.u) * lt;
+          const v = a.v + (b.v - a.v) * lt + randRange(random, -0.010, 0.010);
           wingPoint(side, kind, u, v, point);
           frostPositions.push(point.x, point.y, point.z);
           flows.push(u);
@@ -389,7 +567,7 @@ export function createFrostButterflySubject(
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  const oldLineGeometry = new THREE.TubeGeometry(mainVeinCurve(1, 'fore'), 48, 0.0032, 6, false);
+  const oldLineGeometry = new THREE.TubeGeometry(mainVeinCurve(1, 'fore'), 48, 0.0034, 6, false);
   const oldLine = new THREE.Mesh(oldLineGeometry, oldLineMaterial);
   oldLine.renderOrder = 5;
   wingByKey.get('1:fore')?.add(oldLine);
@@ -405,9 +583,13 @@ export function createFrostButterflySubject(
 
     update(state: FrostButterflyState): void {
       object.position.set(...state.position);
-      object.rotation.set(state.pitch, state.yaw, state.roll);
+      object.rotation.set(state.pitch, state.yaw, state.roll, 'YXZ');
 
-      const fold = 1.34 - 1.16 * Math.max(0, Math.min(1, state.wingOpen));
+      bodyMat.uniforms.uWarmFlow.value = Math.min(1, state.warm + state.oldLine * 0.35);
+
+      // 静栖（wingOpen≈0.08）两翼折到约 89° 彼此贴合，真正合翅栖枝；展开（wingOpen=1）仍为 0.18 rad
+      const openT = Math.max(0, Math.min(1, (state.wingOpen - 0.08) / 0.92));
+      const fold = 1.555 - 1.375 * openT;
       for (const wing of wings) {
         const phase = wing.kind === 'fore' ? 1 : 0.76;
         wing.group.rotation.y = wing.side * (fold + state.flap * phase);
@@ -419,11 +601,7 @@ export function createFrostButterflySubject(
         wing.veinMaterial.opacity = 0.16 + 0.2 * state.frost;
       }
 
-      oldLineMaterial.opacity = 0.32 + 0.68 * state.oldLine;
-      const sway = Math.sin(state.progress * TAU * 2) * 0.035;
-      antennae[0].rotation.z = sway;
-      antennae[1].rotation.z = -sway;
-
+      oldLineMaterial.opacity = 0.08 + 0.92 * state.oldLine;
       lastViewportHeight = state.viewportHeight || 1080;
       const pxScale = Math.max(0.6, Math.min(2, lastViewportHeight / 900));
       for (const wing of wings) wing.frostMaterial.uniforms.uPxScale.value = pxScale;
@@ -432,12 +610,14 @@ export function createFrostButterflySubject(
 
     applyPalette(next: Partial<FrostButterflyPalette>): void {
       Object.assign(palette, next);
-      bodyMaterial.color.set(palette.body);
-      bodyMaterial.emissive.set(palette.body);
+      bodyMat.uniforms.uBody.value.set(palette.body);
+      bodyMat.uniforms.uFrost.value.set(palette.frost);
+      bodyMat.uniforms.uWarm.value.set(palette.oldWarm);
       oldLineMaterial.color.set(palette.oldWarm);
       for (const wing of wings) {
         wing.membraneMaterial.uniforms.uMembrane.value.set(palette.membrane);
         wing.membraneMaterial.uniforms.uFrostColor.value.set(palette.frost);
+        wing.membraneMaterial.uniforms.uVein.value.set(palette.vein);
         wing.frostMaterial.uniforms.uFrostColor.value.set(palette.frost);
         wing.veinMaterial.color.set(palette.vein);
       }

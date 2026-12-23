@@ -96,7 +96,7 @@ const DUST_FRAGMENT = /* glsl */ `
     float shape = mix(sharp, soft, vBokeh);
     vec3 col = mix(uColor, uSilver, 0.45 + 0.55 * vTwinkle);
     col = mix(col, uWarm, uDawn * 0.55);
-    float strength = mix(0.5, 0.16, vBokeh);
+    float strength = mix(0.22, 0.045, vBokeh);
     float a = shape * vTwinkle * vFade * strength * uEnergy;
     gl_FragColor = vec4(col, a);
   }

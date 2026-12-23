@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Minimize2 } from 'lucide-react';
 import { useAmbientAudio } from '../audio/AmbientAudioProvider';
 import { useSceneHost } from '../hooks/useSceneHost';
@@ -97,6 +97,15 @@ export function SceneViewport({
     setFocusMode(false);
     setPointerOverCanvas(false);
   }, [entry, initialValues]);
+
+  // 相机控制状态 → UI：手动拖拽 / 滚轮接管或 reducedMotion 关闭运镜时，「自动运镜」按钮同步显示「关」
+  useEffect(() => {
+    if (!host) return;
+    setAutoDrift(host.getCameraControlState().autoDrift);
+    return host.subscribeCameraControl((state) => {
+      setAutoDrift(state.autoDrift);
+    });
+  }, [host]);
 
   // 时间轴快照 → 配乐引擎：进度驱动段落能量，播放态驱动暂停淡出
   useEffect(() => {
@@ -197,6 +206,10 @@ export function SceneViewport({
     onToggleAudio: toggleAudio,
     onToggleFocus: toggleFocus,
     onToggleSubtitles: toggleSubtitles,
+    onSelectCameraPreset: (index) => {
+      const preset = cameraPresets[index];
+      if (preset) handlePresetSelect(preset);
+    },
     onEscape: () => {
       if (focusModeRef.current) {
         exitFocus();
@@ -222,11 +235,9 @@ export function SceneViewport({
   };
 
   const handleToggleAutoDrift = () => {
-    setAutoDrift((prev) => {
-      const next = !prev;
-      hostRef.current?.setAutoDrift(next);
-      return next;
-    });
+    const next = !autoDrift;
+    hostRef.current?.setAutoDrift(next);
+    setAutoDrift(next);
   };
 
   const handleResetDefaults = () => {
@@ -236,6 +247,8 @@ export function SceneViewport({
     }
     setActivePaletteId(entry.defaultPaletteId);
     hostRef.current?.applyPalette(entry.defaultPaletteId);
+    hostRef.current?.setAutoDrift(true);
+    setAutoDrift(true);
 
     const defaultPreset =
       cameraPresets.find((preset) => preset.id === entry.defaultCameraPresetId) ??
@@ -249,19 +262,25 @@ export function SceneViewport({
   const showHud = !hudHidden && !focusMode;
   const focusIdle = focusMode && !focusChromeVisible;
   const customCursorActive = pointerOverCanvas && !focusIdle;
-  const cursorAccent = entry.palettes[0]?.swatch ?? '#fb7185';
+  // 沉浸视口内 HUD 强调色跟随当前激活色板 swatch（不用画廊品牌 rose 压作品色调）
+  const activePalette =
+    entry.palettes.find((palette) => palette.id === activePaletteId) ?? entry.palettes[0];
+  const hudAccent = activePalette?.swatch ?? '#e4e4e7';
+  const cursorAccent = hudAccent;
   const scrollNarrative = entry.interaction === 'scroll';
+  const viewportStyle: CSSProperties & { '--hud-accent': string } = {
+    '--hud-accent': hudAccent,
+    ...(focusIdle || customCursorActive
+      ? { cursor: 'none' }
+      : scrollNarrative
+        ? { touchAction: 'none' }
+        : {}),
+  };
 
   return (
     <div
       className="relative h-screen w-screen overflow-hidden bg-[#050308]"
-      style={
-        focusIdle || customCursorActive
-          ? { cursor: 'none' }
-          : scrollNarrative
-            ? { touchAction: 'none' }
-            : undefined
-      }
+      style={viewportStyle}
     >
       {/* 与 React HUD 完全隔离的 WebGL 挂载容器 */}
       <div

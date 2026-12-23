@@ -173,6 +173,22 @@ All methods must converge into a module under `src/subjects/`.
 - The generated prompt must describe the same anatomy, counts, materials,
   motion and constraints as the running scene. Bump `prompt.version` when any
   of those change.
+- World environment contract: sky gradients, moon haze, atmospheric light
+  shafts and horizon mist belong on the 360° sky dome evaluated in view-direction
+  space (`gradientDome` `setAtmosphere`, with sphere center following the camera
+  via `update({ camera })`). Never stage ambient sky/mist as fixed-position 2D
+  billboard or plane cards — they expose rectangular edges when orbiting or
+  zooming out. `softGlow` billboards are only for local light sources attached to
+  a subject (wick, flame core). Periodic scenes must feed periodic time into
+  `dome.update` so `p=0` equals `p=1`.
+- Free orbit and zoom are the platform default: declare `SubjectFrame.orbit` and
+  generous preset `minDistance`/`maxDistance`. Any drag or wheel immediately
+  yields the camera to manual control and turns `autoDrift` off; UI toggles read
+  `host.getCameraControlState()` / `host.subscribeCameraControl()` so the button
+  shows `自动运镜 · 关` during manual control. Clicking it back on (`setAutoDrift(true)`)
+  clears `manualCamera` and glides smoothly back to the director pose. Camera
+  presets and the auto-drift toggle live in `SettingsDrawer` (plus hotkeys `1`–`4`),
+  never as a persistent floating preset bar over the artwork.
 
 ## Editing discipline
 

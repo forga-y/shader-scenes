@@ -112,7 +112,7 @@ const MIST_FRAGMENT = /* glsl */ `
     float toward = pow(max(dot(viewDir, normalize(uKeyDir)), 0.0), 2.0);
     vec3 col = mix(uColor * 0.72, uGlow, 0.22 + 0.58 * toward);
     col *= 0.86 + 0.24 * smoothstep(-0.9, 0.9, vUv.y) + 0.18 * toward;
-    col = mix(col, uWarm, uDawn * 0.16);
+    col = mix(col, uWarm, uDawn * 0.07);
     gl_FragColor = vec4(col, a);
   }
 `;

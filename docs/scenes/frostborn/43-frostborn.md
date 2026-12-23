@@ -1,14 +1,39 @@
 # 43 · 霜脉 `frostborn`：微冰晶世界与滚轮叙事
 
-> 180s / 60fps / 10800 帧 / 七幕单次叙事 · 终帧定格（非循环）· 滚轮驱动 scrollytelling · 创作母本 `docs/creative/frostborn.md` v2.0 · 实现记录 v3.0（2026-12-23：三分钟节奏 + 氛围层升级 + 首屏晶核重做 + 微距去失真 + 真实霜花多晶型与贴面生长重做）
+> 180s / 60fps / 10800 帧 / 七幕单次叙事 · 终帧定格（非循环）· 滚轮驱动 scrollytelling · 创作母本 `docs/creative/frostborn.md` v4.0 · 实现记录 v4.0（2026-12-23：从「六臂雪花拼贴」彻底重构为「一扇结霜的冷玻璃」——单套羽状凝华语法、连续贴面晶膜带、噪声打散的凝华场、微距浅景深、窄破晓余晖）
+>
+> §1.1–§1.4 与 §9 的 1–23 条为 v1–v3 历史迭代记录（保留作踩坑依据）；v4.0 的对象重构见 §1.5，分层与实现以 §2、§4–§8 的现行描述为准。
 
 ## 1. 这个作品回答什么
 
-一片深冷的冻面在静默里凝出六角晶核；晶核沿六个方向伸出主枝与侧枝，长成一株完整的枝晶；新的晶核在它周围依次出现、各自生长，枝晶连成一片冰晶森林；最后淡金环境光从远处极缓慢地渗入，生长停下，镜头停住，画面静置。
+一块深冷的玻璃在静默里凝出一小簇羽芽；羽芽沿玻璃蜿蜒蔓延，两侧按约 60° 长出渐短的羽枝，羽枝再生三级微刺，长成一株羽状霜枝；冷边与别处划痕上的霜枝依次成核、朝中央合围，中央留一块通透玻璃能看见后方冷雾；最后远处右上方渗来极淡的暖金，生长停下，镜头停住，画面静置。
 
-一句话故事：**微小的秩序如何在静默中诞生，并逐渐形成一个宏大的世界。**
+一句话故事：**微小的秩序如何在静默的冷玻璃上凝华，并逐渐形成一个宏大的世界。**
 
 它是全仓库第一个**滚动叙事（scrollytelling）**场景：滚轮向下推进、向上回退，慢滚是观察，快滚是浏览，停下即定格；自动播放与滚动共用同一条 180 秒时间轴。画面的一切（生长、镜头、光、雾、破晓、后期）都是归一化进度 `p` 的纯函数，因此前进 / 回退 / 任意 seek / 自动播放得到同一帧。
+
+### 1.5 v4.0 对象重构：从「雪花标本」到「一夜结霜的玻璃」（2026-12-23）
+
+用户看 v3 关键帧后指出「效果有问题」。逐帧复查（p=0.1333 / 0.2 / 0.45 / 0.7333 / 0.9）确认根因不是某个参数或 shader，而是**对象与几何原语都选错了**：v3 虽在文档里改成「贴面霜花」，代码里每株仍是「以中心为原点、六角棱柱段向外辐射」，导致 `fern` 变成「三根粗杆 + 等距梳齿」、`stellar` 变成「六根杆」，五种 habit 是五种互相打架的图标；实心六角棱柱 + 菲涅尔边只能读成塑料梳；冻面的 `substrateFrost` 平滑圆环与 `crack` 的 noise 等值线画成等高线 / 水渍；破晓暖光洗掉半屏。
+
+v4.0 的彻底重构（经用户确认选「彻底重构主体 + 微距摄影写实」）：
+
+1. **单一羽状语法，废弃五 habit 拼贴**：`habits.ts` 重写为 `buildFrostFrond()` / `FrostBranch`——蜿蜒主轴 + 羽状渐尖包络的一级羽枝 + 三级微刺；侧枝位置有微扰与偶发缺口、长度乘局部簇状起伏，打破等距对称的「羽毛图标」；每段出生由母枝尖端到达时间反解 `easeInv(t) = 1-√(1-t)`，因果严格。
+2. **连续贴面晶膜带，废弃实心棱柱**：`geometry.ts` 把每条枝编译成「一整条连续弯曲的屋脊晶膜带」实例（18 环、中央脊线 + 两侧薄刃、沿弧长柳叶包络渐细收尖），弯曲公式与 `habits.ts` 的 `pointOn()` 严格同式；顶点着色器按 `aBend` 连续蜿蜒生长，微距下无分段接缝或折纸三角。
+3. **霜色与浅景深**：`shaders.ts` 改为带蓝影的半透明白霜 + 晶脊 / 菲涅尔银白棱缘，三级微刺靠密度与棱缘亮度读成蓬松霜缘；焦平面 `uFocusCenter / uFocusRadius` 随拉远放宽，焦内清晰、焦外柔化入冷雾；破晓暖光只擦过迎光棱缘与晶脊。
+4. **冷玻璃凝华场**：`frostPane/shaders.ts` 删掉 `crack` 的 noise 等值线（等高线元凶）与平滑圆环，`substrateFrost` 用强噪声域扭曲 + 宽软化打散前缘；水珠沿冷边与成核点成簇；中央留通透窗。
+5. **布局与运镜**：`specs.ts` 改为一株实焦主霜枝 + 八株冷边次级霜枝朝中央合围 + 前景失焦暗枝 + 远晶剪影；微距开场机位稍退以免把凝核羽芽放大成粗刺；`frostSky` 破晓暖光指数提到 110、强度 0.2，只留右上角一小片余晖；`frostMist` 冰境浓度与雾密度下调，不再吞掉霜枝；`frostDust` 大幅削减失焦光斑。
+6. **v4-i…v4-l 精修（消除最后两处视觉缺陷）**：逐帧复查发现冻面仍残留细闭合等高线环、羽枝在微距下偏「银线鱼骨」——
+   - 等高线双元凶：`frostPane/shaders.ts` 的 `crack = abs(fpNoise - 0.5)` 已删，但细霜脉 `1-abs(2·fpNoise-1)` 脊线同样会闭合成环；改为 `scratchLayer()` 单元格短直划痕 + 高频稀疏颗粒 `grainA/grainB`，彻底清除所有 noise 等值线；
+   - 羽状蓬松度：`habits.ts` 一级羽枝 40→56、长度系数 0.30→0.22，三级微刺 5–10→9–15 根、长度 0.32–0.50→0.17–0.30，从「长针梳齿」变成致密绒羽；
+   - 晶膜带宽：`CRYSTAL_VERTEX` 面内半宽 ×2.1、法向厚度 ×0.48，`CRYSTAL_FRAGMENT` 用 `spine/blade` 把银白脊线收在中央、整片薄刃是带蓝影的半透明白霜，不再是一根银线；
+   - 冷玻璃可读性：`substrateFrost` 之外加 `edgeRime` 冷边霜凇与 `condensation` 合成，让「一扇结霜的玻璃」在冰境成立，中央仍留通透窗；
+   - 冰境景别：`cameraMove.ts` p=0.65 起 dolly 0.78→0.55、0.7333 0.92→0.50、末三键 0.76→0.46，整窗填满画幅而非漂浮小枝；
+   - 封面管线：`scripts/capture-covers.mjs` 滚动叙事取帧距离 `2400`→`7200`（`180s × 40px/s`，此前只推到 0.2444 进度），重取 `effect_frostborn_cover.jpg`（0.7333，HUD 隐藏，JPEG q88）。
+7. **v4-m…v4-o 冷边结霜带（让「一扇结霜的玻璃」真正成立）**：v4-l 封面仍像「蓝色底上飘着十几根独立霜枝」。根因是冻面 `radial` 压暗 + `vign` 边缘渐隐把 `edgeRime` 一并抹掉。修法：`frostPane/shaders.ts` 把冷边霜凇改为域扭曲的不规则羽化前缘 `rimeFront`（`rp = p + rimeWarp·1.6`，含 `+0.35·rp.y` 冷边偏置），加 `rimeMottle / rimeGrain / rimeNeedle` 结晶纹理（非等值线），把 `col += uFrost·edgeRime·rimeTex·0.15` 提到 `radial` 压暗之后，并让 `alpha = max(alpha, edgeRime·rimeTex·0.42·(1-smoothstep(0.86,1.0,radial)))` 在渐隐区内仍可见；`specs.ts` 沿结霜前缘（半径 3.9–5.2）新增 16 株尺度渐变、朝内的羽状微霜枝，把「边缘霜凇」与「大霜枝」连成连续凝华，中央通透窗保留。踩坑：`smoothstep` 方向写反会把霜凇画成中央大圆斑；`coarse:true` 微枝读成裸叉枝，须用非 coarse 低细节羽芽。
+8. **验证**：`check_script.py` 通过（母本 v4.0，360 行 / 15 锚点 / 15 验收）；`sceneDetails.ts` 的 frostborn 条目同步由 v3.0 更新为 v4.0；v4-a…v4-o 十五轮逐帧取帧对比，p=0.0667 凝核为小簇羽芽且无提前结霜带、p=0.2/0.45 羽状绒密参差、p=0.7333 冷边结霜带 + 中央通透窗 + 连续霜枝同框、p=0.9 破晓仅右上角窄暖光不洗屏；横屏 / 竖屏 / UI 检查通过，控制台仅剩 `THREE.Clock` 与 `PCFSoftShadowMap` 两条弃用告警，无场景或着色器报错；`npm run typecheck` / `npm run build` 通过（frostborn chunk 48.34 kB / gzip 17.12 kB）。
+
+> 结论：v3 的失败是「用几何画雪花」而非「用光学与凝华呈现结霜」。换成单套羽状凝华语法 + 连续晶膜 + 微距浅景深后，才从「几何贴纸」变成可信的窗霜；v4-i…v4-l 进一步清掉噪声等值线环、把银线鱼骨养成了致密绒羽与半透明冰膜。
 
 ### 1.1 v2.0 用户反馈与修正（2026-12-23）
 
@@ -70,21 +95,21 @@ v3.0 的回应：
 
 | 层 | 文件 | 职责 |
 | :--- | :--- | :--- |
-| 创作母本 | `docs/creative/frostborn.md` | 故事、七幕、120 行逐帧表、15 个锚点、15 条验收（`check_script.py` 通过） |
-| 主体 | `src/subjects/mineral/frostCrystal/habits.ts` | v3 形态语法：板 / 针 / 星状枝晶 / 蕨叶 / 粒状雾凇五类 habit；蕨叶用 2–3 条主导枝 + 高密度 ±60° 羽状侧枝；侧枝 / 二次枝出生由母枝尖端到达时间推导 |
-| 主体 | `src/subjects/mineral/frostCrystal/geometry.ts` | 把 `habits.ts` 的枝段编译成扁六角棱柱实例几何；每段携带 `birth/grow/depth/tone/material/flatness/frost/haze/habit`；`plate` 模式单独编译阶状六角多面体 |
-| 主体 | `src/subjects/mineral/frostCrystal/shaders.ts` | 顶点：按 `uProgress` 展开每段生长；片元：四种材质身份 + `vHabit` 微结构密度（针 / 蕨叶更密，板 / 雾凇更钝）、折射深蓝、菲涅尔棱缘、生长前沿亮端、破晓暖缘、空气透视 |
-| 主体 | `src/subjects/mineral/frostCrystal/index.ts` | `createFrostCrystalSubject()`：枝晶 mesh + 晶核 mesh 共用材质与进度；`update({progress, dawn, frost})`、`setPalette / setFogDensity / setLightDirections / dispose` |
-| 主体 | `src/subjects/mineral/frostPane/shaders.ts` | 冻面：深蓝玻璃底 + 三向锐利霜针 + 多核凝华场 `substrateFrost()`（冷边 / 划痕种子、六向指状前缘、雾膜与细霜脉）+ 内部裂纹 + 成簇冷凝水珠；边缘 alpha 渐隐 |
+| 创作母本 | `docs/creative/frostborn.md` | 故事、七幕、360 行逐帧表、15 个锚点、15 条验收（`check_script.py` 通过，v4.0） |
+| 主体 | `src/subjects/mineral/frostCrystal/habits.ts` | v4 单套羽状语法 `buildFrostFrond()` / `FrostBranch`：蜿蜒主轴 + 羽状渐尖包络的一级羽枝 + 三级微刺；侧枝位置微扰 / 偶发缺口 / 长度簇状起伏；出生由母枝尖端到达时间反解 `easeInv(t)=1-√(1-t)` |
+| 主体 | `src/subjects/mineral/frostCrystal/geometry.ts` | 把每条枝编译成「一整条连续弯曲的屋脊晶膜带」实例（18 环、中央脊线 + 两侧薄刃、柳叶包络渐细收尖）；每段携带 `aOrigin/aAxis/aSide/aDims/aGrow/aExtra/aDepth/aBend`；弯曲与 `pointOn()` 严格同式，无分段接缝 |
+| 主体 | `src/subjects/mineral/frostCrystal/shaders.ts` | 顶点：按 `uProgress` 与 `aBend` 连续蜿蜒展开整条晶膜；片元：带蓝影半透明白霜 + 中央脊线 / 菲涅尔银白棱缘 + 微晶闪烁 + 浅景深焦平面 `uFocusCenter/uFocusRadius`（焦内清晰、焦外柔化入冷雾）+ 生长前沿亮端 + 破晓窄暖缘 |
+| 主体 | `src/subjects/mineral/frostCrystal/index.ts` | `createFrostCrystalSubject()`：单份连续晶膜带实例几何；`update({progress, dawn, frost})`、`setFocus / setPalette / setFogDensity / setLightDirections / dispose` |
+| 主体 | `src/subjects/mineral/frostPane/shaders.ts` | 冷玻璃：深蓝玻璃底 + 中央通透窗 + 成簇冷凝水珠（沿冷边与成核点）+ 噪声域扭曲打散的冷边凝华膜 `substrateFrost()`（无等值圆环）+ 单向短划痕；删去 noise 等值线裂纹 |
 | 主体 | `src/subjects/mineral/frostPane/index.ts` | `createFrostPaneSubject()`：六角柱薄板置于 `z = -1.4`，`depthWrite:false`、`renderOrder 0`；`uSeeds[12]` 由场景注入，`FrostPaneSeed = {x,y,birth,radius}` |
-| 效果 | `src/effects/atmosphere/frostSky.ts` | 天幕：三段冷蓝灰渐变 + 冷白侧逆光晕 + 破晓淡金辉光（`setDawn`，指数 16 收束在暖光来向附近） |
-| 效果 | `src/effects/atmosphere/frostMist.ts` | 冷雾：12（软件 GL 6）层柔边雾幕，沿 x 缓慢漂移形成视差；普通透明混合，朝冷侧逆光来向散射，破晓微染暖；`nearFade` 避免近雾洗白微距 |
-| 效果 | `src/effects/atmosphere/frostDust.ts` | 悬浮霜尘：1300 粒细尘 + 26 个近镜失焦光斑，加法混合点精灵；漂移 / 闪烁按 `progress × 180` 解析求值，近镜与远处双向淡出 |
+| 效果 | `src/effects/atmosphere/frostSky.ts` | 天幕：三段冷蓝灰渐变 + 冷白侧逆光晕 + 破晓淡金余晖（`setDawn`，指数 110 收束在右上角一小片，不洗屏） |
+| 效果 | `src/effects/atmosphere/frostMist.ts` | 冷雾：12（软件 GL 6）层柔边雾幕，沿 x 缓慢漂移形成视差；普通透明混合，朝冷侧逆光来向散射，破晓极轻染暖；`nearFade` 避免近雾洗白微距 |
+| 效果 | `src/effects/atmosphere/frostDust.ts` | 悬浮霜尘：620 粒细尘 + 7 个近镜失焦光斑，加法混合点精灵；漂移 / 闪烁按 `progress × 180` 解析求值，近镜与远处双向淡出 |
 | 场景 | `src/scenes/frostborn/config.ts` | 4 套配色（霜银 / 冰川深蓝 / 破晓金 / 灰霜）、4 个 range 参数（辉光 / 冷雾 / 破晓暖光 / 霜面细节）、3 个 `framing:'none'` 机位、取景框 |
-| 场景 | `src/scenes/frostborn/choreography.ts` | 七幕常量 + `evaluateFrostborn(p, config)`：破晓包络、冻面 / 枝面霜量、曝光、Bloom、冷雾、主光、雾密度 |
-| 场景 | `src/scenes/frostborn/cameraMove.ts` | 180 秒单程样条（`loop:false`）：微距推近 → 横移贴近 → 持续后退横移 → 全景 → 缓推收束 → 末三键完全相等停稳 |
-| 场景 | `src/scenes/frostborn/specs.ts` | `HERO_CENTER` / `PANE_FRONT_Z` / 十枚冻面凝华种子 / `buildCrystalSpecs()`：主体布局、五类 habit 分配与确定性出生时刻 |
-| 场景 | `src/scenes/frostborn/index.ts` | `FrostbornEffect`：编排主体 / 场层 / 镜头 / 光 / 雾 / 后处理与 cue、参数 / 配色、dispose；不再内嵌晶体规格 |
+| 场景 | `src/scenes/frostborn/choreography.ts` | 七幕常量 + `evaluateFrostborn(p, config)`：破晓包络、冻面 / 枝面霜量、曝光、Bloom、冷雾、主光、雾密度（冰境下调不吞主体） |
+| 场景 | `src/scenes/frostborn/cameraMove.ts` | 180 秒单程样条（`loop:false`）：微距贴冷玻璃 → 横移贴近 → 持续后退横移 → 冰境全景 → 缓推收束 → 末三键完全相等停稳 |
+| 场景 | `src/scenes/frostborn/specs.ts` | `HERO_CENTER` / `PANE_FRONT_Z` / 十枚冻面凝华种子 / `buildCrystalSpecs()`：一株实焦主霜枝 + 八株冷边次级霜枝朝中央合围 + 前景失焦暗枝 + 远晶剪影 |
+| 场景 | `src/scenes/frostborn/index.ts` | `FrostbornEffect`：编排主体 / 场层 / 镜头 / 光 / 雾 / 后处理与 cue，按进度设置晶膜焦平面半径，参数 / 配色、dispose；暖光来向偏右上 |
 
 | 平台 | `src/components/viewport/ScrollNarrative.tsx` | 滚动叙事控制器 + 极简指示器（`FROSTBORN · 00:18 / 03:00` + 1px 进度线 + 播放按钮） |
 | 平台 | `src/types/scene.ts` | `CameraMove.loop?`、`CameraPreset.minDistance/maxDistance`、`SceneRegistryEntry.interaction?: 'scroll'`、`scrollTitle?` |
@@ -92,7 +117,7 @@ v3.0 的回应：
 | 平台 | `src/engine/CameraController.ts` | `setInteractive(false)` 关闭 OrbitControls；`framing:'none'` 机位支持自带缩放上下限 |
 | 平台 | `src/engine/EngineHost.ts` / `src/hooks/useSceneHost.ts` | `autoplay:false`（进场暂停在 0，等滚动接管）、`setCameraInteractive()`；`entry.interaction === 'scroll'` 时传入 |
 | 平台 | `src/components/SceneViewport.tsx` | 滚动叙事场景隐藏 `PlaybackDock`，挂载 `ScrollNarrative`，容器 `touch-action:none` |
-| 注册 | `scenesRegistry.ts` / `sceneDetails.ts` / `scores.ts` | 条目 15（`interaction:'scroll'`、`scrollTitle:'FROSTBORN'`）、详情提示词 v3.0、两首配乐（C 小调玻璃 / A 小调音乐盒） |
+| 注册 | `scenesRegistry.ts` / `sceneDetails.ts` / `scores.ts` | 条目 15（`interaction:'scroll'`、`scrollTitle:'FROSTBORN'`）、详情提示词 v4.0、两首配乐（C 小调玻璃 / A 小调音乐盒） |
 | 交付 | `public/assets/images/effect_frostborn_cover.jpg` | p=0.7333（冰境）真实渲染封面 1440×1080 JPEG q88 |
 | 脚本 | `scripts/capture-covers.mjs` | 新增 `frostborn: 0.7333` 与 `SCROLL_IDS` 分支（Home + 滚轮推进，不依赖播放条） |
 
@@ -110,9 +135,13 @@ v3.0 的回应：
   - 自动播放接管：播放中目标进度跟随时间轴；任何滚动 / 按键先把 `target` 对齐到当前进度再暂停自动播放；
   - 指示器：左下 `FROSTBORN · mm:ss / 03:00`（由 `entry.scrollTitle` 与进度换算）、底部 1px 进度线（`scaleX`）、播放 / 暂停按钮；直接写 DOM，不触发 React 重渲染。
 
-## 4. 主体：冰晶（`field subject` 轨道的确定性实例几何）
+## 4. 主体：冰晶（v3 历史推导，v4 以 §1.5 与 §2 为准）
 
-### 4.1 生成（`geometry.ts`）
+> **注意**：§4–§7 的细部推导写于 v3（六角棱柱 + 五 habit），仅作历史归档；
+> v4.0 已改为「单套羽状语法 + 连续贴面晶膜带 + 冷玻璃凝华场」，现行事实以
+> §1.5、§2 分层表和母本 v4.0 为准。以下 v3 段落保留以记录设计演进与踩坑。
+
+### 4.1 生成（`geometry.ts`，v3）
 
 - `CrystalSpec`：`seed / center / rotation(度) / radius / thickness / flatness / material / birth / growDuration / arms / detail / frost / haze / coarse / plate`。
 - 每颗晶体用 `createSeededRandom(seed)` 生成：

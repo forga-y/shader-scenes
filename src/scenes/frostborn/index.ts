@@ -53,7 +53,8 @@ const TIMELINE: SceneTimelineSpec = {
 };
 
 const KEY_DIRECTION = new THREE.Vector3(-0.55, 0.48, -0.42).normalize();
-const WARM_DIRECTION = new THREE.Vector3(0.35, 0.06, -0.93).normalize();
+// 破晓暖光来自画面右上方远处，掠过霜枝迎光棱缘，不走正中，避免整屏洗成暖黄
+const WARM_DIRECTION = new THREE.Vector3(0.58, 0.2, -0.79).normalize();
 
 const CUE_LIST: [number, SceneCueKind, number][] = [
   [CUE_ANCHORS.birth, 'chime', 0.6],
@@ -119,6 +120,8 @@ export class FrostbornEffect implements SceneModule {
       fogDensity: 0.007,
       keyDirection: KEY_DIRECTION.toArray() as [number, number, number],
       warmDirection: WARM_DIRECTION.toArray() as [number, number, number],
+      focusCenter: [HERO_CENTER[0], HERO_CENTER[1]],
+      focusRadius: 4.2,
       renderOrder: 1,
     });
     this.crystals = crystals;
@@ -153,8 +156,8 @@ export class FrostbornEffect implements SceneModule {
     context.disposables.defer(() => mist.dispose());
 
     const dust = createFrostDust({
-      count: lowPower ? 520 : 1300,
-      bokeh: lowPower ? 12 : 26,
+      count: lowPower ? 240 : 620,
+      bokeh: lowPower ? 3 : 7,
       color: palette.crystal.ice,
       silver: palette.crystal.silver,
       warm: palette.crystal.warm,
@@ -210,6 +213,10 @@ export class FrostbornEffect implements SceneModule {
     this.pane?.setFogDensity(frame.fogDensity);
     this.crystals?.update({ progress, dawn: frame.dawn, frost: frame.crystalFrost });
     this.crystals?.setFogDensity(frame.fogDensity);
+    // 微距浅景深：开场焦平面收得很窄（只实焦主霜枝），拉远后逐渐放宽，
+    // 让冰境里主枝与近邻清晰、前景与远晶柔化入焦外
+    const focusRadius = 1.9 + 3.4 * smoothstep(0.12, 0.72, progress);
+    this.crystals?.setFocus([HERO_CENTER[0], HERO_CENTER[1]], focusRadius);
     this.mist?.update({
       elapsed: frame.seconds,
       progress,

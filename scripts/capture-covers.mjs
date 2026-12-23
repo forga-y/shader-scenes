@@ -39,8 +39,9 @@ const RATIO = {
   'particle-fountain': 0.6,
   'nocturnal-wings': 0.58,
   'garden-of-light': 0.6,
-  'butterfly-starmap': 0.5625,
+  'butterfly-starmap': 0.70,
   'frostborn': 0.7333,
+  'chrysalis': 0.5625,
 };
 
 /** 滚动叙事场景没有播放条与时间轴轨道：用 Home + 滚轮推进到目标进度 */
@@ -55,6 +56,7 @@ for (const id of ids) {
   // 每个场景开一个新浏览器：WebGL 上下文不复用，避免连续截屏触发 context loss
   const browser = await chromium.launch({
     headless: true,
+    executablePath: process.env.CHROME_PATH || undefined,
     args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl'],
   });
   try {
@@ -66,7 +68,7 @@ for (const id of ids) {
     if (SCROLL_IDS.has(id)) {
       await page.keyboard.press('Home');
       await page.waitForTimeout(1100);
-      let remaining = RATIO[id] * 2400;
+      let remaining = RATIO[id] * 7200;
       while (remaining > 0.5) {
         const step = Math.min(220, remaining);
         await page.mouse.move(720, 540);

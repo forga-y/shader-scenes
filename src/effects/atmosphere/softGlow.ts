@@ -28,6 +28,8 @@ export interface SoftGlowOptions {
    * 贴在主体身上、本就该"盖在它上面"的光晕应设 false。
    */
   depthTest?: boolean;
+  /** 圆形径向淡出（默认 false 用矩形 max 淡出）；贴在不规则主体上怕露出方形边时开启 */
+  radialEdge?: boolean;
   name?: string;
 }
 
@@ -53,6 +55,7 @@ const GLOW_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uFlatten;
   uniform float uCoreFalloff;
+  uniform float uRadialEdge;
   varying vec2 vUv;
 
   float hash12(vec2 p) {
@@ -79,7 +82,9 @@ const GLOW_FRAGMENT = /* glsl */ `
     float n = valueNoise(vec2(p.x * 2.2 + uTime * 0.05, p.y * 3.0 - uTime * 0.04)) * 0.6
             + valueNoise(vec2(p.x * 4.6 - uTime * 0.045, p.y * 5.2 + uTime * 0.03)) * 0.4;
     float mist = smoothstep(0.95, 0.1, r) * (0.55 + 0.45 * n);
-    float edge = smoothstep(1.0, 0.62, max(abs(p.x), abs(p.y)));
+    float edgeRect = smoothstep(1.0, 0.62, max(abs(p.x), abs(p.y)));
+    float edgeRadial = smoothstep(1.0, 0.45, r);
+    float edge = mix(edgeRect, edgeRadial, uRadialEdge);
     float a = (core * 0.26 + mist * 0.18) * edge * uEnergy;
     gl_FragColor = vec4(uColor * (0.45 + core * 0.55), a);
   }
@@ -92,6 +97,7 @@ export function createSoftGlow(options: SoftGlowOptions): EffectLayer<THREE.Mesh
     uTime: { value: 0 },
     uFlatten: { value: options.flatten ?? 1.45 },
     uCoreFalloff: { value: options.coreFalloff ?? 3.4 },
+    uRadialEdge: { value: options.radialEdge ? 1 : 0 },
   };
   const geometry = new THREE.PlaneGeometry(1, 1);
   const material = new THREE.ShaderMaterial({

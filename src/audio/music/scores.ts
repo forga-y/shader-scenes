@@ -146,6 +146,22 @@ const FROSTBORN_SECTIONS: MusicScore['sections'] = [
   { range: [0.9333, 1.0], energy: 0.38 },
 ];
 
+/**
+ * 《化蛹》八幕 30 秒闭环的段落能量（与母本 §5 八幕等分对齐）：
+ * 悬蛹静 → 起溶蓄力 → 化尽只余一粒 → 成脉归位推高 → 空壳有翅（高潮）→
+ * 裂壳羽化到顶 → 晾翅试飞回落 → 新蛹归静。
+ */
+const CHRYSALIS_SECTIONS: MusicScore['sections'] = [
+  { range: [0.0, 0.125], energy: 0.18 },
+  { range: [0.125, 0.25], energy: 0.4 },
+  { range: [0.25, 0.375], energy: 0.5 },
+  { range: [0.375, 0.5], energy: 0.66 },
+  { range: [0.5, 0.625], energy: 0.9 },
+  { range: [0.625, 0.75], energy: 0.96 },
+  { range: [0.75, 0.875], energy: 0.8 },
+  { range: [0.875, 1.0], energy: 0.34 },
+];
+
 const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
   'peony-glow': [
     {
@@ -860,6 +876,55 @@ const SCENE_PLAYLISTS: Record<string, MusicScore[]> = {
       space: 2.6,
       seed: 20261226,
       timbre: 'musicbox',
+    },
+  ],
+
+  'chrysalis': [
+    {
+      id: 'chrysalis',
+      title: '化蛹 · D 小调悬丝',
+      subtitle: 'D minor · 48 BPM',
+      bpm: 48,
+      beatsPerBar: 4,
+      rootMidi: 50,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节 5s，6 小节 = 30s；i9 – VImaj7 – iv7 – Vsus4 的慢长音，像丝上悬着的一口气
+      progression: [
+        { degree: 0, quality: 'min9', beats: 4 },
+        { degree: 5, quality: 'maj7', beats: 4 },
+        { degree: 3, quality: 'min7', beats: 4 },
+        { degree: 4, quality: 'sus4', beats: 4 },
+      ],
+      sections: CHRYSALIS_SECTIONS,
+      layers: { pad: 0.86, bass: 0.6, arp: 0.4, bell: 0.34, air: 0.26 },
+      arpPattern: [0, 2, 1, 3, 2, 4, 3, 1, 0, 2, 4, 3, 1, 2, 3, 0],
+      melody: [4, 7, 6, 4, 2, 4, 5, 7, 9, 7, 5, 4, 2, 0, 2, 4],
+      space: 3.1,
+      seed: 20261227,
+      timbre: 'strings',
+    },
+    {
+      id: 'chrysalis-wings',
+      title: '成翅 · A 小调拨弦',
+      subtitle: 'A minor waltz · 72 BPM',
+      bpm: 72,
+      beatsPerBar: 3,
+      rootMidi: 57,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+      // 每小节 2.5s，12 小节 = 30s；i7 – VImaj7 – iv7 – v7 的三拍子拨弦，像翅膜一点点撑开
+      progression: [
+        { degree: 0, quality: 'min7', beats: 3 },
+        { degree: 5, quality: 'maj7', beats: 3 },
+        { degree: 3, quality: 'min7', beats: 3 },
+        { degree: 4, quality: 'min7', beats: 3 },
+      ],
+      sections: CHRYSALIS_SECTIONS,
+      layers: { pad: 0.66, bass: 0.46, arp: 0.74, bell: 0.6, air: 0.2 },
+      arpPattern: [0, 2, 3, 1, 2, 4, 3, 1, 0, 3, 2, 4, 1, 2, 3, 1],
+      melody: [4, 5, 7, 8, 7, 5, 4, 2, 4, 7, 8, 9, 8, 7, 5, 4],
+      space: 2.7,
+      seed: 20261228,
+      timbre: 'harp',
     },
   ],
 };

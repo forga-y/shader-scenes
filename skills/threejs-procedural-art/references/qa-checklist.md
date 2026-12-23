@@ -31,6 +31,21 @@ point to a screenshot, measurement, command output or code path.
 - [ ] Contact shadows exist at receptacle, leaf axils and stem base.
 - [ ] No texture aliasing at mobile resolution.
 
+## 3b. World environment vs local light billboards
+
+- [ ] Sky gradients, moon haze, atmospheric shafts and horizon mist are shaded on
+      the 360° sky dome in view-direction space (`gradientDome.setAtmosphere` or
+      equivalent), with sphere centre following the camera — no fixed-position
+      `PlaneGeometry` or `softGlow` cards staging the sky.
+- [ ] Rotating to azimuths 0° / 90° / 180° / 270° and zooming from near to far
+      (e.g. 2 m → 24 m) shows no rectangular bright blocks, vertical hard cuts,
+      floating elliptical sheets or dome-shell seams.
+- [ ] `softGlow` billboards sit only on subject-attached light sources (wick,
+      flame core, seed), sized/faded so none reads as a big grey disc; disabled
+      look media have energy exactly 0 on the dome too (noise branches skipped).
+- [ ] Looping scenes feed periodic clock (`sin(2πp)`) into sky/mist drift time,
+      not raw `elapsed`, so dome noise matches at `p=0` and `p=1`.
+
 ## 4. Physical motion
 
 - [ ] Wind uses a shared direction and low-frequency field, not random jitter.
@@ -67,8 +82,14 @@ point to a screenshot, measurement, command output or code path.
 - [ ] Scroll-narrative scenes (`interaction: 'scroll'`): wheel/touch forward and
       back, stop-and-hold, keyboard steps, Home/End, and Space autoplay all
       drive the same timeline; camera orbit controls are disabled.
-- [ ] Drag/wheel takes over immediately and does not snap back; re-selecting a
-      preset or re-enabling the auto-move toggle glides back smoothly.
+- [ ] Drag/wheel takes over immediately and does not snap back; UI auto-drift
+      toggle switches to `关` on the **same** interaction (verified by reading
+      button text / `aria-pressed`, plus state `{ autoDrift: false, manualCamera: true }`),
+      while timeline playback continues without yanking the camera back.
+- [ ] Re-enabling the auto-move toggle or clicking reset-defaults glides smoothly
+      back to the director trajectory (`manualCamera: false`); hotkeys `1`–`4`
+      and drawer preset buttons switch presets cleanly without needing an
+      on-screen persistent floating preset bar.
 
 ## 6. Performance
 
