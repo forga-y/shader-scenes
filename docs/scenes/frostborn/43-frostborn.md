@@ -102,10 +102,11 @@ v3.0 的回应：
 - **`framing:'none'` 机位的缩放上下限**：`CameraPreset` 新增 `minDistance/maxDistance`。`resolvePreset` 在 `framing:'none'` 分支读这两个字段；只有未提供 `maxDistance` 时才回落到全局 `DEFAULT_MAX_DISTANCE`。
 - **进入即暂停**：`EngineHostOptions.autoplay === false` 时初始化完成后立即 `timeline.pause()` 并按暂停快照再渲染一帧；`useSceneHost` 仅在 `entry.interaction === 'scroll'` 时传 false。
 - **相机交互开关**：`CameraController.setInteractive(enabled)` 直接切 `controls.enabled` 并在关闭时清掉手动接管状态；`EngineHost.setCameraInteractive()` 转发。滚动叙事场景关闭轨道控制器，避免滚轮被缩放吃掉。
+- **`SceneScrollConfig`（节奏覆盖，可选）**：`SceneRegistryEntry.scrollConfig?: { pixelsPerFilm?; touchPixelsPerFilm?; maxStep?; smoothRate? }`；省略时按作品时长自适应（缺省滚轮 40px = 1s，100px ≈ 2.5s；触摸全片像素为滚轮的 5/6；单次上限 5%；平滑 7/s）。`frostborn` 不配置，走缺省值（180s → 7200px / 6000px）。
 - **`ScrollNarrative.tsx`**：
-  - 输入：`wheel`（非 passive，忽略 `ctrlKey` 捏合缩放）、触摸拖动（2000px = 全片）、键盘 `↓/→` 2 帧、`PageDown` 6 帧、`↑/←`、`PageUp`、`Home/End`；
-  - 映射：`PROGRESS_PER_PIXEL = 1/2400`，单次事件上限 `MAX_STEP = 0.12`，目标进度钳制 [0,1]；
-  - 平滑：每帧指数逼近 `smooth += (target - smooth)·(1 - exp(-8·dt))`，再 `host.seekTimelineProgress(smooth)` —— 所有画面通道仍是进度的纯函数；
+  - 输入：`wheel`（非 passive，忽略 `ctrlKey` 捏合缩放）、触摸拖动（缺省 6000px = 全片；滑过一屏约 24s）、键盘 `↑/←`、`↓/→` ±2s、`PageUp/PageDown` ±6s、`Home/End`；
+  - 映射：缺省 `pixelsPerFilm = 时长 × 40`（180s = 7200px，100px ≈ 2.5s）、`touchPixelsPerFilm = pixelsPerFilm × 5/6`，单次事件上限 `MAX_STEP = 0.05`，目标进度钳制 [0,1]；修改时长时缺省节奏自动跟随；
+  - 平滑：每帧指数逼近 `smooth += (target - smooth)·(1 - exp(-7·dt))`，再 `host.seekTimelineProgress(smooth)` —— 所有画面通道仍是进度的纯函数；
   - 自动播放接管：播放中目标进度跟随时间轴；任何滚动 / 按键先把 `target` 对齐到当前进度再暂停自动播放；
   - 指示器：左下 `FROSTBORN · mm:ss / 03:00`（由 `entry.scrollTitle` 与进度换算）、底部 1px 进度线（`scaleX`）、播放 / 暂停按钮；直接写 DOM，不触发 React 重渲染。
 
@@ -247,7 +248,7 @@ live     = step(0.0005, g)            // 未出生：所有顶点收在 aOrigin 
 
 | 项 | 命令 / 方式 | 结果 |
 | :--- | :--- | :--- |
-| 母本校验 | `python skills/scene-script/scripts/check_script.py docs/creative/frostborn.md` | 通过（360 行逐帧、15 锚点、15 验收，F10801 终帧） |
+| 母本校验 | `python skills/scene-mother-script/scripts/check_script.py docs/creative/frostborn.md` | 通过（360 行逐帧、15 锚点、15 验收，F10801 终帧） |
 | 类型检查 | `npm run typecheck` | 通过 |
 | 生产构建 | `npm run build` | 通过，`frostborn` 独立 chunk 50.32 kB（gzip 17.42 kB） |
 | 文件规模 | `wc -l` | v3 拆分主体规格后 `scenes/frostborn/index.ts` 296 行 / `specs.ts` 152 行；新增最大文件 `habits.ts` 264 行，全部低于 400 行软上限 |

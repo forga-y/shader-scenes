@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Pause, Play } from 'lucide-react';
 import type { EngineHost } from '../../engine/EngineHost';
+import type { SceneScrollConfig } from '../../types/scene';
 
 interface ScrollNarrativeProps {
   host: EngineHost | null;
@@ -8,18 +9,20 @@ interface ScrollNarrativeProps {
   targetRef: RefObject<HTMLDivElement | null>;
   /** 边缘极简提示的作品标识，如 FROSTBORN */
   title: string;
+  /** 可选节奏覆盖；省略时使用平台默认（按时长自适应） */
+  config?: SceneScrollConfig;
   visible: boolean;
 }
 
-/** 全片 180s 约 7200px 滚动位移：标准滚轮一格约 100px ≈ 2.5s，慢滚细看、快滚浏览 */
-const PROGRESS_PER_PIXEL = 1 / 7200;
-/** 触摸拖动灵敏度：手指滑过一屏（约 800px）≈ 24s */
-const TOUCH_PIXELS_PER_FILM = 6000;
-/** 输入平滑：指数收敛速率（1/s），停止输入后约 0.4s 内定格 */
-const SMOOTH_RATE = 7;
-/** 单次输入最多跨过全片的 5%，避免一记猛滚直接跳过整幕 */
-const MAX_STEP = 0.05;
-/** 方向键 / PageUp / PageDown 每次跨过的影片秒数 */
+/** 缺省滚轮节奏：40px = 1s（标准滚轮一格约 100px ≈ 2.5s）；全片像素 = 时长 × 40 */
+const DEFAULT_WHEEL_PIXELS_PER_SECOND = 40;
+/** 缺省触摸灵敏度：全片像素为滚轮的 5/6（180s 时 6000px：滑过一屏约 24s） */
+const DEFAULT_TOUCH_PIXELS_PER_FILM_RATIO = 5 / 6;
+/** 缺省输入平滑：指数收敛速率（1/s），停止输入后约 0.4s 内定格 */
+const DEFAULT_SMOOTH_RATE = 7;
+/** 缺省单次输入上限：最多跨过全片的 5%，避免一记猛滚直接跳过整幕 */
+const DEFAULT_MAX_STEP = 0.05;
+/** 方向键 / PageUp / PageDown 每次跨过的影片秒数（与时长无关） */
 const KEY_SECONDS = 2;
 const PAGE_SECONDS = 6;
 
@@ -38,7 +41,7 @@ function formatClock(seconds: number): string {
  * `progress × duration` 解析求值，因此同进度必得同帧；空格自动播放与滚轮
  * 共用同一条时间轴，自动播放中一旦滚动立即暂停并接管。
  */
-export function ScrollNarrative({ host, targetRef, title, visible }: ScrollNarrativeProps) {
+export function ScrollNarrative({ host, targetRef, title, config, visible }: ScrollNarrativeProps) {
   const [playing, setPlaying] = useState(false);
   const timeRef = useRef<HTMLSpanElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -77,7 +80,14 @@ export function ScrollNarrative({ host, targetRef, title, visible }: ScrollNarra
 
     let currentProgress = 0;
     let isPlaying = false;
-    let duration = 180;
+    let duration = 1;
+    // 节奏默认按当前作品时长自适应；只有显式 scrollConfig 才覆盖
+    const wheelPixelsPerFilm = (): number =>
+      Math.max(1, config?.pixelsPerFilm ?? duration * DEFAULT_WHEEL_PIXELS_PER_SECOND);
+    const touchPixelsPerFilm = (): number =>
+      Math.max(1, config?.touchPixelsPerFilm ?? wheelPixelsPerFilm() * DEFAULT_TOUCH_PIXELS_PER_FILM_RATIO);
+    const maxStep = Math.max(0.005, config?.maxStep ?? DEFAULT_MAX_STEP);
+    const smoothRate = Math.max(0.5, config?.smoothRate ?? DEFAULT_SMOOTH_RATE);
     const state = {
       target: 0,
       smooth: 0,
@@ -113,7 +123,8 @@ export function ScrollNarrative({ host, targetRef, title, visible }: ScrollNarra
       const dy = event.deltaY * unit;
       if (Math.abs(dy) < 0.01) return;
       event.preventDefault();
-      nudge(Math.max(-MAX_STEP, Math.min(MAX_STEP, dy * PROGRESS_PER_PIXEL)));
+      const delta = dy / wheelPixelsPerFilm();
+      nudge(Math.max(-maxStep, Math.min(maxStep, delta)));
     };
 
     const onTouchStart = (event: TouchEvent): void => {
@@ -128,7 +139,8 @@ export function ScrollNarrative({ host, targetRef, title, visible }: ScrollNarra
       state.touchY = y;
       if (Math.abs(dy) < 0.01) return;
       if (event.cancelable) event.preventDefault();
-      nudge(Math.max(-MAX_STEP, Math.min(MAX_STEP, dy / TOUCH_PIXELS_PER_FILM)));
+      const delta = dy / touchPixelsPerFilm();
+      nudge(Math.max(-maxStep, Math.min(maxStep, delta)));
     };
     const onTouchEnd = (): void => {
       state.touchActive = false;
@@ -202,7 +214,7 @@ export function ScrollNarrative({ host, targetRef, title, visible }: ScrollNarra
         state.engaged = false;
         return;
       }
-      const k = 1 - Math.exp(-SMOOTH_RATE * dt);
+      const k = 1 - Math.exp(-smoothRate * dt);
       state.smooth += diff * k;
       if (Math.abs(state.target - state.smooth) < 0.0002) {
         state.smooth = state.target;
@@ -222,7 +234,7 @@ export function ScrollNarrative({ host, targetRef, title, visible }: ScrollNarra
       target.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [host, targetRef]);
+  }, [host, targetRef, config]);
 
   return (
     <>
@@ -235,7 +247,7 @@ export function ScrollNarrative({ host, targetRef, title, visible }: ScrollNarra
         />
       </div>
 
-      {/* 左下角极简提示：FROSTBORN · 00:18 / 01:00 */}
+      {/* 左下角极简提示：作品标识 · mm:ss / mm:ss */}
       <div
         className={`pointer-events-none fixed bottom-4 left-5 z-30 select-none transition-opacity duration-500 sm:left-8 ${
           visible ? 'opacity-100' : 'opacity-0'

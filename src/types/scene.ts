@@ -338,6 +338,22 @@ export interface SceneDetail {
   prompt: ScenePromptSpec;
 }
 
+/**
+ * 滚轮叙事的节奏配置（可选）。省略时按作品时长自适应：
+ * 滚轮 40px = 1s（100px ≈ 2.5s）、触摸全片像素为滚轮的 5/6、单次输入上限 5%、
+ * 指数平滑收敛速率 7/s。仅在需要明显更快/更慢的阅读节奏时覆盖。
+ */
+export interface SceneScrollConfig {
+  /** 走完全片所需的滚轮像素总数；省略时 = 时长(秒) × 40 */
+  pixelsPerFilm?: number;
+  /** 触摸拖动走完全片所需像素数；省略时 = pixelsPerFilm × 5/6 */
+  touchPixelsPerFilm?: number;
+  /** 单次滚轮/触摸事件最多推进的进度比例（默认 0.05） */
+  maxStep?: number;
+  /** 指数平滑收敛速率（1/s，默认 7；越大停得越快，越小越拖沓） */
+  smoothRate?: number;
+}
+
 /** 通用入口注册条目：驱动画廊、详情页、控制栏生成与动态分包加载 */
 export interface SceneRegistryEntry {
   id: string;
@@ -369,5 +385,7 @@ export interface SceneRegistryEntry {
   interaction?: 'scroll';
   /** 滚轮叙事指示器的作品标识（如 'FROSTBORN'），省略时使用标题 */
   scrollTitle?: string;
+  /** 滚轮叙事节奏覆盖（可选；缺省按时长自适应，见 SceneScrollConfig） */
+  scrollConfig?: SceneScrollConfig;
   load: () => Promise<SceneModule>;
 }

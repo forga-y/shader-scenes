@@ -362,6 +362,7 @@ export function SceneViewport({
           host={host}
           targetRef={mountRef}
           title={entry.scrollTitle ?? entry.title}
+          config={entry.scrollConfig}
           visible={!hudHidden}
         />
       )}
